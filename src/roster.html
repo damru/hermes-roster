@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hermes Roster</title>
+<meta name="claude:search" content="Tableau de bord interactif qui compare des modèles de langage du catalogue Nous selon la qualité et le coût. Un graphique radar à huit axes (raisonnement, préférence, coding, agents, vision, contexte long, domaines, coût) permet de modifier les poids de chaque profil et de chaque slot auxiliaire ; les titulaires par alias sont recalculés dans la page. Méthode de calcul et données brutes en repli en bas de page. Aussi appelé simulation de routage de modèles ou classement qualité/prix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Mona+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* plan: système de design relevé sur hermesagent.com (CSS calculé) : bleu électrique #0000f2 en fond, texte #f2f2f2, panneaux gris clair #f2f2f2 à angles quasi droits, titres Oswald très fins, libellés en capitales espacées, boutons rectangulaires (blanc sur bleu, bleu sur gris) ; mode sombre = marine #19192f. Alias = rampe ordinale bleue ; free = corail.
+   mise en page: contrôles collés en haut, résumé, éditeur de poids (radar), cartes de lecture, méthode repliée en bas. */
+:root{
+  --bg:#0000f2; --paper:#f2f2f2; --surface:#f2f2f2; --ink:#14143a; --head-ink:#000091; --muted:#5a5a80; --line:#cdcde8; --line-strong:#a6a6d8; --soft:#e3e3f4; --idle:#ececf8;
+  --accent:#0000f2; --accent-ink:#f2f2f2; --lip:#0000f2; --accent-soft:#dcdcff; --mark:#0000f2; --good:#0b6b3a; --good-soft:#d8f0e2; --mint:#dcdcff; --butter:#fff1a6; --peach:#ffe4df;
+  --free:#c8402b; --free-soft:#ffe4df; --warn:#8a4a00; --link:#0000c0; --hero:#0000f2;
+  --on-bg:#f2f2f2; --on-bg-muted:#c9caff; --on-bg-soft:rgba(242,242,242,.14); --on-bg-line:rgba(242,242,242,.32);
+  --tip-bg:#0a0a33; --tip-fg:#f2f2f2; --tip-line:#4a4ad0;
+  --t-frontier:#0b4f87; --t-deep:#0f66ae; --t-medium:#6aa6d6; --t-small:#c3dcee;
+  --font:'Mona Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --head:'Oswald','Mona Sans Condensed',Impact,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#19192f; --paper:#f2f2f2; --surface:#232347; --ink:#f2f2f2; --head-ink:#f2f2f2; --muted:#a9a9d6; --line:#34346a; --line-strong:#46468a; --soft:#2c2c58; --idle:#282850;
+    --accent:#f2f2f2; --accent-ink:#0000f2; --lip:#f2f2f2; --accent-soft:#2f2f78; --mark:#9a9aff; --good:#7ee2b0; --good-soft:#143324; --mint:#2f2f78; --butter:#3a3410; --peach:#3a1f1a;
+    --free:#ff8a73; --free-soft:#3a1f1a; --warn:#e0a84a; --link:#a9a9ff; --hero:#19192f;
+    --on-bg:#f2f2f2; --on-bg-muted:#a9a9d6; --on-bg-soft:rgba(242,242,242,.1); --on-bg-line:rgba(242,242,242,.25);
+    --tip-bg:#f2f2f2; --tip-fg:#14143a; --tip-line:#a6a6d8;
+    --t-frontier:#cfe6f8; --t-deep:#86bde8; --t-medium:#4f93c9; --t-small:#2c5f87; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--on-bg);font:14px/1.6 var(--font);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 16px 64px}
+h1{font:200 clamp(44px,8vw,88px)/1 var(--head);letter-spacing:-.5px;margin:0 0 10px;text-wrap:balance}
+h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink);text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 18px;max-width:70ch;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 12px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
+.ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
+.seg{display:inline-flex;border-radius:2px;overflow:hidden;background:var(--on-bg-soft);padding:2px;gap:2px}
+.seg button{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border:0;border-radius:2px;background:transparent;color:var(--on-bg);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--paper);color:#0000f2}
+select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px solid var(--line-strong);border-radius:2px;background:var(--soft);color:var(--ink);max-width:100%}
+.controls select{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
+.controls select option{background:var(--paper);color:#14143a}
+.controls .btn{color:var(--on-bg);border-color:var(--on-bg)}
+.msel{position:relative}
+.msel summary{list-style:none;cursor:pointer;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px solid var(--on-bg-line);border-radius:2px;background:var(--on-bg-soft);color:var(--on-bg);min-width:200px}
+.msel summary::-webkit-details-marker{display:none}
+.msel summary::after{content:'▾';float:right;margin-left:10px}
+.msel .menu{position:absolute;z-index:8;left:0;top:calc(100% + 4px);min-width:100%;background:var(--paper);color:#14143a;border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px}
+.msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:#14143a;margin:0;cursor:pointer}
+.msel .menu label:hover{background:var(--soft)}
+.controls .btn:hover{background:var(--on-bg-soft)}
+.controls details.msel{padding:0;border:0}
+.controls .seg,.controls select,.controls .msel summary,.controls .btn{height:40px}
+.controls .seg button{height:100%;padding-top:0;padding-bottom:0}
+.controls .btn{padding-top:0;padding-bottom:0}
+.controls .msel summary{display:flex;align-items:center;justify-content:space-between}
+.controls .msel summary::after{float:none}
+.controls .vdesc{align-self:flex-end;min-height:40px;display:flex;align-items:center}
+.controls .vdesc,.controls .muted{color:var(--on-bg-muted)}
+.controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
+.btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent);filter:brightness(.93)}
+.btn[disabled]{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visible,input:focus-visible,th[tabindex]:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.vdesc{font-size:12.5px;color:var(--muted);align-self:center;max-width:44ch}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tiles .tile{padding:8px 12px}
+.tile{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:14px 16px}
+.tile .big{font-size:22px;font-weight:300;line-height:1.05;color:var(--head-ink);font-family:var(--head);font-variant-numeric:tabular-nums}
+.tile .cap{font-size:12px;margin-top:2px}
+.tile .note{font-size:12px;color:var(--muted);margin-top:2px}
+.tile.warn .big{color:var(--free)}
+.panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
+.ph{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
+.help{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
+.help::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
+.help:hover::after,.help:focus::after{display:block}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13.5px}
+th{font-weight:500;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+tr.sel td{background:var(--mint)}
+tr.clickable{cursor:pointer}
+.chip{display:inline-block;padding:2px 8px;border-radius:2px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;background:var(--soft);white-space:nowrap}
+.chip.free{background:var(--free-soft);color:var(--free);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;font-size:11px}
+.chip.promo{background:var(--free-soft);color:var(--warn)}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.src{background:var(--accent-soft);color:var(--head-ink)}
+.chip.perso{background:var(--accent);color:var(--accent-ink)}
+.cell small{display:block;color:var(--muted);font-family:var(--mono);font-size:11.5px}
+.cell b{font-weight:500}
+.cell.dupe b{color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:8px 0 0}
+#scatter{position:relative}
+#scatter svg{display:block;width:100%;height:auto;overflow:visible}
+#scatter text{font-family:var(--font);fill:var(--muted);font-size:11px}
+#scatter .pk{fill:var(--ink);font-size:12px;font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.55;font-family:var(--font);display:none;z-index:10;width:max-content;max-width:260px}
+.tip b{color:var(--tip-fg);font-weight:600}
+.bar{height:11px;border-radius:3px;min-width:2px}
+.bar.cred{background:var(--mark)}
+.bl{font-size:11.5px;color:var(--muted);font-family:var(--mono);margin-left:6px}
+.barrow{display:flex;align-items:center}
+.editor{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+#p-weights{position:fixed;z-index:30;right:16px;top:16px;width:380px;max-height:calc(100vh - 32px);overflow-y:auto;margin:0;box-shadow:0 10px 48px rgba(37,34,30,.12)}
+.wclose,#wscrim{display:none}
+@media (min-width:1260px){body{padding-right:412px}}
+@media (max-width:1259px){
+  #p-weights{display:none;inset:auto 0 0 0;right:0;top:auto;width:100%;max-height:88vh;border-radius:4px 4px 0 0;z-index:41}
+  #p-weights.open{display:block}
+  #wscrim.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40}
+  .wclose{display:inline-block;margin-left:auto}
+}
+#savebar{position:sticky;bottom:0;margin:12px -20px -16px;padding:10px 20px 12px;border-radius:0 0 10px 10px;background:var(--surface);border-top:1px solid var(--line);z-index:2}
+#savebar p{font-size:12.5px;margin:0 0 8px}
+#savebar .sbtn{display:flex;gap:8px;flex-wrap:wrap}
+#savebar .btn{min-height:44px;flex:1 1 auto}
+.radar-wrap{touch-action:none}
+#radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
+#radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
+#radar .gl{fill:none;stroke:var(--line)}
+#radar .ax{stroke:var(--line)}
+#radar .def{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+#radar .cur{fill:var(--mark);fill-opacity:.2;stroke:var(--mark);stroke-width:2}
+#radar .hd{fill:var(--mark);stroke:var(--surface);stroke-width:2;cursor:grab}
+#radar .hd:active{cursor:grabbing}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;margin:10px 0;font-size:13px}
+.sl label{font-weight:600}
+.sl p{grid-column:1/-1;margin:0;font-size:12px;color:var(--muted);line-height:1.35}
+.sl input[type=range]{grid-column:1/-1}
+.sl input[type=range]{width:100%;accent-color:var(--mark);margin:2px 0}
+.res{width:100%}
+.res td,.res th{font-size:13px}
+.res tr.chg td{background:var(--accent-soft)}
+.kv{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:8px 0}
+.kv span b{font-family:var(--mono);font-weight:500}
+.formula{font-family:var(--mono);font-size:12.5px;background:var(--peach);border-radius:10px;padding:9px 12px;margin:6px 0;overflow-x:auto;white-space:pre}
+details{border-top:1px solid var(--line);padding:10px 0}
+details:first-of-type{border-top:0}
+summary{cursor:pointer;font-weight:500;padding:2px 0}
+details .body{padding:8px 0 4px;color:var(--ink)}
+.muted{color:var(--muted)}
+.funnel{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:8px 0 6px;border:1px solid var(--line)}
+.funnel span{display:block;height:100%}
+.search{font:inherit;font-size:13px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);margin:6px 0;width:min(100%,260px)}
+th[data-k]{cursor:pointer}
+ul.tight{margin:6px 0;padding-left:20px}
+ul.tight li{margin:3px 0}
+.foot{font-size:12.5px;color:var(--head-ink);margin-top:24px;padding:18px 22px;background:var(--paper);border-radius:2px}
+.hero{padding:30px 0 20px}
+.hero h1{color:var(--on-bg)}
+.hero .sub{color:var(--on-bg-muted);margin:0}
+@media (max-width:760px){
+  .editor{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero"><h1>Roster <span id="provname">Nous</span></h1>
+  <p class="sub" id="herosub"></p></header>
+
+  <div class="controls">
+    <div class="ctl"><span class="lab">Écart minimal entre alias <span class="help" tabindex="0" data-tip="Écart de qualité exigé entre les titulaires de deux alias voisins. Les quatre titulaires sont choisis ensemble pour maximiser la somme des scores sous cette contrainte : un titulaire remonte ou descend si deux alias sont trop proches. Aucun = choix indépendants.">?</span></span>
+      <div class="seg" id="sepseg" role="group" aria-label="Écart minimal entre alias"></div></div>
+    <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Providers actifs"></div></details></div>
+    <div class="ctl"><label for="psel">Profil mis en avant</label><select id="psel"></select></div>
+    <div class="ctl"><span class="lab">Poids personnalisés</span><button class="btn" id="resetall" type="button">Tout réinitialiser</button></div>
+    <div class="vdesc">Mode de calcul : Q rééchelonné (× 100/60), prix du portail, axes agent inclus.</div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div id="wscrim"></div>
+  <section class="panel" id="p-weights" role="dialog" aria-label="Pondérations">
+    <div class="ph"><h2>Pondérations</h2><button class="btn wclose" id="wclose" type="button">Fermer</button><span class="help" tabindex="0" data-tip="Quatre poids dont la somme vaut 1. Raisonnement, préférence humaine et agents pondèrent la qualité Q ; le poids « économie » donne α = 1 − économie, la part du prix dans le score S. Faire glisser un point du radar ou utiliser les curseurs : les autres axes se partagent le reste. Le tracé en tirets est la valeur par défaut.">?</span></div>
+    <p class="lead">Choisir un profil ou un slot, puis déplacer les points du radar ou les curseurs. Les titulaires sont recalculés dans la page, et le profil modifié est signalé « perso » dans les tableaux.</p>
+    <div class="ctl" style="margin-bottom:12px"><label for="wsel">Profil ou slot à pondérer</label><select id="wsel"></select></div>
+    <div class="editor">
+      <div class="radar-wrap">
+        <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom avant">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom arrière">−</button><button class="btn" id="rzreset" type="button">Réinitialiser le zoom</button></div>
+        <svg id="radar" viewBox="0 0 440 380" role="group" aria-label="Radar des poids : raisonnement, préférence humaine, coding, agents et outils, vision, contexte long, domaines, économie"></svg>
+        <div id="sliders"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn" id="wreset" type="button">Réinitialiser ce poids</button>
+        </div>
+      </div>
+      <div>
+        <div class="kv" id="wkv"></div>
+        <div class="scroll"><table class="res" id="wres"></table></div>
+        <p class="muted" style="font-size:12.5px;margin:10px 0 0" id="wnote"></p>
+      </div>
+    </div>
+    <details id="cfgbox" style="margin-top:12px">
+      <summary>Sauvegarde : live et définitive</summary>
+      <div class="body">
+        <p style="margin:0 0 4px"><b>1 · Live</b> <span class="muted">(temporaire)</span></p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px" id="cfgstore"></p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Chaque changement est enregistré tout de suite. Rien n'est envoyé à Hermes. Le fichier ci-dessous ne contient que les poids modifiés ; pour importer, coller un JSON puis « Appliquer le texte », ou choisir un fichier. Côté ligne de commande, <span class="mono">roster.py update</span> fait la même chose par défaut (écrit <span class="mono">live.json</span>).</p>
+        <textarea id="cfgtxt" class="mono" rows="9" spellcheck="false" aria-label="Configuration JSON" style="width:100%;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn primary" id="cfgapply" type="button">Appliquer le texte</button>
+          <button class="btn" id="cfgcopy" type="button">Copier</button>
+          <button class="btn" id="cfgdl" type="button">Télécharger</button>
+          <button class="btn" id="cfgfile" type="button">Importer un fichier</button>
+          <input type="file" id="cfgin" accept=".json,application/json" hidden>
+        </div>
+        <p id="cfgmsg" role="status" style="font-size:12.5px;margin:8px 0 0"></p>
+        <p style="margin:14px 0 4px"><b>Profils Hermes</b> <span class="muted" id="hpinfo"></span></p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">La page ne voit pas ta machine. Pour lister les profils réels (avec leur description, lue dans <span class="mono">profile.yaml</span> ou <span class="mono">SOUL.md</span>) : <span class="mono">python roster.py profiles --out hermes-profiles.json</span>, puis « Importer un fichier ». Un profil nouveau part des poids du profil default.</p>
+        <p style="margin:14px 0 4px"><b>2 · Définitive</b> <span class="muted">(dans Hermes)</span></p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Écrit les <span class="mono">model_aliases</span> (la liste « Alias » ci-dessous) de chaque profil et, pour chaque slot de la liste, <span class="mono">auxiliary.&lt;slot&gt;</span> (model, provider et un <span class="mono">fallback_chain</span> d'un modèle de repli) dans leur <span class="mono">config.yaml</span>, via la CLI Hermes, uniquement si elle est détectée. La page ne peut pas écrire sur ta machine : elle prépare la commande.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <label for="apptarget" class="muted" style="font-size:12.5px">Cible</label>
+          <select id="apptarget"><option value="">Tous les profils d'un coup</option></select>
+          <button class="btn primary" id="apprep" type="button">Préparer l'application à Hermes</button>
+        </div>
+        <div id="appbox" hidden style="margin-top:8px">
+          <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:0"></pre>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn" id="appcopy" type="button">Copier la commande</button>
+            <button class="btn" id="appdl" type="button">Télécharger le fichier de poids</button>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin:8px 0 0">Mettre le fichier téléchargé à côté de <span class="mono">roster.py</span>. Retirer <span class="mono">--dry-run</span> pour écrire. Les config.yaml sont sauvegardés avant chaque écriture ; <span class="mono">web_extract</span> est ignoré (plus de LLM auxiliaire dans Hermes).</p>
+        </div>
+      </div>
+    </details>
+    <div id="savebar" role="group" aria-label="Sauvegarde">
+      <p id="savest" role="status" class="muted"></p>
+      <div class="sbtn">
+        <button class="btn" id="sbcopy" type="button">Copier</button>
+        <button class="btn" id="sbdl" type="button">Télécharger</button>
+        <button class="btn primary" id="sbhermes" type="button">Appliquer à Hermes…</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-map">
+    <div class="ph"><h2>Qualité contre coût</h2><span class="help" tabindex="0" data-tip="Axe vertical : score LLM-Stats (note globale, sert à classer les alias). Axe horizontal : coût effectif = 0,75 × prix d'entrée + 0,25 × prix de sortie, en $ par million de tokens, échelle log. Les cercles cerclés sont les titulaires du profil choisi.">?</span></div>
+    <p class="lead">Chaque point est un modèle du catalogue. Les bandes sont les alias. Les titulaires du profil choisi sont cerclés, avec leur alias.</p>
+    <div style="display:flex;gap:6px;margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="btn" id="zin" type="button" aria-label="Zoom avant">+</button><button class="btn" id="zout" type="button" aria-label="Zoom arrière">−</button><button class="btn" id="zreset" type="button">Réinitialiser le zoom</button><span class="muted" style="font-size:12.5px">Ctrl + molette pour zoomer, glisser pour déplacer, double-clic pour réinitialiser</span></div>
+    <div id="scatter"><div class="tip" id="tip"></div></div>
+    <div class="legend" id="mapleg"></div>
+  </section>
+
+  <section class="panel" id="p-matrix">
+    <div class="ph"><h2>Titulaires par profil et par alias</h2><span class="help" tabindex="0" data-tip="Chaque cellule : le modèle qui maximise le score S = α·Q + (1−α)·E dans le pool de l'alias, après plancher de qualité, perte maximale de 10 points, règle d'ex æquo et écart minimal entre alias. Cliquer une ligne la met en avant et l'ouvre dans l'éditeur de poids.">?</span></div>
+    <p class="lead">Lire en ligne : un profil. « Q profil » est la qualité pondérée selon l'axe du profil (ce qui sert à choisir) ; « score » est le score global LLM-Stats, identique pour tous les profils : un modèle au meilleur score global peut perdre sur Q profil. Une flèche ↑ ou ↓ marque un titulaire que la contrainte d'écart entre alias a remonté ou descendu ; la survoler donne son choix sans contrainte.</p>
+    <div class="scroll"><table id="matrix"></table></div>
+  </section>
+
+  <section class="panel" id="p-alias">
+    <div class="ph"><h2>Alias</h2><span class="help" tabindex="0" data-tip="Chaque alias est une clé model_aliases de Hermes. Son plancher est le score LLM-Stats minimal du palier. L'alias free n'a pas de plancher : c'est le meilleur modèle gratuit du profil.">?</span></div>
+    <p class="lead">Une ligne par clé <span class="mono">model_aliases.&lt;nom&gt;</span> écrite dans chaque profil. Défaut : free, small, medium, deep, frontier. Ajouter ou supprimer des lignes ; le plancher décide quels modèles entrent dans l'alias. Au moins un alias à plancher doit rester.</p>
+    <div class="scroll"><table id="alt"></table></div>
+    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
+      <label for="alname" class="muted" style="font-size:13px">Ajouter un alias</label>
+      <input id="alname" placeholder="nom, ex. tiny" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:160px">
+      <input id="alfloor" type="number" min="0" max="100" step="1" placeholder="plancher" aria-label="Plancher" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);width:110px">
+      <button class="btn" type="submit">Ajouter</button>
+      <span id="almsg" class="muted" style="font-size:12.5px"></span>
+    </form>
+  </section>
+
+  <section class="panel" id="p-aux">
+    <div class="ph"><h2>Slots auxiliaires</h2><span class="help" tabindex="0" data-tip="λ = points de qualité qu'on accepte de payer pour un doublement du prix, calculé depuis le poids « économie » de la tâche : 100·w / ((1−w)·9,23·1,67). Sous chaque tâche : raisonnement · préférence humaine · agents · économie. Cliquer une ligne l'ouvre dans l'éditeur de poids.">?</span></div>
+    <p class="lead">Une ligne par clé <span class="mono">auxiliary.&lt;nom&gt;</span> de config.yaml, un titulaire et un repli chacune. Liste de départ : les slots du profil default détectés par la CLI (fichier `profiles`), sinon la liste intégrée. Ajouter ou supprimer des lignes : la liste suit le fichier de réglages et sert à l'écriture dans Hermes. Chaque tâche a un niveau de qualité suffisant (≈ small : 40, ≈ medium : 48) : au-delà, un meilleur modèle ne rapporte rien et le moins cher gagne. Plus λ est haut, plus la tâche tolère de perdre en qualité pour payer moins.</p>
+    <div class="scroll"><table id="auxt"></table></div>
+    <form id="auxadd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
+      <label for="auxname" class="muted" style="font-size:13px">Ajouter un slot</label>
+      <input id="auxname" list="auxpre" placeholder="clé, ex. approval" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:200px">
+      <datalist id="auxpre"></datalist>
+      <button class="btn" type="submit">Ajouter</button>
+      <span id="auxmsg" class="muted" style="font-size:12.5px"></span>
+    </form>
+  </section>
+
+  <section class="panel" id="p-method">
+    <div class="ph"><h2>Méthode et données</h2></div>
+    <p class="lead">Pour vérifier un chiffre ou refaire le calcul.</p>
+
+    <details>
+      <summary>Benchmarks et sources, poids par poids</summary>
+      <div class="body">
+        <p>LLM-Stats publie 13 indices (le score global et 12 indices de catégorie). Pour garder un radar lisible, l'outil les regroupe en 7 axes de qualité ; le huitième poids, Économie, règle le prix. Chaque indice est d'abord aligné sur l'échelle du score global, puis les indices d'un même axe sont moyennés ; un indice absent pour un modèle est ignoré.</p>
+        <div class="scroll"><table>
+          <tr><th>Poids</th><th>Indices LLM-Stats regroupés</th><th>Source</th><th>Traitement</th></tr>
+          <tr><td><b>Raisonnement</b></td><td>Reasoning, Math</td><td><a href="https://llm-stats.com/leaderboards/best-ai-for-reasoning" target="_blank" rel="noopener">page Reasoning</a>, <a href="https://llm-stats.com/leaderboards/llm-leaderboard" target="_blank" rel="noopener">classement général</a></td><td>moyenne des deux indices alignés</td></tr>
+          <tr><td><b>Préférence humaine</b></td><td>LLM Stats (score global)</td><td><a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">LLM Stats Score v3.1</a></td><td>proxy : LMArena n'a pas pu être récupérée ; utilisé tel quel, il sert aussi à classer les modèles par alias</td></tr>
+          <tr><td><b>Coding</b></td><td>Coding</td><td>classement général</td><td>aligné</td></tr>
+          <tr><td><b>Agents &amp; outils</b></td><td>Agents, Tools, Search</td><td>classement général</td><td>moyenne des indices alignés</td></tr>
+          <tr><td><b>Vision</b></td><td>Vision</td><td>classement général</td><td>aligné ; le slot <span class="mono">vision</span> y met par défaut son poids de raisonnement</td></tr>
+          <tr><td><b>Contexte long</b></td><td>Long Ctx</td><td>classement général</td><td>aligné</td></tr>
+          <tr><td><b>Domaines</b></td><td>Writing, Finance, Legal, Health</td><td>classement général</td><td>moyenne des indices alignés ; peu de modèles en ont plusieurs</td></tr>
+          <tr><td><b>Économie</b></td><td>prix d'entrée et de sortie, $ par million de tokens</td><td>catalogues des providers activés : <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">portail Nous</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">API OpenRouter</a></td><td>coût effectif C = r·entrée + (1−r)·sortie (r = 0,75 par défaut), plancher 0,10 $, puis E = 1 − log(C/0,10)/log(600) borné à [0, 1] ; free : 0,5 × prix de liste</td></tr>
+          <tr><td><b>Qualité suffisante</b> (slots auxiliaires)</td><td>niveau Q_suff par slot</td><td>choix manuel, non mesuré</td><td>qualité utilisée = min(Q, Q_suff) : au-delà, le moins cher gagne</td></tr>
+        </table></div>
+        <p><b>Score global.</b> Le LLM Stats Score (méthodologie v3.1) est une note composite : une évaluation TrueSkill prudente (μ − 3σ) sur des benchmarks rapportés par les laboratoires ou des alias, après revue. Seuls les benchmarks du « core » entrent dans le score global ; un résultat manquant n'est pas compté comme un échec, il augmente l'incertitude. Chaque indice de catégorie applique le même principe à un sous-ensemble de benchmarks.</p>
+        <p><b>Benchmarks sous-jacents.</b> Ils sont choisis par LLM Stats, pas par cet outil. Exemple relevé : le classement Terminal-Bench de LLM-Stats compile 25 modèles et plusieurs versions (2.0, 2.1, 3.0, 4.0, 4.1). La page Reasoning référence 496 benchmarks et 433 modèles (consultée le 15 décembre 2026). L'extrait utilisé ne dit pas quels benchmarks composent précisément chaque indice, ni si Terminal-Bench pèse dans l'indice Agents.</p>
+        <p><b>Alignement.</b> Chaque indice est recalé linéairement sur la moyenne et l'écart type du score global, calculés sur les modèles où les deux existent, pour pouvoir être mélangé avec lui. Relevé du 15 décembre 2026, 90 modèles du classement général.</p>
+        <p><b>Limites.</b> Math, Search, Long Ctx, Finance, Legal et Health sont absents pour beaucoup de modèles ; Finance, Legal et Health sont souvent presque identiques pour un même modèle, ce qui peut indiquer une valeur commune (non vérifié). Les scores publiés par les laboratoires eux-mêmes dépendent de leurs choix d'évaluation (LLM Stats les étiquette). Aucune validation sur les tâches réelles de tes profils.</p>
+        <p><b>Prix, capacités, contexte.</b> <span id="srcprice2"></span></p>
+        <p class="muted" style="font-size:12.5px">Sources : <a href="https://llm-stats.com" target="_blank" rel="noopener">llm-stats.com</a> · <a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">méthodologie du score</a> · <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">portail Nous</a> · <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">API OpenRouter</a></p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Calcul pas à pas</summary>
+      <div class="body">
+        <p>Dans l'ordre, pour chaque profil, alias ou tâche :</p>
+        <div class="formula">0  poids      (raisonnement, préférence humaine, agents, économie), somme = 1 ; α = 1 − économie
+1  Q_tâche = Σ wᵢ·Qᵢ / Σ wᵢ      sur les 7 axes de qualité disponibles pour le modèle
+2  C       = 0,75·entrée + 0,25·sortie                  $ par million de tokens
+3  E       = 1 − log(C / 0,10) / log(60 / 0,10)           borné entre 0 et 1, bornes fixes
+4  S       = α·Q'/100 + (1 − α)·E           avec Q' = Q × 100/60 (échelle LLM-Stats, max 60)
+5  λ       = 100·(1 − α) / (α · 9,23 · 100/60)           points de Q par doublement du prix
+6  max Σ S(alias)   sous   Q(alias haut) − Q(alias bas) ≥ δ      δ = écart minimal entre alias</div>
+        <p><b>Poids des profils.</b> La table d'origine donne trois poids de qualité (S, P, A) et un α séparé. Ils sont ramenés à huit parts de somme 1 : raisonnement, préférence et agents reprennent leur proportion multipliée par α, coding, vision, contexte long et domaines valent 0 par défaut, et l'économie vaut 1 − α. Les résultats par défaut sont donc proches de ceux de la table. Pour le slot vision, le poids du raisonnement va à l'axe vision. Les fichiers de poids version 1 (4 poids) sont convertis de la même façon. Les slots auxiliaires utilisent directement leurs huit poids.</p>
+        <p><b>Écart minimal entre alias.</b> Les quatre titulaires d'un profil sont choisis ensemble : on maximise la somme de leurs scores S sous la contrainte Q(alias haut) − Q(alias bas) ≥ δ pour chaque paire de alias voisins. Si deux titulaires sont trop proches, la solution qui maximise la somme remonte l'un ou descend l'autre. Parmi les solutions à moins de 0,01 du maximum, on garde celle qui a le moins de titulaires dominés, puis la plus grande somme de S, puis le coût réel le plus bas. Résolu exactement par programmation dynamique sur la chaîne frontier, deep, medium, small ; si aucune combinaison ne respecte δ, les choix indépendants sont conservés.</p>
+        <p><b>Qualité suffisante (slots auxiliaires).</b> Chaque slot a un niveau Q_suff. La qualité utilisée dans le calcul est min(Q, Q_suff) : au-delà de Q_suff, un meilleur modèle ne rapporte rien, donc le moins cher gagne. Le Q affiché reste le Q réel. Valeurs par défaut, choisies à la main et non mesurées : 40 (≈ small) pour title_generation, tts_audio_tags, profile_describer, monitor, web_extract, compression, triage_specifier, curator ; 48 (≈ milieu de medium) pour vision, skills_hub, approval, mcp, kanban_decomposer, qui exigent plus de fiabilité. Réglable par slot dans l'éditeur.</p>
+        <p><b>Dominance avec tolérance.</b> A écarte B seulement si A est au moins aussi bon et aussi peu cher, et que l'écart de qualité est notable (plus de 3,5 points) ou que B coûte plus de 25 % de plus. Sinon A et B sont équivalents.</p>
+        <p><b>Ex æquo.</b> Ex æquo de score (ΔS &lt; 0,01) : départage par le coût réel avant plancher (le free vaut 0), puis par identifiant. Le repli d'un slot est un modèle équivalent d'un autre éditeur quand il en existe un.</p>
+        <p><b>Free.</b> Coût effectif = max(φ × prix de liste, 0,10 $), avec φ = 0,5. Pour Solar Mini 4.5 : 0,5 × 0,175 = 0,0875, ramené au plancher 0,10 $.</p>
+        <p><b>Alias.</b> Un alias est un palier de qualité : un plancher sur le score LLM-Stats ; le modèle prend l'alias au plancher le plus haut qu'il atteint (le plus bas alias prend tout ce qui est en dessous). Par défaut : frontier à partir de 58, deep de 50 à 57, medium de 40 à 49, small sous 40, plus <span class="mono">free</span> (meilleur modèle gratuit). Un alias T accepte aussi un modèle de l'alias au-dessus dont le coût ne dépasse pas le 75ᵉ centile de l'alias T, et un modèle de l'alias en dessous dont Q reste à 3 points du plancher.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>Paramètres retenus</summary>
+      <div class="body">
+        <table>
+          <tr><th>Paramètre</th><th>Valeur</th><th>Rôle</th></tr>
+          <tr><td>Planchers</td><td class="mono">58 · 50 · 40 · 25</td><td>Planchers par défaut ; modifiables dans le panneau Alias. Qualité minimale par alias (marge de 3 points vers le bas)</td></tr>
+          <tr><td>Écart minimal δ</td><td class="mono">3,5 pts</td><td>Égal au seuil « notable » ; réglable de 0 à 5 dans les contrôles</td></tr>
+          <tr><td>Échelle de Q</td><td class="mono">× 100/60</td><td>LLM-Stats plafonne à 60 : la qualité est ramenée sur 100 dans le score S. Les seuils, planchers et écarts restent en points LLM-Stats.</td></tr>
+          <tr><td>Perte maximale</td><td class="mono">10 pts</td><td>Écart toléré avec le meilleur Q du pool, même si le prix est très bas</td></tr>
+          <tr><td>Ex æquo</td><td class="mono">ΔS &lt; 0,01</td><td>Départage par coût réel avant plancher (free = 0), puis par identifiant</td></tr>
+          <tr><td>Incertitude h</td><td class="mono">2,5 pts</td><td>Valeur unique, LLM-Stats ne publie pas d'intervalle</td></tr>
+          <tr><td>φ du free</td><td class="mono">0,5</td><td>Part de l'économie créditée au modèle gratuit</td></tr>
+          <tr><td>Part d'entrée r</td><td class="mono">0,75 · 0,95 · 0,6</td><td>0,95 pour compression et web_extract, 0,6 pour title et tts</td></tr>
+        </table>
+      </div>
+    </details>
+
+    <details>
+      <summary>Sources et traitement des données</summary>
+      <div class="body">
+        <p><b>Prix et capacités</b> : <span id="srcprice"></span> <b>Qualité</b> : LLM-Stats, score global et 12 indices de catégorie regroupés en 7 axes, alignés sur l'échelle du score global. <b>Préférence</b> : LMArena n'a pas pu être récupérée, le score global la remplace (proxy).</p>
+        <div class="funnel" id="funnel" role="img" aria-label="Répartition des entrées du catalogue"></div>
+        <div class="legend" id="funnelleg"></div>
+        <p class="muted" id="nousnote">Le doublon de claude-fable-5.2 vient de trois identifiants côté Nous : <span class="mono">anthropic/claude-fable-5.2</span>, sa variante <span class="mono">:batch</span> et l'alias <span class="mono">~anthropic/claude-fable-latest</span>. Les alias, variantes batch, régions et TEE sont fusionnés sur le nom normalisé.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary id="modsum">Modèles scorés</summary>
+      <div class="body">
+        <input class="search" id="msearch" type="search" placeholder="Filtrer par nom ou éditeur" aria-label="Filtrer les modèles">
+        <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="mtab"></table></div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Limites de cette simulation</summary>
+      <div class="body">
+        <ul class="tight">
+          <li id="noscore"></li>
+          <li>La préférence est un proxy du score global, pas un classement d'arène.</li>
+          <li>Les paramètres ci-dessus sont des valeurs par défaut, non validées sur des tâches réelles.</li>
+          <li>Limites de débit et rétention de données du free non modélisées.</li>
+          <li>Une seule capture de données, sans historique de prix.</li>
+          <li>Un écart δ de 5 points impose des modèles très chers en frontier et deep ; à 7 points aucune combinaison n'existe.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <p class="foot">Prix en dollars par million de tokens, relevés sur le portail le 14 décembre 2026. Scores : LLM-Stats, même date. Style inspiré du site public hermesagent.com, relevé dans son CSS (sans affiliation).</p>
+</div>
+
+<script>
+const NQ = 7, ECO = 7, SAT = 8;
+const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
+document.addEventListener('click', e => { const d = document.getElementById('provsel'); if(d && d.open && !d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', e => { const d = document.getElementById('provsel'); if(e.key === 'Escape' && d && d.open){ d.open = false; d.querySelector('summary').focus(); } });
+let DEFAULT_AUX = [], DEFAULT_ALIASES = [], GENERIC_AUX = [.2,.3,.2,.3,.75,25,40];
+const TORD = [], ORDER = [], FLOORS = {};
+let PROVS = ['nous'], ALLPROV = ['nous'], SNAP = null, M = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
+const specOf = id => AUX[id] || GENERIC_AUX;
+const sid = m => m.src+'|'+m.id;
+const PROVN = {nous:'Nous', openrouter:'OpenRouter'};
+const provLabel = () => PROVS.map(k => PROVN[k] || k).join(' + ');
+const PROVSRC = {nous:'API publique du portail Nous (<a href="https://inference-api.nousresearch.com/v1/models" target="_blank" rel="noopener">/v1/models</a>), prix en $ par million de tokens ; promos signalées.', openrouter:'API OpenRouter (<a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">/api/v1/models</a>) : prix par token convertis en $ par million, outils et vision lus dans <span class="mono">supported_parameters</span> et <span class="mono">input_modalities</span>. Le catalogue se lit sans clé API.'};
+/* ---------------- constantes (identiques à sim.py) ---------------- */
+const TIERS = ORDER;
+const api = async (method, path, body) => {
+  const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
+  const j = await r.json(); if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
+};
+const lab = t => t[0].toUpperCase() + t.slice(1);
+let ALIASL = [], HASFREE = true;
+const aliasDefault = () => HASFREE && JSON.stringify(ALIASL.slice().sort((a,b) => a.floor-b.floor)) === JSON.stringify(DEFAULT_ALIASES);
+function syncLadder(){ const l = ALIASL.slice().sort((a,b) => a.floor-b.floor); TORD.length = 0; ORDER.length = 0; Object.keys(FLOORS).forEach(k => delete FLOORS[k]); l.forEach(a => { TORD.push(a.id); FLOORS[a.id] = a.floor; }); for(let i = l.length-1; i >= 0; i--) ORDER.push(l[i].id); }
+const hex = c => [1,3,5].map(i => parseInt(c.slice(i,i+2),16));
+function aliasCol(t){
+  const n = TORD.length, f = n > 1 ? TORD.indexOf(t)/(n-1) : 1, a = hex(cssv('--t-small')), b = hex(cssv('--t-frontier'));
+  return '#' + a.map((x,i) => Math.round(x+(b[i]-x)*f).toString(16).padStart(2,'0')).join('');
+}
+function aliasChanged(){ syncLadder(); staticDone = false; fillSelects(); renderAll(); }
+const SEPS = ['0','2','3.5','5'];
+const KNOWN = () => CALIBRATED;
+const KDESC = {ada:'dev / infra',dewey:'classification',domo:'domotique / outils',hopper:'qualité / tests',jan:'recherche',dieter:'UI/UX, design et visuel',default:'chat principal'};
+let HP = [];                                // profils Hermes détectés par la CLI : [{name, description}]
+const profs = () => HP.length ? HP.map(p => p.name) : KNOWN();
+const pdesc = p => (HP.find(x => x.name === p) || {}).description || KDESC[p] || '';
+const cut = (t, n) => t.length > n ? t.slice(0, n-1) + '…' : t;
+const AXN = ['Raisonnement','Préférence','Coding','Agents & outils','Vision','Contexte long','Domaines','Économie'];
+const AXF = ['Raisonnement','Préférence humaine','Coding','Agents & outils','Vision','Contexte long','Domaines','Économie (prix)'];
+const AXD = ['Indices Reasoning et Math : logique, maths, connaissances. Capacité brute sur des tests fixes.',
+ 'Score global LLM-Stats, proxy de la préférence des utilisateurs en conditions réelles (LMArena indisponible).',
+ 'Indice Coding : écrire et corriger du code.',
+ 'Indices Agents, Tools et Search : tâches en plusieurs étapes, appels d\'outils, recherche web.',
+ 'Indice Vision : comprendre images et documents.',
+ 'Indice Long Ctx : garder la qualité sur de longs contextes.',
+ 'Indices Writing, Finance, Legal, Health : rédaction et domaines métier. Peu de modèles ont ces indices.',
+ 'Poids du prix. Plus il monte, plus un modèle bon marché est favorisé face à un meilleur modèle plus cher (α = 1 − économie).'];
+const AXS = ['Rais.','Préf.','Code','Agents','Vision','Ctx long','Domaines','Éco.'];
+let SEPV = '3.5', PR = 'default', EDIT = {k:'p', id:'default'};
+const CUSTOM = {};                          // 'p:ada' -> [s,p,a,c]
+let AUXL = DEFAULT_AUX.slice();             // slots auxiliaires actifs (clés auxiliary.<nom>)
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fx = (n,d=2) => Number(n).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function chips(m){ let h=PROVS.length > 1 ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
+
+/* ---------------- poids ---------------- */
+const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,0,0,.3] : [.2,.3,0,.2,0,0,0,.3,40]);
+const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
+const isCustom = (k,id) => !!CUSTOM[k+':'+id];
+function setAxis(w, i, v){
+  const cap = i === ECO ? 0.95 : 0.97; v = Math.max(0, Math.min(cap, v));
+  const others = Array.from({length:ECO+1}, (_,j) => j).filter(j => j !== i), sum = others.reduce((n,j) => n+w[j], 0), out = w.slice();
+  out[i] = v; const rest = 1-v;
+  if(sum < 1e-9) others.forEach(j => out[j] = rest/ECO); else others.forEach(j => out[j] = w[j]/sum*rest);
+  return out;
+}
+const differs = (a,b) => a.some((x,i) => Math.abs(x-b[i]) > 0.0005);
+function setCustom(k,id,w){ const d = defW(k,id); if(differs(w,d)) CUSTOM[k+':'+id] = w; else delete CUSTOM[k+':'+id]; }
+const profRes = id => (SNAP && SNAP.profiles[id]) || {};
+const auxRes = id => (SNAP && SNAP.aux[id]) || null;
+const lamP = id => (SNAP && SNAP.lam.p[id]) || 0;
+const lamA = id => (SNAP && SNAP.lam.a[id]) || 0;
+
+/* ---------------- contrôles ---------------- */
+function fillSelects(){
+  if(!profs().length) return;
+  if(!profs().includes(PR)) PR = profs()[0];
+  if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
+  const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+  const sel = $('#psel'), ws = $('#wsel'), at = $('#apptarget');
+  sel.replaceChildren(...profs().map(p => opt(p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
+  const g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
+  g1.label = 'Profils'; g2.label = 'Slots auxiliaires';
+  profs().forEach(p => g1.appendChild(opt('p:'+p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
+  AUXL.forEach(a => g2.appendChild(opt('a:'+a, a)));
+  if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
+  ws.replaceChildren(g1, g2);
+  at.replaceChildren(opt('', "Tous les profils d'un coup"), ...profs().map(p => opt(p, 'Seulement ' + p)));
+  sel.value = PR; ws.value = EDIT.k + ':' + EDIT.id;
+}
+function setProviders(list){
+  const ks = ALLPROV.filter(k => list.includes(k));
+  if(!ks.length || ks.join() === PROVS.join()) return;
+  PROVS = ks; staticDone = false; fillSelects();
+}
+function renderProviders(){
+  const all = ALLPROV, menu = $('#provmenu');
+  if(!renderProviders.bound){
+    renderProviders.bound = true;
+    const row = (v, t) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = v; l.append(c, ' ' + t); menu.appendChild(l); return c; };
+    row('*', 'Tous');
+    all.forEach(k => row(k, PROVN[k] || k));
+    menu.onchange = e => {
+      const v = e.target.value, on = e.target.checked;
+      const next = v === '*' ? (on ? all : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
+      setProviders(next.length ? next : PROVS); renderAll();
+    };
+  }
+  menu.querySelectorAll('input').forEach(c => { c.checked = c.value === '*' ? PROVS.length === all.length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; });
+  $('#provsum').textContent = PROVS.length === all.length ? 'Tous (' + provLabel() + ')' : provLabel();
+}
+function renderControls(){
+  renderProviders();
+  const ss = $('#sepseg'); ss.innerHTML = '';
+  SEPS.forEach(k => { const b = document.createElement('button'); b.textContent = k === '0' ? 'Aucun' : fx(+k,1).replace(',0','')+' pts'; b.setAttribute('aria-pressed', k === SEPV); b.onclick = () => { SEPV = k; renderAll(); }; ss.appendChild(b); });
+  const sel = $('#psel');
+  if(!renderControls.bound){
+    renderControls.bound = true; fillSelects();
+    sel.onchange = () => { PR = sel.value; EDIT = {k:'p', id:PR}; renderAll(); };
+    const ws = $('#wsel');
+    ws.onchange = () => { const [k,id] = ws.value.split(':'); EDIT = {k,id}; if(k === 'p') PR = id; renderAll(); };
+    $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
+    $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
+  }
+  sel.value = PR; $('#wsel').value = EDIT.k+':'+EDIT.id;
+  $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
+}
+/* ---------------- tuiles ---------------- */
+function renderTiles(){
+  const n = ORDER.length, nc = Object.keys(CUSTOM).length;
+  const cost = id => ORDER.reduce((k,t) => { const x = profRes(id)[t]; return k + (x ? x.co : 0); }, 0);
+  const t = [
+    [fx(cost(PR),2)+' $', 'coût cumulé des '+n+' titulaires, profil '+PR],
+    [SNAP.meta.n_scored+' / '+SNAP.meta.n_nous, 'modèles scorés ('+provLabel()+')'+(nc ? ' · '+nc+' pondération(s) perso' : '')]
+  ];
+  $('#tiles').innerHTML = t.map(x => `<div class="tile"><div class="big">${esc(x[0])}</div><div class="cap">${esc(x[1])}</div></div>`).join('');
+}
+
+/* ---------------- radar ---------------- */
+const RC = {cx:220, cy:190, k:118};    // k px par unité de poids (0,8 = 105 px)
+const UV = Array.from({length:ECO+1}, (_,i) => [Math.cos(-Math.PI/2+i*2*Math.PI/(ECO+1)), Math.sin(-Math.PI/2+i*2*Math.PI/(ECO+1))]);
+let dragI = -1;
+function radarPt(i, v){ return [RC.cx + UV[i][0]*v*RC.k, RC.cy + UV[i][1]*v*RC.k]; }
+function renderEditor(light){
+  const {k,id} = EDIT, w = getW(k,id), d = defW(k,id), svg = $('#radar');
+  const poly = vals => vals.slice(0,ECO+1).map((v,i) => radarPt(i,v).join(',')).join(' ');
+  let s = '';
+  [0.2,0.4,0.6,0.8].forEach(g => { s += `<polygon class="gl" points="${poly(UV.map(() => g))}"/>`; s += `<text x="${RC.cx+4}" y="${RC.cy-g*RC.k-2}" style="font-size:10px;fill:var(--muted)">${fx(g,1)}</text>`; });
+  UV.forEach((u,i) => { const e = radarPt(i,0.85); s += `<line class="ax" x1="${RC.cx}" y1="${RC.cy}" x2="${e[0]}" y2="${e[1]}"/>`; });
+  const lp = UV.map(u => [RC.cx+u[0]*(RC.k*0.85+14), RC.cy+u[1]*(RC.k*0.85+14)+(u[1] > 0.3 ? 8 : u[1] < -0.3 ? -2 : 4), Math.abs(u[0]) < 0.3 ? 'middle' : u[0] > 0 ? 'start' : 'end']);
+  AXN.forEach((n,i) => { s += `<text x="${lp[i][0]}" y="${lp[i][1]}" text-anchor="${lp[i][2]}" style="font-weight:600">${n}</text><text x="${lp[i][0]}" y="${lp[i][1]+14}" text-anchor="${lp[i][2]}" style="font-size:11px;fill:var(--muted);font-family:var(--mono)">${fx(w[i],2)}</text>`; });
+  s += `<polygon class="def" points="${poly(d)}"/><polygon class="cur" points="${poly(w)}"/>`;
+  w.slice(0,ECO+1).forEach((v,i) => { const p = radarPt(i,v); s += `<circle class="hd" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="9" tabindex="0" role="slider" aria-label="${AXF[i]}" aria-valuemin="0" aria-valuemax="0.95" aria-valuenow="${v.toFixed(2)}"/>`; });
+  svg.innerHTML = s;
+  svg.querySelectorAll('.hd').forEach(h => {
+    h.addEventListener('pointerdown', e => { dragI = +h.dataset.i; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    h.addEventListener('keydown', e => { const i = +h.dataset.i; const st = e.shiftKey ? 0.05 : 0.01;
+      if(['ArrowUp','ArrowRight'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]+st)); e.preventDefault(); }
+      if(['ArrowDown','ArrowLeft'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]-st)); e.preventDefault(); } });
+  });
+  // curseurs
+  const satHtml = k === 'a' ? `<div class="sl"><label for="slsat">Niveau de qualité suffisant</label><span class="mono" id="slsatv">${fx(w[SAT],0)}</span><input id="slsat" type="range" min="25" max="60" step="1" value="${Math.round(w[SAT])}"><p>Qualité LLM-Stats à partir de laquelle la tâche est bien remplie. Au-delà, un meilleur modèle ne rapporte plus rien : le moins cher gagne. 40 ≈ small, 48 ≈ milieu de medium.</p></div>` : '';
+  const sbox = $('#sliders'), skey = k+':'+id;
+  if(light && sbox.dataset.key === skey && $('#sl0')){
+    w.slice(0,ECO+1).forEach((v,i) => { const el = $('#sl'+i); if(el !== document.activeElement) el.value = Math.round(v*100); $('#slv'+i).textContent = fx(v,2); });
+    if(k === 'a'){ const el = $('#slsat'); if(el !== document.activeElement) el.value = Math.round(w[SAT]); $('#slsatv').textContent = fx(w[SAT],0); }
+  } else {
+  $('#sliders').innerHTML = AXF.map((n,i) => `<div class="sl"><label for="sl${i}">${n}</label><span class="mono" id="slv${i}">${fx(w[i],2)}</span><input id="sl${i}" type="range" min="0" max="${i === ECO ? 95 : 97}" step="1" value="${Math.round(w[i]*100)}"><p>${AXD[i]}</p></div>`).join('') + satHtml;
+    if(k === 'a') $('#slsat').oninput = e => { const x = getW(k,id).slice(); x[SAT] = +e.target.value; applyW(x, SAT); };
+    AXF.forEach((n,i) => { $('#sl'+i).oninput = e => applyW(setAxis(getW(k,id), i, +e.target.value/100), i); });
+    sbox.dataset.key = skey;
+  }
+  const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : lamA(id));
+  $('#wkv').innerHTML = `<span>α = 1 − économie : <b>${fx(ald,2)}</b></span><span>λ : <b>${fx(lam,1)}</b> pts par doublement du prix</span><span>Qualité : <b>${fx(1-w[ECO],2)}</b></span>${isCustom(k,id) ? '<span class="chip perso">perso</span>' : '<span class="chip">défaut</span>'}`;
+  // résultats
+  let h = '';
+  if(k === 'p'){
+    const a = SNAP.edit.default, b = profRes(id);
+    h = '<tr><th>Alias</th><th>Défaut</th><th>Avec ces poids</th></tr>' + ORDER.map(t => {
+      const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
+      const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,2)} $</div>` : '–';
+      return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modifié</span>' : ''}</td></tr>`; }).join('');
+    $('#wnote').textContent = 'Profil '+id+(pdesc(id) ? ' : '+cut(pdesc(id), 120) : '')+'. '+(CALIBRATED.includes(id) ? 'Poids par défaut ramenés à la part de qualité α de la table ; le tracé en tirets les montre.' : 'Profil non calibré : il part des poids du profil default.');
+  } else {
+    const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
+    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb ? ' · repli '+esc(z.fb) : ''}</div>` : '–';
+    h = `<tr><th>Slot</th><th>Défaut</th><th>Avec ces poids</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modifié</span>' : ''}</td></tr>`;
+    $('#wnote').textContent = 'Slot auxiliaire auxiliary.'+id+(id in AUX ? '' : ' (hors catalogue : poids génériques)')+'. Plancher de qualité '+specOf(id)[5]+', qualité suffisante '+fx(w[SAT],0)+', part d\'entrée du prix '+fx(specOf(id)[4],2)+'.';
+  }
+  $('#wres').innerHTML = h;
+}
+function applyW(w, fromSlider){
+  setCustom(EDIT.k, EDIT.id, w);
+  // rendu léger pendant le glissement : tout sauf la reconstruction des curseurs actifs
+  renderAll(fromSlider !== undefined);
+}
+(function bindRadarZoom(){
+  const svg = $('#radar'), W = 440, H = 380;
+  let v = [0, 0, W, H];
+  const set = (x, y, w) => { w = Math.min(W, Math.max(W/4, w)); const h = H*w/W; v = [Math.min(W-w, Math.max(0, x)), Math.min(H-h, Math.max(0, y)), w, h]; svg.setAttribute('viewBox', v.join(' ')); };
+  const zoom = (f, cx = v[0]+v[2]/2, cy = v[1]+v[3]/2) => set(cx-(cx-v[0])*f, cy-(cy-v[1])*f, v[2]*f);
+  const reset = () => set(0, 0, W);
+  $('#rzin').onclick = () => zoom(.7);
+  $('#rzout').onclick = () => zoom(1/.7);
+  $('#rzreset').onclick = reset;
+  svg.addEventListener('dblclick', e => { if(!e.target.closest('.hd')) reset(); });
+  svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(e.deltaY < 0 ? .8 : 1.25, p.x, p.y); }, {passive:false});
+  svg.addEventListener('pointerdown', e => {
+    if(e.button !== 0 || e.target.closest('.hd') || v[2] >= W) return;
+    const s = v.slice(), k = s[2]/svg.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY;
+    const move = ev => set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  });
+})();
+(function bindDrag(){
+  const svg = $('#radar');
+  svg.addEventListener('pointermove', e => {
+    if(dragI < 0) return;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const v = ((p.x-RC.cx)*UV[dragI][0] + (p.y-RC.cy)*UV[dragI][1])/RC.k;
+    applyW(setAxis(getW(EDIT.k,EDIT.id), dragI, v));
+  });
+  const end = () => { dragI = -1; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+})();
+
+/* ---------------- nuage de points ---------------- */
+function drawScatter(){
+  const el = $('#scatter'); const W = Math.max(300, el.clientWidth); const H = Math.round(Math.max(340, Math.min(500, W*0.55)));
+  const m = {l:42,r:12,t:10,b:36}; const {X0, X1, Y0, Y1} = ZV;
+  const x = c => m.l + (Math.log(c)-Math.log(X0))/(Math.log(X1)-Math.log(X0))*(W-m.l-m.r);
+  const y = q => H-m.b - (q-Y0)/(Y1-Y0)*(H-m.t-m.b);
+  const ms = M; const pk = profRes(PR);
+  const col = {}; TORD.forEach(t => col[t] = aliasCol(t));
+  const bands = TORD.map((t,i) => [t, i ? FLOORS[t] : Y0, i < TORD.length-1 ? FLOORS[TORD[i+1]] : Y1]).reverse();
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Nuage de points du score de qualité en fonction du coût effectif, par alias"><clipPath id="zc"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath>`;
+  bands.forEach((b,i) => { const lo = Math.max(b[1],Y0), hi = Math.min(b[2],Y1); if(hi <= lo) return;
+    s += `<rect x="${m.l}" y="${y(hi)}" width="${W-m.l-m.r}" height="${y(lo)-y(hi)}" fill="${col[b[0]]}" opacity="${i%2? .07:.12}"/>`; s += `<text x="${m.l+6}" y="${y(hi)+13}">${esc(lab(b[0]))}${b[0]===TORD[0]&&TORD.length>1?' (<'+b[2]+')':' ≥'+b[1]}</text>`; });
+  xtk(X0, X1).forEach(v => { s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${cssv('--line')}"/><text x="${x(v)}" y="${H-m.b+15}" text-anchor="middle">${v<1?fx(v,v<.1?2:1):v}</text>`; });
+  ztk(Y0, Y1).forEach(v => { s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${cssv('--line')}" stroke-dasharray="${TORD.some(t => FLOORS[t] === v)?'0':'2 3'}"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`; });
+  s += `<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">coût effectif, $ par million de tokens (échelle log)</text>`;
+  s += `<text transform="translate(11 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">score LLM-Stats</text>`;
+  const srt = ms.slice().sort((a,b)=>a.ceff-b.ceff||b.score-a.score); let best=-1, pf=[];
+  srt.forEach(d => { if(d.score>best){best=d.score; pf.push(d);} });
+  s += `<polyline clip-path="url(#zc)" fill="none" stroke="${cssv('--mark')}" stroke-width="1.5" stroke-dasharray="5 4" points="${pf.map(d=>x(Math.max(d.ceff,0.1))+','+y(d.score)).join(' ')}"/>`;
+  ms.forEach((d,i) => {
+    const px = x(Math.max(d.ceff,0.1)), py = y(d.score);
+    if(px < m.l || px > W-m.r || py < m.t || py > H-m.b) return;
+    if(d.free) s += `<path data-i="${i}" d="M${px} ${py-7}L${px+7} ${py}L${px} ${py+7}L${px-7} ${py}Z" fill="${cssv('--free')}" stroke="${cssv('--ink')}" stroke-width=".8"/>`;
+    else s += `<circle data-i="${i}" cx="${px}" cy="${py}" r="4.6" fill="${col[d.tier]}" stroke="${cssv('--ink')}" stroke-width=".6" opacity=".92"/>`;
+  });
+  const seen = {}; ORDER.forEach(t => { const p = pk[t]; if(!p) return; (seen[sid(p.m)] = seen[sid(p.m)] || {m:p.m, t:[]}).t.push(t); });
+  const items = Object.values(seen).map(o => ({d:o.m, t:o.t, px:x(Math.max(o.m.ceff,0.1)), py:y(o.m.score)})).filter(o => o.px >= m.l && o.px <= W-m.r && o.py >= m.t && o.py <= H-m.b).sort((a,b)=>a.py-b.py);
+  let lastY = -99;
+  items.forEach(o => {
+    s += `<circle cx="${o.px}" cy="${o.py}" r="${o.d.free?11:9.5}" fill="none" stroke="${cssv('--mark')}" stroke-width="2.2"/>`;
+    let ty = Math.max(o.py+4, lastY+15); lastY = ty;
+    const lab = o.d.name+' · '+o.t.join(', ');
+    const tx = o.px + 15; const anchor = (tx + lab.length*6.2 > W-4) ? 'end' : 'start';
+    s += `<text class="pk" x="${anchor==='end'? o.px-15 : tx}" y="${ty}" text-anchor="${anchor}">${esc(lab)}</text>`;
+  });
+  s += '</svg>';
+  const tip = $('#tip'); el.innerHTML = s; el.appendChild(tip); bindZoom(el, W, H, m);
+  el.querySelectorAll('[data-i]').forEach(n => {
+    n.addEventListener('mousemove', e => { const d = ms[+n.dataset.i]; const r = el.getBoundingClientRect();
+      tip.innerHTML = `<b>${esc(d.name)}</b>${d.free?' (free)':''}<br>score ${fx(d.score,1)} · alias ${esc(d.tier)}<br>entrée ${fx(d.pin)} / sortie ${fx(d.pout)} $<br>coût effectif ${fx(d.ceff,3)} $<br>Q profil ${esc(PR)} : ${fx(SNAP.qpr[+n.dataset.i],1)}`;
+      tip.style.display='block'; let tx = e.clientX-r.left+12; if(tx>r.width-200) tx = e.clientX-r.left-210; tip.style.left=tx+'px'; tip.style.top=(e.clientY-r.top+12)+'px'; });
+    n.addEventListener('mouseleave', ()=>{tip.style.display='none';});
+  });
+  $('#mapleg').innerHTML = TIERS.map(t=>`<span><span class="dot" style="background:${col[t]}"></span>${esc(lab(t))}</span>`).join('') +
+    `<span><span class="dot" style="background:${cssv('--free')};border-radius:2px;transform:rotate(45deg)"></span>Free</span><span><span class="dot" style="border:2px solid ${cssv('--mark')};background:transparent"></span>Titulaire de ${esc(PR)}</span><span>Tirets : meilleure qualité atteinte à coût croissant</span>`;
+}
+
+const ZV0 = {X0:0.08, X1:25, Y0:24, Y1:62};
+let ZV = Object.assign({}, ZV0);
+const xtk = (a, b) => (b/a > 30 ? [0.01,0.03,0.1,0.3,1,3,10,30,100] : [0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100]).filter(v => v >= a && v <= b);
+const ztk = (a, b) => { const st = b-a > 20 ? 10 : b-a > 8 ? 5 : b-a > 3 ? 2 : .5, o = []; for(let v = Math.ceil(a/st)*st; v <= b; v += st) o.push(+v.toFixed(1)); return o; };
+const zfit = (a, b, lo, hi) => { if(b-a >= hi-lo) return [lo, hi]; if(a < lo){ b += lo-a; a = lo; } if(b > hi){ a -= b-hi; b = hi; } return [a, b]; };
+function zset(lx0, lx1, y0, y1){
+  const [a, b] = zfit(lx0, lx1, Math.log(ZV0.X0), Math.log(ZV0.X1)), [c, d] = zfit(y0, y1, ZV0.Y0, ZV0.Y1);
+  ZV = {X0:Math.exp(a), X1:Math.exp(b), Y0:c, Y1:d}; drawScatter();
+}
+const zreset = () => zset(Math.log(ZV0.X0), Math.log(ZV0.X1), ZV0.Y0, ZV0.Y1);
+function zoomBy(f, cx = .5, cy = .5){
+  const lx0 = Math.log(ZV.X0), lx1 = Math.log(ZV.X1), xc = lx0+(lx1-lx0)*cx, yc = ZV.Y1-(ZV.Y1-ZV.Y0)*cy;
+  if(f < 1 && (lx1-lx0)*f < .05*(Math.log(ZV0.X1)-Math.log(ZV0.X0))) return;
+  zset(xc-(xc-lx0)*f, xc+(lx1-xc)*f, yc-(yc-ZV.Y0)*f, yc+(ZV.Y1-yc)*f);
+}
+function bindZoom(el, W, H, m){
+  const pw = W-m.l-m.r, ph = H-m.t-m.b, clamp = v => Math.min(1, Math.max(0, v));
+  const frac = e => { const r = el.querySelector('svg').getBoundingClientRect(); return [clamp(((e.clientX-r.left)*(W/r.width)-m.l)/pw), clamp(((e.clientY-r.top)*(H/r.height)-m.t)/ph)]; };
+  const svg = el.querySelector('svg');
+  svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [cx, cy] = frac(e); zoomBy(e.deltaY < 0 ? .8 : 1.25, cx, cy); }, {passive:false});
+  svg.addEventListener('dblclick', zreset);
+  svg.addEventListener('pointerdown', e => {
+    if(e.button !== 0) return;
+    const s = Object.assign({}, ZV), [ax, ay] = frac(e), lx0 = Math.log(s.X0), lx1 = Math.log(s.X1);
+    const move = ev => { const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  });
+}
+$('#zin').onclick = () => zoomBy(.7);
+$('#zout').onclick = () => zoomBy(1/.7);
+$('#zreset').onclick = zreset;
+
+/* ---------------- matrice ---------------- */
+function renderMatrix(){
+  let h = '<tr><th>Profil</th><th title="λ : points de qualité acceptés en moins pour un doublement du prix, déduits du poids économie. Plus il est haut, plus la tâche tolère un modèle moins bon mais moins cher." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
+  profs().forEach(p => {
+    const r = profRes(p);
+    h += `<tr class="clickable ${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">perso</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
+    TIERS.forEach(t => {
+      const x = r[t];
+      if(!x){ h += '<td>–</td>'; return; }
+      const dupe = (t === TORD[0] && TORD[1] && r[TORD[1]] && sid(r[TORD[1]].m) === sid(x.m));
+      h += `<td class="cell ${dupe?'dupe':''}"><b>${esc(x.m.name)}</b>${chips(x.m)}${dupe?' <span class="chip">= '+esc(TORD[1])+'</span>':''}${x.moved==='up'?' <span class="chip good" title="Remonté : sans contrainte, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Descendu : sans contrainte, '+esc(x.ind.name)+'">↓</span>':''}<small>Q profil ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.co,2)} $</small></td>`;
+    });
+    h += '</tr>';
+  });
+  const tb = $('#matrix'); tb.innerHTML = h;
+  tb.querySelectorAll('tr[data-p]').forEach(r => r.onclick = () => { PR = r.dataset.p; EDIT = {k:'p', id:PR}; renderAll(); if(narrow()) wOpen(true); });
+}
+
+/* ---------------- auxiliaires ---------------- */
+function renderAux(){
+  const mx = 20;
+  let h = '<tr><th>Slot</th><th title="λ : points de qualité acceptés en moins pour un doublement du prix, déduits du poids économie. Plus il est haut, plus la tâche tolère un modèle moins bon mais moins cher." style="cursor:help">λ</th><th>Titulaire</th><th>Q</th><th>Coût eff.</th><th>Repli</th><th></th></tr>';
+  AUXL.slice().sort((a,b) => a.localeCompare(b)).forEach(k => {
+    const t = auxRes(k), w = getW('a',k), lam = lamA(k);
+    h += `<tr class="clickable ${EDIT.k==='a' && EDIT.id===k ? 'sel' : ''}" data-a="${k}"><td><b>${esc(k)}</b>${isCustom('a',k) ? ' <span class="chip perso">perso</span>' : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Q suffisant ${fx(w[SAT],0)}</div></td>
+      <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? fx(t.co,2)+' $' : '–'}</td><td class="muted">${t && t.fb ? esc(t.fb) : '–'}</td>
+      <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Supprimer le slot ${esc(k)}" title="Supprimer">✕</button></td></tr>`;
+  });
+  if(!AUXL.length) h += '<tr><td colspan="7" class="muted">Aucun slot : rien ne sera écrit sous auxiliary.</td></tr>';
+  const tb = $('#auxt'); tb.innerHTML = h;
+  tb.querySelectorAll('tr[data-a]').forEach(r => r.onclick = () => { EDIT = {k:'a', id:r.dataset.a}; renderAll(); if(narrow()) wOpen(true); });
+  tb.querySelectorAll('.auxdel').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.d;
+    AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
+  $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
+}
+$('#auxadd').onsubmit = e => {
+  e.preventDefault();
+  const inp = $('#auxname'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
+  if(!ANAME.test(id)){ msg.textContent = 'Clé invalide : minuscules, chiffres et _, commence par une lettre.'; return; }
+  if(AUXL.includes(id)){ msg.textContent = id + ' est déjà dans la liste.'; return; }
+  AUXL = AUXL.concat(id); inp.value = ''; msg.textContent = id in AUX ? '' : id + ' : poids génériques, à régler dans l\'éditeur.';
+  EDIT = {k:'a', id}; fillSelects(); renderAll(); if(narrow()) wOpen(true);
+};
+
+/* ---------------- alias ---------------- */
+function renderAlias(){
+  const cnt = t => M.filter(m => m.tier === t).length;
+  let h = '<tr><th>Alias</th><th>Plancher LLM-Stats</th><th>Modèles</th><th></th></tr>';
+  if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">aucun : meilleur modèle gratuit du profil</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Supprimer l'alias free" title="Supprimer">✕</button></td></tr>`;
+  ORDER.forEach(t => { h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Plancher de ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">${cnt(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Supprimer l'alias ${esc(t)}" title="Supprimer"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
+  const tb = $('#alt'); tb.innerHTML = h;
+  tb.querySelectorAll('.aldel').forEach(b => b.onclick = () => { const id = b.dataset.d;
+    if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id);
+    $('#almsg').textContent = ''; aliasChanged(); });
+  tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
+    if(!(v >= 0 && v <= 100)){ msg.textContent = 'Plancher : nombre entre 0 et 100.'; renderAlias(); return; }
+    if(ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Un autre alias a déjà ce plancher.'; renderAlias(); return; }
+    ALIASL = ALIASL.map(a => a.id === id ? {id, floor:v} : a); msg.textContent = ''; aliasChanged(); });
+}
+$('#aladd').onsubmit = e => {
+  e.preventDefault();
+  const id = $('#alname').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor').value, msg = $('#almsg');
+  if(!ANAME.test(id)){ msg.textContent = 'Nom invalide : minuscules, chiffres et _, commence par une lettre.'; return; }
+  if(id === 'free'){ if(HASFREE){ msg.textContent = 'free est déjà dans la liste.'; return; } HASFREE = true; }
+  else {
+    const v = fv === '' ? NaN : +fv;
+    if(ALIASL.some(a => a.id === id)){ msg.textContent = id + ' est déjà dans la liste.'; return; }
+    if(!(v >= 0 && v <= 100)){ msg.textContent = 'Plancher : nombre entre 0 et 100.'; return; }
+    if(ALIASL.some(a => a.floor === v)){ msg.textContent = 'Un autre alias a déjà ce plancher.'; return; }
+    ALIASL = ALIASL.concat({id, floor:v});
+  }
+  $('#alname').value = ''; $('#alfloor').value = ''; msg.textContent = ''; aliasChanged();
+};
+
+/* ---------------- méthode ---------------- */
+function renderMethod(){
+  const L = SNAP.meta.log, tot = SNAP.meta.n_nous;
+  const LAB = {'sans score':'Sans score','alias/batch fusionnes':'Alias et batch fusionnés','embeddings exclus':'Embeddings exclus','variante region/TEE fusionnee':'Variantes région, TEE ou suffixe','doublon (meme modele)':'Doublons'};
+  const COL = [cssv('--muted'), cssv('--t-medium'), cssv('--t-small'), cssv('--t-deep'), cssv('--t-frontier')];
+  const seg = [['Retenus',SNAP.meta.n_scored,cssv('--mark')]].concat(Object.entries(L).map(([k,v],i) => [LAB[k] || k, v, COL[i % COL.length]]));
+  const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + PROVSRC[k]).join('<br>');
+  $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
+  $('#nousnote').hidden = !PROVS.includes('nous');
+  $('#modsum').textContent = 'Les ' + SNAP.meta.n_scored + ' modèles scorés';
+  $('#noscore').textContent = (L['sans score'] || 0) + ' entrées (' + provLabel() + ") n'ont pas de score (modèles trop récents ou absents de l'extrait LLM-Stats) : elles ne peuvent pas être titulaires.";
+  $('#funnel').innerHTML = seg.map(s=>`<span style="width:${s[1]/tot*100}%;background:${s[2]}" title="${s[0]} : ${s[1]}"></span>`).join('');
+  $('#funnelleg').innerHTML = seg.map(s=>`<span><span class="dot" style="background:${s[2]}"></span>${s[0]} <span class="mono">${s[1]}</span></span>`).join('');
+}
+let sortK='score', sortD=-1, q='';
+function renderModels(){
+  const cols = [['name','Modèle'],['prov','Éditeur'],['tier','Alias'],['score','Score'],['pin','Entrée $'],['pout','Sortie $'],['ceff','Coût eff. $'],['tools','Outils'],['vision','Vision'],['ctx','Contexte']];
+  let rows = M.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  rows.sort((a,b) => { const x=a[sortK], y=b[sortK]; return (typeof x==='string'? x.localeCompare(y) : (x>y)-(x<y)) * sortD; });
+  $('#mtab').innerHTML = '<tr>' + cols.map(c=>`<th data-k="${c[0]}" tabindex="0" aria-sort="${c[0]===sortK?(sortD<0?'descending':'ascending'):'none'}">${c[1]}${c[0]===sortK?(sortD<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>' +
+   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'oui':'non'}</td><td>${m.vision?'oui':'non'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
+  $('#mtab').querySelectorAll('th[data-k]').forEach(th => { const go=()=>{ const k=th.dataset.k; if(sortK===k) sortD*=-1; else {sortK=k; sortD=(k==='name'||k==='prov'||k==='tier')?1:-1;} renderModels(); }; th.onclick=go; th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}; });
+}
+$('#msearch').addEventListener('input', e => { q = e.target.value.toLowerCase(); renderModels(); });
+
+/* ---------------- persistance et fichier de configuration ---------------- */
+let saveTimer = 0, lastSaved = null;
+function saveState(){
+  if(!SNAP) return;
+  const txt = JSON.stringify(SNAP.config);
+  if(txt === lastSaved) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => api('POST', '/api/save', {config: SNAP.config}).then(() => { lastSaved = txt; renderStore(); }, e => cfgMsg('Enregistrement refusé : '+e.message, true)), 500);
+}
+const cfgObj = () => SNAP ? SNAP.config : null;
+const dlp = Promise.resolve(null);
+function renderStore(){
+  const st = 'Enregistrée automatiquement dans '+SERVED_FILE+' (fichier local de la CLI).';
+  $('#cfgstore').textContent = st; $('#savest').textContent = st; $('#savest').style.color = '';
+}
+async function applyConfig(cfg){
+  const r = await api('POST', '/api/config', {config: cfg});
+  setProviders(r.providers);
+  Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; syncLadder(); staticDone = false;
+  if(cfg.hermes_profiles != null) HP = r.hermes_profiles;
+  fillSelects();
+  return Object.keys(r.custom).length;
+}
+const cfgText = () => JSON.stringify(cfgObj(), null, 2);
+const cfgMsg = (t, bad) => { for(const m of [$('#cfgmsg'), $('#savest')]){ m.textContent = t; m.style.color = bad ? 'var(--free)' : 'var(--muted)'; } };
+async function importText(t){
+  try{
+    let o = JSON.parse(t);
+    if(o && o.config && o.selection) o = o.config;                                   // live.json de la CLI
+    if(o && o.hermes_profiles && !('profiles' in o) && !('aux' in o) && !('delta' in o)){   // fichier `profiles` : fusion, poids intacts
+      HP = o.hermes_profiles.map(p => ({name:String(p.name), description:String(p.description || '').slice(0,300)}));
+      const ax = Array.isArray(o.hermes_aux) ? [...new Set(o.hermes_aux.filter(k => typeof k === 'string' && ANAME.test(k)))] : null;
+      if(ax && ax.length){ AUXL = ax; Object.keys(CUSTOM).filter(k => k[0] === 'a' && !ax.includes(k.slice(2))).forEach(k => delete CUSTOM[k]); }
+      fillSelects(); renderAll();
+      cfgMsg(HP.length + ' profil(s) Hermes importé(s)' + (ax && ax.length ? ', ' + ax.length + ' slot(s) auxiliaire(s) du profil default.' : '.')); return;
+    }
+    const n = await applyConfig(o); renderAll(); cfgMsg('Appliqué : '+n+' entité(s) personnalisée(s), écart minimal '+SEPV+'.'); }
+  catch(e){ cfgMsg('Refusé : '+e.message, true); }
+}
+$('#cfgapply').onclick = () => importText($('#cfgtxt').value);
+$('#cfgcopy').onclick = () => { const t = $('#cfgtxt'); t.value = cfgText(); t.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => cfgMsg('Copié.'), () => { try{ document.execCommand('copy'); cfgMsg('Copié.'); }catch(e){ cfgMsg('Copie refusée : le texte est sélectionné, Ctrl+C.', true); } }); };
+$('#cfgdl').onclick = async () => { const d = await dlp;
+  try{ if(d){ await d.save({filename:'roster-weights.json', data:cfgText()}); cfgMsg('Fichier enregistré.'); return; } }catch(e){ cfgMsg('Téléchargement refusé : utiliser Copier.', true); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('#apprep').onclick = () => {
+  const t = $('#apptarget').value;
+  $('#appcmd').textContent = 'python roster.py update --weights roster-weights.json --apply --dry-run ' + (t ? '--profile ' + t : '--all');
+  $('#appbox').hidden = false;
+};
+$('#appcopy').onclick = () => { const t = $('#appcmd').textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => cfgMsg('Commande copiée.'), () => cfgMsg('Copie refusée : sélectionner la commande à la main.', true)); };
+$('#appdl').onclick = () => $('#cfgdl').click();
+$('#sbcopy').onclick = () => $('#cfgcopy').click();
+$('#sbdl').onclick = () => $('#cfgdl').click();
+$('#sbhermes').onclick = () => { const d = $('#cfgbox'); d.open = true; d.scrollIntoView({block:'start'}); $('#apptarget').focus(); };
+$('#cfgfile').onclick = () => $('#cfgin').click();
+$('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
+const wp = $('#p-weights'), wsc = $('#wscrim');
+const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); };
+$('#wclose').onclick = () => wOpen(false); wsc.onclick = () => wOpen(false);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') wOpen(false); });
+const narrow = () => matchMedia('(max-width:1259px)').matches;
+let staticDone = false, inflight = false, dirty = false, pendingLight;
+function renderAll(light){
+  pendingLight = pendingLight === undefined ? !!light : (pendingLight && !!light);
+  if(inflight){ dirty = true; return; }
+  refresh();
+}
+async function refresh(){
+  inflight = true; const light = pendingLight; pendingLight = undefined;
+  try{
+    const b = await api('POST', '/api/bundle', {providers:PROVS, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
+    if(!b.models){ b.models = SNAP.models; }
+    SNAP = b; M = b.models; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
+    const hyd = x => { if(x) x.m = M[x.mi]; };
+    Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd);
+    if(b.edit.default && b.edit.default.mi !== undefined) hyd(b.edit.default); else Object.values(b.edit.default || {}).forEach(hyd);
+    paint(light);
+  }catch(e){ cfgMsg('Calcul refusé : '+e.message, true); }
+  inflight = false;
+  if(dirty){ dirty = false; refresh(); }
+}
+function paint(light){
+  saveState();
+  const ta = $('#cfgtxt'); if(document.activeElement !== ta) ta.value = cfgText();
+  renderStore();
+  $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' détecté(s) : ' + HP.map(p => p.name).join(', ') : '· liste par défaut (7 profils calibrés)';
+  $('#provname').textContent = provLabel();
+  $('#herosub').textContent = 'Qui est titulaire de chaque alias pour chaque profil, et ce que change une autre pondération. Instantané du 15 décembre 2026, ' + SNAP.meta.n_scored + ' modèles scorés sur les ' + SNAP.meta.n_nous + ' entrées des catalogues ' + provLabel() + '. Calculs faits par la CLI Python (roster serve).';
+  renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
+  if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
+}
+(async function init(){
+  try{
+    const st = await api('GET', '/api/state');
+    ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
+    AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
+    if(st.hermes.profiles.length) HP = st.hermes.profiles;
+    syncLadder();
+    if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Fichier de poids refusé : '+e.message, true); } }
+    renderAll();
+  }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API injoignable : '+esc(e.message)+'. Lancer <code>python roster.py serve</code>.</p>'); }
+})();
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawScatter, 120); });
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+__pycache__/
+data/roster-weights.json
+data/live.json
+data/nous.json
+data/openrouter.json
+data/_t.json
