@@ -144,6 +144,18 @@ tr.clickable{cursor:pointer}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
 .ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
 .controls #save{background:var(--paper);color:#14143a;border-color:var(--paper);font-weight:700}
+.diff{max-height:50vh;overflow:auto;margin:8px 0}
+.diff h3{font-size:13px;margin:10px 0 6px}
+.diff .dg{border:1px solid var(--line-strong);border-radius:2px;padding:8px 10px;margin:0 0 8px}
+.diff .dh{margin-bottom:4px}
+.diff .kind{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.65}
+.diff .dr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:3px 0}
+.diff .df{width:68px;font-size:12px;opacity:.7}
+.diff .bd{display:inline-block;padding:2px 10px;border-radius:999px;font:12px/1.5 var(--mono);word-break:break-all}
+.diff .bd.old{background:rgba(214,60,60,.14);color:#9b1c1c;text-decoration:line-through;text-decoration-color:rgba(155,28,28,.5)}
+.diff .bd.new{background:rgba(30,150,80,.16);color:#14653a}
+.diff .bd.unset{text-decoration:none;font-style:italic}
+.diff .ar{opacity:.6}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
@@ -434,7 +446,7 @@ dialog h2{margin:0}
       <span class="muted" id="tgtlab" style="font-size:12.5px">Target</span>
       <details class="msel" id="tgtsel"><summary id="tgtsum" aria-labelledby="tgtlab tgtsum"></summary><div class="menu" id="tgtmenu" role="group" aria-label="Profiles to write"></div></details>
     </div>
-    <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:50vh;overflow:auto"></pre>
+    <div id="appcmd" class="diff"></div>
     <p class="muted" id="dlgst" role="status" style="font-size:12.5px;margin:0 0 12px"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn" id="appdlgx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
@@ -918,13 +930,25 @@ const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
 };
+const badge = (v, cls) => '<span class="bd ' + cls + (v == null ? ' unset' : '') + '">' + (v == null ? 'unset' : esc(v)) + '</span>';
+const shown = v => { if(v == null) return null; try{ const l = JSON.parse(v); if(Array.isArray(l)) return l.map(x => x.provider + '/' + x.model).join(', '); }catch(e){} return v; };
+function diffHtml(rows){
+  if(!rows.length) return '<p class="muted" style="margin:0">Nothing to change.</p>';
+  const by = {};
+  rows.forEach(r => { const [sec, name, ...f] = r.key.split('.'); ((by[r.profile] ||= {})[sec + '.' + name] ||= []).push([f.join('.'), r]); });
+  return Object.entries(by).map(([prof, groups]) => '<section><h3>Profile <b>' + esc(prof) + '</b></h3>' + Object.entries(groups).map(([g, fields]) => {
+    const [sec, name] = g.split('.');
+    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
+      fields.map(([f, r]) => '<div class="dr"><span class="df">' + esc(f.replace('fallback_chain', 'fallback')) + '</span>' + badge(shown(r.old), 'old') + '<span class="ar" aria-label="becomes">→</span>' + badge(shown(r.value), 'new') + '</div>').join('') + '</div>';
+  }).join('') + '</section>').join('');
+}
 const showPreview = async () => {
   const go = $('#appgo'), st = $('#dlgst'); go.disabled = true; st.style.color = ''; st.textContent = 'Computing changes…';
   try{
     const r = await applyReq(true);
-    $('#appcmd').textContent = r.rows.filter(x => x.changed).map(x => '[' + x.profile + '] ' + x.key + ': ' + (x.old ?? '(missing)') + ' -> ' + x.value).join('\n') || 'Nothing to change.';
+    $('#appcmd').innerHTML = diffHtml(r.rows.filter(x => x.changed));
     st.textContent = r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.'; go.disabled = !r.changed;
-  }catch(e){ $('#appcmd').textContent = ''; cfgMsg('Preview refused: ' + e.message, true); }
+  }catch(e){ $('#appcmd').innerHTML = ''; cfgMsg('Preview refused: ' + e.message, true); }
 };
 const openSave = () => { $('#appdlg').showModal(); showPreview(); };
 $('#save').onclick = openSave; $('#wsave').onclick = openSave;
