@@ -448,7 +448,7 @@ def start_background(a, popen=subprocess.Popen, up=serving, wait=5.0):
     """Starts `serve` as a detached process: output in data/serve.log, pid and port in data/serve.json. Returns an exit code; 1 when the server does not answer within `wait` seconds."""
     if PIDFILE.is_file() and up(json.loads(PIDFILE.read_text(encoding='utf-8'))['port']):
         print(f"already running in the background (pid file {PIDFILE}); stop it with: roster.py stop"); return 0
-    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else []) + (['--lan'] if a.lan else []) + (['--host', a.host] if a.host and a.host != '127.0.0.1' else [])
     detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
     with open(LOGFILE, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
     PIDFILE.write_text(json.dumps({'pid': proc.pid, 'port': a.port}), encoding='utf-8')
