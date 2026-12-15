@@ -98,6 +98,8 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60}
 .modal.show{display:flex}
 .modal-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px 20px;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.modal-card{position:relative}
+.modal-card .x{position:absolute;top:10px;right:12px}
 .modal-card p{margin:0 0 14px}
 .modal-row{display:flex;gap:8px;justify-content:flex-end}
 #p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
@@ -480,7 +482,7 @@ dialog h2{margin:0}
   Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.</p>
 </div>
 
-<div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
+<div id="delmodal" class="modal"><div class="modal-card"><button class="btn x" id="delx" aria-label="Close">✕</button><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
 <script>
 const NQ = 7, ECO = 7, SAT = 8;
 const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
@@ -861,7 +863,7 @@ $('#auxadd').onsubmit = e => {
 };
 
 /* ---------------- aliases ---------------- */
-function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done(true); $('#delno').onclick = () => done(false); }); }
+function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done(true); $('#delno').onclick = () => done(false); $('#delx').onclick = () => done(false); m.onclick = e => { if(e.target === m) done(false); }; document.addEventListener('keydown', function esc(e){ if(e.key === 'Escape'){ document.removeEventListener('keydown', esc); done(false); } }); }); }
 async function removeFromConfig(kind, id){ const r = await api('POST', '/api/remove', {type: kind, name: id, all: true}); return r.ok; }
 function renderAlias(){
   const cnt = t => M.filter(m => m.tier === t).length;
