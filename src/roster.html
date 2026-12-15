@@ -79,7 +79,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .btn[disabled]{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visible,input:focus-visible,th[tabindex]:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .vdesc{font-size:12.5px;color:var(--muted);align-self:center;max-width:44ch}
-.tiles{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tiles{display:flex;flex-wrap:nowrap;gap:10px;margin-bottom:14px}
+.tiles .tile{flex:1 1 0;min-width:0}
 .tiles .tile{padding:8px 12px}
 .tile{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:14px 16px}
 .tile .big{font-size:22px;font-weight:300;line-height:1.05;color:var(--head-ink);font-family:var(--head);font-variant-numeric:tabular-nums}
@@ -216,7 +217,6 @@ dialog h2{margin:0}
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
     <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
-    <div class="vdesc">Calculation mode: Q rescaled (× 100/60), portal price, agent axes included.</div>
   </div>
 
   <div class="tiles" id="tiles"></div>
@@ -362,6 +362,7 @@ dialog h2{margin:0}
           <tr><th>Parameter</th><th>Value</th><th>Role</th></tr>
           <tr><td>Floors</td><td class="mono">58 · 50 · 40 · 25</td><td>Default floors; editable in the Aliases panel. Minimum quality per alias (3-point margin downwards)</td></tr>
           <tr><td>Minimum gap δ</td><td class="mono">3.5 pts</td><td>Equal to the “notable” threshold; adjustable from 0 to 5 in the controls</td></tr>
+          <tr><td>Calculation mode</td><td class="mono">fixed</td><td>Q rescaled (× 100/60), portal price, agent axes included.</td></tr>
           <tr><td>Q scale</td><td class="mono">× 100/60</td><td>LLM-Stats caps at 60: quality is rescaled to 100 in the score S. Thresholds, floors and gaps stay in LLM-Stats points.</td></tr>
           <tr><td>Maximum loss</td><td class="mono">10 pts</td><td>Gap tolerated from the best Q in the pool, even if the price is very low</td></tr>
           <tr><td>Ties</td><td class="mono">ΔS &lt; 0.01</td><td>Broken by actual cost before floor (free = 0), then by identifier</td></tr>
