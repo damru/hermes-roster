@@ -127,6 +127,12 @@ tr.clickable{cursor:pointer}
 #savebar p{font-size:12.5px;margin:0 0 8px}
 #savebar .sbtn{display:flex;gap:8px;flex-wrap:wrap}
 #savebar .btn{min-height:44px;flex:1 1 auto}
+#savebar .split{display:flex;gap:4px;align-items:center;flex:1 1 auto}
+#savebar .split .msel{flex:1 1 auto}
+#savebar .split .msel summary{min-width:0;min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between}
+#savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
+.btn.tert{background:none;border-color:transparent;text-decoration:underline}
+#savefab{position:fixed;top:12px;right:16px;z-index:30}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
@@ -176,6 +182,7 @@ dialog h2{margin:0}
 </head>
 <body>
 <div class="wrap">
+  <div id="savefab"><button class="btn primary" id="save" type="button">Save</button></div>
   <header class="hero"><h1>Hermes Roster</h1>
   <p class="sub" id="herosub"></p></header>
 
@@ -211,38 +218,24 @@ dialog h2{margin:0}
       </div>
     </div>
     <details id="cfgbox" style="margin-top:12px">
-      <summary>Saving: live and permanent</summary>
+      <summary>Hermes profiles</summary>
       <div class="body">
-        <p style="margin:0 0 4px"><b>1 · Live</b> <span class="muted">(temporary)</span></p>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px" id="cfgstore"></p>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Every change is saved immediately. Nothing is sent to Hermes. The file below only contains the modified weights; to import, paste a JSON then click “Apply text”, or choose a file. On the command line, <span class="mono">roster.py update</span> does the same by default (writes <span class="mono">live.json</span>).</p>
-        <textarea id="cfgtxt" class="mono" rows="9" spellcheck="false" aria-label="JSON configuration" style="width:100%;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px"></textarea>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <button class="btn primary" id="cfgapply" type="button">Apply text</button>
-          <button class="btn" id="cfgcopy" type="button">Copy</button>
-          <button class="btn" id="cfgdl" type="button">Download</button>
-          <button class="btn" id="cfgfile" type="button">Import a file</button>
-          <input type="file" id="cfgin" accept=".json,application/json" hidden>
-        </div>
-        <p id="cfgmsg" role="status" style="font-size:12.5px;margin:8px 0 0"></p>
-        <p style="margin:14px 0 4px"><b>Hermes profiles</b> <span class="muted" id="hpinfo"></span></p>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px">The page cannot see your machine. To list the real profiles (with their description, read from <span class="mono">profile.yaml</span> or <span class="mono">SOUL.md</span>): <span class="mono">python roster.py profiles --out hermes-profiles.json</span>, then “Import a file”. A new profile starts from the weights of the default profile.</p>
-        <p style="margin:14px 0 4px"><b>2 · Permanent</b> <span class="muted">(in Hermes)</span></p>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Writes the <span class="mono">model_aliases</span> (the “Aliases” list below) of each profile and, for each slot in the list, <span class="mono">auxiliary.&lt;slot&gt;</span> (model, provider and a <span class="mono">fallback_chain</span> with one fallback model) into their <span class="mono">config.yaml</span>, via the Hermes CLI, only if it is detected. “Preview changes” lists what would change; “Write to Hermes” asks for confirmation, backs up each config.yaml, then writes.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <span class="muted" id="tgtlab" style="font-size:12.5px">Target</span>
-          <details class="msel" id="tgtsel"><summary id="tgtsum" aria-labelledby="tgtlab tgtsum"></summary><div class="menu" id="tgtmenu" role="group" aria-label="Profiles to write"></div></details>
-          <button class="btn" id="apprep" type="button">Preview changes</button>
-          <button class="btn primary" id="appgo" type="button">Write to Hermes</button>
-        </div>
+        <p style="margin:0 0 4px"><b>Hermes profiles</b> <span class="muted" id="hpinfo"></span></p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">The page cannot see your machine. To list the real profiles (with their description, read from <span class="mono">profile.yaml</span> or <span class="mono">SOUL.md</span>): <span class="mono">python src/roster.py profiles --out hermes-profiles.json</span>, then “Import”. A new profile starts from the weights of the default profile.</p>
+        <p class="muted" style="font-size:12.5px;margin:0">Weights are saved automatically in the local CLI file. “Save” (top right) writes the aliases and auxiliary slots to Hermes after a preview.</p>
       </div>
     </details>
-    <div id="savebar" role="group" aria-label="Save">
+    <div id="savebar" role="group" aria-label="Weights actions">
       <p id="savest" role="status" class="muted"></p>
       <div class="sbtn">
-        <button class="btn" id="sbcopy" type="button">Copy</button>
-        <button class="btn" id="sbdl" type="button">Download</button>
-        <button class="btn primary" id="sbhermes" type="button">Apply to Hermes…</button>
+        <button class="btn" id="wimp" type="button">Import</button>
+        <input type="file" id="cfgin" accept=".json,application/json" hidden>
+        <button class="btn" id="wexp" type="button">Export</button>
+        <button class="btn" id="wapply" type="button">Apply…</button>
+        <span class="split">
+          <button class="btn tert" id="wcopy" type="button">Copy</button>
+          <details class="msel" id="cpsel"><summary id="cpsum">Copy to…</summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
+        </span>
       </div>
     </div>
   </section>
@@ -388,10 +381,17 @@ dialog h2{margin:0}
   </section>
 
   <dialog id="appdlg" aria-labelledby="appdlgt">
-    <h2 id="appdlgt">Changes to write to Hermes</h2>
-    <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:60vh;overflow:auto"></pre>
-    <p class="muted" style="font-size:12.5px;margin:0 0 12px">Preview only, nothing was written. The config.yaml files are backed up before each write.</p>
-    <button class="btn primary" id="appdlgx" type="button">Close</button>
+    <h2 id="appdlgt">Save to Hermes</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+      <span class="muted" id="tgtlab" style="font-size:12.5px">Target</span>
+      <details class="msel" id="tgtsel"><summary id="tgtsum" aria-labelledby="tgtlab tgtsum"></summary><div class="menu" id="tgtmenu" role="group" aria-label="Profiles to write"></div></details>
+    </div>
+    <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:50vh;overflow:auto"></pre>
+    <p class="muted" id="dlgst" role="status" style="font-size:12.5px;margin:0 0 12px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" id="appdlgx" type="button">Cancel</button>
+      <button class="btn primary" id="appgo" type="button" disabled>Write to Hermes</button>
+    </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
   <p class="foot">Prices in dollars per million tokens, taken from the portal on 14 December 2026. Scores: LLM-Stats, same date. Style inspired by the public site hermesagent.com, taken from its CSS (no affiliation).</p>
@@ -505,7 +505,7 @@ function renderTargets(){
 $('#tgtmenu').onchange = e => {
   const all = profs(), sel = TGT || all, v = e.target.value, on = e.target.checked;
   const next = v === '*' ? (on ? all : all.slice(0, 1)) : (on ? sel.concat(v) : sel.filter(p => p !== v));
-  TGT = next.length === all.length ? null : next; renderTargets();
+  TGT = next.length === all.length ? null : next; renderTargets(); if($('#appdlg').open) showPreview();
 };
 function setProviders(list){
   const ks = ALLPROV.filter(k => list.includes(k));
@@ -835,11 +835,7 @@ function saveState(){
   saveTimer = setTimeout(() => api('POST', '/api/save', {config: SNAP.config}).then(() => { lastSaved = txt; renderStore(); }, e => cfgMsg('Save refused: '+e.message, true)), 500);
 }
 const cfgObj = () => SNAP ? SNAP.config : null;
-const dlp = Promise.resolve(null);
-function renderStore(){
-  const st = 'Saved automatically in '+SERVED_FILE+' (local CLI file).';
-  $('#cfgstore').textContent = st; $('#savest').textContent = st; $('#savest').style.color = '';
-}
+function renderStore(){ $('#savest').textContent = 'Weights saved automatically in '+SERVED_FILE+'.'; $('#savest').style.color = ''; }
 async function applyConfig(cfg){
   const r = await api('POST', '/api/config', {config: cfg});
   setProviders(r.providers);
@@ -849,7 +845,7 @@ async function applyConfig(cfg){
   return Object.keys(r.custom).length;
 }
 const cfgText = () => JSON.stringify(cfgObj(), null, 2);
-const cfgMsg = (t, bad) => { for(const m of [$('#cfgmsg'), $('#savest')]){ m.textContent = t; m.style.color = bad ? 'var(--free)' : 'var(--muted)'; } };
+const cfgMsg = (t, bad) => { for(const m of [$('#dlgst'), $('#savest')]){ m.textContent = t; m.style.color = bad ? 'var(--free)' : 'var(--muted)'; } };
 async function importText(t){
   try{
     let o = JSON.parse(t);
@@ -864,32 +860,27 @@ async function importText(t){
     const n = await applyConfig(o); renderAll(); cfgMsg('Applied: '+n+' custom entity(ies), minimum gap '+SEPV+'.'); }
   catch(e){ cfgMsg('Refused: '+e.message, true); }
 }
-$('#cfgapply').onclick = () => importText($('#cfgtxt').value);
-$('#cfgcopy').onclick = () => { const t = $('#cfgtxt'); t.value = cfgText(); t.select();
-  (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => cfgMsg('Copied.'), () => { try{ document.execCommand('copy'); cfgMsg('Copied.'); }catch(e){ cfgMsg('Copy refused: the text is selected, press Ctrl+C.', true); } }); };
-$('#cfgdl').onclick = async () => { const d = await dlp;
-  try{ if(d){ await d.save({filename:'roster-weights.json', data:cfgText()}); cfgMsg('File saved.'); return; } }catch(e){ cfgMsg('Download refused: use Copy.', true); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => cfgMsg('Copied.'), () => cfgMsg('Copy refused by the browser.', true));
+$('#wexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
 const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
 };
-const showApply = r => {
-  $('#appcmd').textContent = r.rows.filter(x => x.changed).map(x => '[' + x.profile + '] ' + x.key + ': ' + (x.old ?? '(missing)') + ' -> ' + x.value).join('\n') || 'Nothing to change.';
-  $('#appdlg').showModal();
+const showPreview = async () => {
+  const go = $('#appgo'), st = $('#dlgst'); go.disabled = true; st.style.color = ''; st.textContent = 'Computing changes…';
+  try{
+    const r = await applyReq(true);
+    $('#appcmd').textContent = r.rows.filter(x => x.changed).map(x => '[' + x.profile + '] ' + x.key + ': ' + (x.old ?? '(missing)') + ' -> ' + x.value).join('\n') || 'Nothing to change.';
+    st.textContent = r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.'; go.disabled = !r.changed;
+  }catch(e){ $('#appcmd').textContent = ''; cfgMsg('Preview refused: ' + e.message, true); }
 };
+const openSave = () => { $('#appdlg').showModal(); showPreview(); };
+$('#save').onclick = openSave; $('#wapply').onclick = openSave;
 $('#appdlgx').onclick = () => $('#appdlg').close();
-$('#apprep').onclick = async () => {
-  try{ const r = await applyReq(true); showApply(r); cfgMsg(r.changed + ' change(s) out of ' + r.rows.length + '.'); }
-  catch(e){ cfgMsg('Preview refused: ' + e.message, true); }
-};
 $('#appgo').onclick = async () => {
   const btn = $('#appgo');
   try{
-    const pre = await applyReq(true);
-    if(!pre.changed){ cfgMsg('Nothing to change.'); toast('Nothing to change: Hermes already matches.'); return; }
-    if(!confirm('Write ' + pre.changed + ' change(s) to Hermes? Each config.yaml is backed up first.')) return;
     btn.disabled = true; cfgMsg('Writing to Hermes…');
     const id = (await applyReq(false)).job; let job, r;
     for(;;){
@@ -902,13 +893,23 @@ $('#appgo').onclick = async () => {
     const done = r.files.filter(f => f.changes);
     cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
     done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));
-  }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); }
-  finally{ btn.disabled = false; }
+    $('#appdlg').close();
+  }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); btn.disabled = false; }
 };
-$('#sbcopy').onclick = () => $('#cfgcopy').click();
-$('#sbdl').onclick = () => $('#cfgdl').click();
-$('#sbhermes').onclick = () => { const d = $('#cfgbox'); d.open = true; d.scrollIntoView({block:'start'}); $('#tgtsum').focus(); };
-$('#cfgfile').onclick = () => $('#cfgin').click();
+let CPT = new Set();
+function renderCopyTargets(){
+  const src = EDIT.k + ':' + EDIT.id, all = profs().map(p => 'p:' + p).concat(AUXL.map(a => 'a:' + a)).filter(k => k !== src);
+  CPT = new Set([...CPT].filter(k => all.includes(k)));
+  const rows = all.map(k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2) + (k[0] === 'a' ? ' (aux)' : '')); return l; });
+  const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.textContent = 'Copy weights here';
+  go.onclick = () => {
+    const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
+    CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'a' ? w.concat(getW('a', id)[SAT]) : w.slice()); });
+    CPT = new Set(); $('#cpsel').open = false; cfgMsg('Weights of ' + EDIT.id + ' copied to ' + n + ' entity(ies).'); renderAll();
+  };
+  $('#cpmenu').replaceChildren(...rows, go);
+}
+$('#wimp').onclick = () => $('#cfgin').click();
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
 const wp = $('#p-weights'), wsc = $('#wscrim');
 const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); };
@@ -937,7 +938,7 @@ async function refresh(){
 }
 function paint(light){
   saveState();
-  const ta = $('#cfgtxt'); if(document.activeElement !== ta) ta.value = cfgText();
+  renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').textContent = 'Who is the incumbent of each alias for each profile, and what a different weighting changes. Snapshot of 15 December 2026, ' + SNAP.meta.n_scored + ' scored models out of the ' + SNAP.meta.n_nous + ' entries of the ' + provLabel() + ' catalogs. Calculations done by the Python CLI (roster serve).';
