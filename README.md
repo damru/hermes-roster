@@ -57,7 +57,7 @@ Your weights are **saved automatically** to `data/roster-weights.json` as you ed
 2. Choose the target profiles (or *All*) and read the list of changes.
 3. Click **Write to Hermes**. Each `config.yaml` is backed up (`config.yaml.roster.bak-<timestamp>`), then the settings are written and a toast confirms each file.
 
-A write takes about a second per setting, so it runs in the background with a progress count. From the command line, `update --apply` does the same ([docs/cli.md](docs/cli.md)).
+All settings of a profile are written in one go, with Hermes's own config code (a few seconds in total); it runs in the background with a progress count. From the command line, `update --apply` does the same ([docs/cli.md](docs/cli.md)).
 
 ## Commands at a glance
 
@@ -67,7 +67,8 @@ A write takes about a second per setting, so it runs in the background with a pr
 | `update` | Write `live.json`; with `--apply`, write into Hermes. |
 | `profiles` | List detected Hermes profiles and their description. |
 | `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
-| `serve` | Serve the page and its local API. |
+| `serve` | Serve the page and its local API. `--background` runs it detached. |
+| `stop` | Stop the background server. |
 
 Every file option has a default, so `python src/roster.py update` just works. Full reference: [docs/cli.md](docs/cli.md).
 

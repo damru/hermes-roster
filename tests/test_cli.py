@@ -44,6 +44,21 @@ calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
 sets = [c for c in calls if c[-4:-3] == ['set'] or 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*5+3*18, (len(sets), calls[:3])
 assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
+ticks = []
+steps = [('default', 'a.%d' % i, 'v') for i in range(4)] + [('ada', 'b.%d' % i, 'v') for i in range(4)]
+calls.clear(); h.apply_to_hermes('X.exe', steps, ['default', 'ada'], fake, None, lambda d, t: ticks.append((d, t)))
+assert sorted(ticks) == [(i, 8) for i in range(1, 9)], ticks
+order = [c[-2] for c in calls if 'set' in c and '-p' not in c]; assert order == ['a.%d' % i for i in range(4)], order
+batches, ticks = [], []
+def batch_run(cmd, **kw):
+    if cmd[0] == 'PY': batches.append((kw['env']['HERMES_HOME'], json.loads(kw['input']))); return R(code=batch_code[0])
+    return fake(cmd, **kw)
+batch_code = [0]
+calls.clear(); h.apply_to_hermes('X.exe', steps, ['default', 'ada'], batch_run, None, lambda d, t: ticks.append((d, t)), py='PY')
+assert len(batches) == 2 and not [c for c in calls if 'set' in c] and {tuple(k for k, _ in b) for _, b in batches} == {('a.0', 'a.1', 'a.2', 'a.3'), ('b.0', 'b.1', 'b.2', 'b.3')} and max(ticks) == (8, 8), (batches, ticks)
+batches.clear(); batch_code[0] = 1; calls.clear()
+h.apply_to_hermes('X.exe', steps, ['default'], batch_run, None, None, py='PY')
+assert len(batches) == 1 and len([c for c in calls if 'set' in c]) == 4, calls
 # 3b. --all: every detected profile
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--all'] + H); assert code == 0 and 'profiles: default, ada, newbie' in out and 'model_aliases.deep.model' in out, out
 _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None))
@@ -85,3 +100,50 @@ try:
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: H.DATA, catalog.fetch = old_data, old_fetch
 print('ok refresh all')
+
+pf, lf = h.PIDFILE, h.LOGFILE
+h.PIDFILE, h.LOGFILE = tmp/'serve.json', tmp/'serve.log'
+class P:
+    pid = 4242
+    def poll(s): return None
+    def terminate(s): pass
+spawned, killed = [], []
+args = argparse.Namespace(port=9911, weights=None, hermes_home=None)
+assert h.start_background(args, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and spawned[0][-3:] == ['serve', '--port', '9911'] and json.loads(h.PIDFILE.read_text()) == {'pid': 4242, 'port': 9911}
+assert h.start_background(args, popen=lambda *a, **k: 1/0, up=lambda port: True) == 0 and len(spawned) == 1
+class Dead(P):
+    def poll(s): return 1
+h.PIDFILE.unlink()
+assert h.start_background(argparse.Namespace(port=9912, weights=None, hermes_home=None), popen=lambda cmd, **kw: Dead(), up=lambda port: False, wait=.3) == 1 and not h.PIDFILE.exists()
+h.PIDFILE.write_text(json.dumps({'pid': 4242, 'port': 9911}))
+assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: False) == 0 and not killed and not h.PIDFILE.exists()
+h.PIDFILE.write_text(json.dumps({'pid': 4242, 'port': 9911}))
+assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: True) == 0 and killed == [4242] and not h.PIDFILE.exists()
+assert h.cmd_stop(None) == 0
+h.PIDFILE, h.LOGFILE = pf, lf
+print('ok background')
+
+seen = {}
+real_run, h.subprocess.run = h.subprocess.run, lambda cmd, **kw: seen.update(kw) or R()
+try: h.run_quiet(['x'], capture_output=True)
+finally: h.subprocess.run = real_run
+assert ('creationflags' in seen) == (h.os.name == 'nt') and seen.get('capture_output'), seen
+print('ok quiet run')
+
+fakepy = tmp/'vpy.exe'; fakepy.write_bytes(b'x')
+win = tmp/'hermes-win.exe'; win.write_bytes(b'MZ\x90' + b'\x00'*50 + b'#!' + str(fakepy).encode() + b'PK\x03\x04zipdata')
+posix = tmp/'hermes-posix'; posix.write_text('#!' + str(fakepy) + '\nimport sys\n')
+viaenv = tmp/'hermes-env'; viaenv.write_text('#!/usr/bin/env python3\nimport sys\n')
+assert h.launcher_python(win) == str(fakepy) and h.launcher_python(posix) == str(fakepy) and h.launcher_python(viaenv) is None and h.launcher_python(tmp/'nope') is None
+h.PYTHONS.clear(); probe = []
+ok = lambda cmd, **kw: probe.append(cmd) or R()
+assert h.hermes_python(win, ok) == str(fakepy) and probe == [[str(fakepy), '-c', 'import hermes_cli.config']]
+h.PYTHONS.clear(); assert h.hermes_python(win, lambda cmd, **kw: R(code=1)) is None
+h.PYTHONS.clear(); assert h.hermes_python(viaenv, ok) is None
+print('ok hermes python')
+
+assert h.same('a', 'a') and not h.same('a', 'b') and not h.same(None, 'a') and h.same([{'p': 'x'}], '[{"p": "x"}]') and not h.same([{'p': 'x'}], '[{"p": "y"}]') and not h.same([1], 'not json')
+assert h.read_current('PY', {'default': {'path': 'p', 'keys': ['a.b']}}, lambda cmd, **kw: R('noise\n{"default": {"a.b": 1}}\n')) == {'default': {'a.b': 1}}
+assert h.read_current('PY', {}, lambda cmd, **kw: R('', 1)) is None and h.read_current('PY', {}, lambda cmd, **kw: R('not json')) is None
+print('ok current values')
+

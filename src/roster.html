@@ -937,7 +937,7 @@ $('#appgo').onclick = async () => {
     for(;;){
       await new Promise(ok => setTimeout(ok, 700));
       job = await api('GET', '/api/job/' + id);
-      if(job.status === 'running'){ cfgMsg('Writing to Hermes… ' + job.done + '/' + job.total); continue; }
+      if(job.status === 'running'){ cfgMsg('Writing to Hermes…' + (job.total ? ' ' + job.done + '/' + job.total : '')); continue; }
       if(job.status === 'failed') throw new Error(job.error);
       r = job.result; break;
     }

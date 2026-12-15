@@ -11,7 +11,8 @@ Two save levels:
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
             A profile missing from data.json gets the weights of the default profile.
 """
-import argparse, json, os, re, shutil, subprocess, sys, time
+import argparse, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -165,6 +166,44 @@ def current_values(path, keys):
     return out
 
 
+def run_quiet(cmd, **kw):
+    """subprocess.run that never opens a console window on Windows: a background server has no console, so every hermes.exe call would otherwise pop one."""
+    if os.name == 'nt': kw['creationflags'] = kw.get('creationflags', 0) | subprocess.CREATE_NO_WINDOW
+    return subprocess.run(cmd, **kw)
+
+
+READER = """
+import json, sys, yaml
+out = {}
+for profile, spec in json.load(sys.stdin).items():
+    try: data = yaml.safe_load(open(spec['path'], encoding='utf-8')) or {}
+    except OSError: data = {}
+    vals = {}
+    for key in spec['keys']:
+        node = data
+        for part in key.split('.'):
+            node = node.get(part) if isinstance(node, dict) else None
+        if node is not None: vals[key] = node
+    out[profile] = vals
+print(json.dumps(out))
+"""
+
+
+def read_current(py, spec, run=run_quiet):
+    """{profile: {dotted key: value}} read with Hermes's own YAML parser (lists and mappings included), or None if that fails. `spec` is {profile: {path, keys}}."""
+    r = run([py, '-c', READER], input=json.dumps(spec), capture_output=True, text=True, env={**os.environ, 'PYTHONUTF8': '1'})
+    try: return json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else None
+    except (ValueError, IndexError): return None
+
+
+def same(old, value):
+    """True when the current value `old` (a string, or a list/mapping read from YAML) equals the planned string `value` (JSON for lists)."""
+    if old is None: return False
+    if isinstance(old, str): return old == value
+    try: return old == json.loads(value)
+    except ValueError: return False
+
+
 def hcmd(exe, profile, *args):
     return [exe] + (['-p', profile] if profile != 'default' else []) + ['config', *args]
 
@@ -177,8 +216,49 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress=None):
-    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
+BATCH = """
+import json, sys
+from hermes_cli import config as c
+if c.is_managed(): sys.exit('Hermes configuration is managed')
+path = c.get_config_path()
+cfg = c.require_readable_config_before_write(path)
+for key, val in json.load(sys.stdin):
+    c._exit_if_key_managed(key, 'set')
+    v = c._coerce_config_set_value(key, val)
+    c._set_nested(cfg, c._guard_section_overwrite(key, v, cfg, False), v)
+c._write_user_config(path, cfg)
+"""
+
+
+PYTHONS = {}
+
+
+def launcher_python(exe):
+    """Interpreter named by the shebang of the `hermes` launcher: the pip-generated .exe on Windows (the `#!` line sits in front of the embedded zip) or the script on POSIX. None when there is none or it goes through `env`."""
+    try: head = Path(exe).resolve().read_bytes()[:200000]
+    except OSError: return None
+    m = re.search(rb'#!\s*([^\r\n\x00]+?)(?=[\r\n\x00]|PK\x03\x04|$)', head)
+    return m.group(1).decode('utf-8', 'replace').strip('"') if m and not m.group(1).split()[0].endswith(b'/env') else None
+
+
+def hermes_python(exe, run=run_quiet):
+    """Interpreter that runs Hermes, found from the `hermes` executable itself: $HERMES_PYTHON, then the shebang of the launcher, then a python next to it. A candidate is kept only if it can import `hermes_cli.config`; None otherwise (the caller falls back to `hermes config set`). Cached per executable."""
+    if exe in PYTHONS: return PYTHONS[exe]
+    here = Path(exe).resolve().parent
+    cands = [os.environ.get('HERMES_PYTHON'), launcher_python(exe), *(str(here/n) for n in ('python.exe', 'python3', 'python'))]
+    for c in dict.fromkeys(x for x in cands if x and Path(x).is_file()):
+        r = run([c, '-c', 'import hermes_cli.config'], capture_output=True, text=True)
+        if r.returncode == 0: PYTHONS[exe] = c; return c
+    PYTHONS[exe] = None
+    return None
+
+
+def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None, py=...):
+    """Backs up each config.yaml, then writes the settings.
+
+    Fast path: one process per profile, started with Hermes's own interpreter, applies every setting with Hermes's config functions and writes the file once (atomically). If it fails, nothing was written and the settings go through one `hermes config set` each, in order. Profiles run in parallel (one file each); concurrent writers on a single file would lose updates. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written.
+    """
+    py = hermes_python(exe, run) if py is ... else py
     files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
@@ -188,29 +268,60 @@ def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
-    for i, (p, key, val) in enumerate(steps, 1):
-        r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
-        if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
-        if progress: progress(i, len(steps))
+    homes = {f['profile']: str(Path(f['path']).parent) for f in files}
+    lock, done = threading.Lock(), [0]
+
+    def tick(n):
+        with lock:
+            done[0] += n
+            if progress: progress(done[0], len(steps))
+
+    def batch(profile, mine):
+        if not py: return False
+        benv = {**(env or os.environ), 'HERMES_HOME': homes[profile], 'PYTHONUTF8': '1'}
+        r = run([py, '-c', BATCH], input=json.dumps([[k, v] for _, k, v in mine]), capture_output=True, text=True, env=benv)
+        if r.returncode == 0: tick(len(mine))
+        else: print(f'batch write failed for {profile}, falling back to hermes config set: {(r.stderr or r.stdout).strip()[-300:]}', file=sys.stderr)
+        return r.returncode == 0
+
+    def write(profile):
+        mine = [x for x in steps if x[0] == profile]
+        if batch(profile, mine): return
+        for p, key, val in mine:
+            r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
+            if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
+            tick(1)
+
+    with ThreadPoolExecutor(max_workers=max(len(profiles), 1)) as pool:
+        for f in [pool.submit(write, p) for p in profiles]: f.result()
     return files
 
 
-def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=subprocess.run, progress=None):
+def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=run_quiet, progress=None):
     """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it through the hermes CLI.
 
-    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only when written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
+    Only the settings that differ are written, and only profiles with a difference are backed up. Current values are read with Hermes's own YAML parser when its Python is found, else with a small text reader that cannot see lists (those settings then count as changed).
+
+    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only for the profiles written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
     """
     exe = find_hermes(hermes)
     if not exe: raise ApplyError('hermes CLI not found (PATH, --hermes, HERMES_BIN, HERMES_HOME/bin): nothing written to Hermes.', 3)
     steps = plan(res, profiles)
     root = hermes_root(hermes_home)
-    cur = {p: current_values(config_file(root, p), {k for q, k, _ in steps if q == p}) for p in profiles} if root else {}
-    rows = [{'profile': p, 'key': k, 'value': v, 'old': cur.get(p, {}).get(k), 'changed': cur.get(p, {}).get(k) != v} for p, k, v in steps]
+    cur = {}
+    if root:
+        spec = {p: {'path': str(config_file(root, p)), 'keys': [k for q, k, _ in steps if q == p]} for p in profiles}
+        py = hermes_python(exe, run)
+        cur = (read_current(py, spec, run) if py else None) or {p: current_values(Path(v['path']), set(v['keys'])) for p, v in spec.items()}
+    rows = [{'profile': p, 'key': k, 'value': v, 'old': None if o is None else (o if isinstance(o, str) else json.dumps(o)), 'changed': not same(o, v)}
+            for p, k, v in steps for o in [cur.get(p, {}).get(k)]]
     files = []
-    if not dry_run:
+    todo = [(r['profile'], r['key'], r['value']) for r in rows if r['changed']]
+    if not dry_run and todo:
         env = {**os.environ, 'HERMES_HOME': str(root)} if hermes_home and root else None
-        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, steps, profiles, run, env, progress)]
-    return {'hermes': exe, 'rows': rows, 'changed': sum(r['changed'] for r in rows), 'applied': not dry_run, 'files': files}
+        if progress: progress(0, len(todo))
+        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, todo, [p for p in profiles if any(t[0] == p for t in todo)], run, env, progress)]
+    return {'hermes': exe, 'rows': rows, 'changed': len(todo), 'applied': not dry_run, 'files': files}
 
 
 def cmd_select(a):
@@ -219,8 +330,49 @@ def cmd_select(a):
     return 0
 
 
+PIDFILE = DATA/'serve.json'
+LOGFILE = DATA/'serve.log'
+
+
+def serving(port, timeout=1.0):
+    """True when a server answers on 127.0.0.1:port."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/state', timeout=timeout) as r: return r.status == 200
+    except OSError: return False
+
+
+def start_background(a, popen=subprocess.Popen, up=serving, wait=5.0):
+    """Starts `serve` as a detached process: output in data/serve.log, pid and port in data/serve.json. Returns an exit code; 1 when the server does not answer within `wait` seconds."""
+    if PIDFILE.is_file() and up(json.loads(PIDFILE.read_text(encoding='utf-8'))['port']):
+        print(f"already running in the background (pid file {PIDFILE}); stop it with: roster.py stop"); return 0
+    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
+    with open(LOGFILE, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
+    PIDFILE.write_text(json.dumps({'pid': proc.pid, 'port': a.port}), encoding='utf-8')
+    deadline = time.time() + wait
+    while proc.poll() is None and time.time() < deadline:
+        if up(a.port):
+            print(f'Hermes Roster running in the background: http://127.0.0.1:{a.port}/ (pid {proc.pid}, log {LOGFILE}); stop it with: roster.py stop'); return 0
+        time.sleep(.2)
+    PIDFILE.unlink(missing_ok=True)
+    if proc.poll() is None: proc.terminate()
+    print(f'error: the server did not start, see {LOGFILE}', file=sys.stderr); return 1
+
+
+def cmd_stop(a, kill=os.kill, up=serving):
+    """Stops the background server recorded in data/serve.json. A pid whose port no longer answers is stale: the file is removed and nothing is killed."""
+    if not PIDFILE.is_file(): print('no background server'); return 0
+    info = json.loads(PIDFILE.read_text(encoding='utf-8'))
+    try:
+        if up(info['port']): kill(info['pid'], signal.SIGTERM); print(f"stopped (pid {info['pid']}, port {info['port']})")
+        else: print('no server answers on the recorded port: stale pid file removed')
+    finally: PIDFILE.unlink(missing_ok=True)
+    return 0
+
+
 def cmd_serve(a):
     """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
+    if a.background: return start_background(a)
     import server
     here = Path(__file__).parent
     root = hermes_root(a.hermes_home)
@@ -267,7 +419,7 @@ def cmd_profiles(a):
     return 0
 
 
-def cmd_update(a, run=subprocess.run):
+def cmd_update(a, run=run_quiet):
     found = discover_profiles(hermes_root(a.hermes_home))
     if a.all and not found: print('--all: no Hermes profile detected (--hermes-home?)', file=sys.stderr); return 3
     if a.all: a.profile = [p['name'] for p in found]
@@ -314,11 +466,13 @@ def main(argv=None):
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
+    sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
+    sub.add_parser('stop', help='stop the server started with `serve --background`')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

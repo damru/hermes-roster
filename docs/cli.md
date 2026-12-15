@@ -49,6 +49,8 @@ Two levels:
 
 Also accepts `--weights`, `--data`, `--provider`, `--delta` as in `select`.
 
+How it is written: for each profile, one process started with Hermes's own Python (`<Hermes root>/hermes-agent/venv`) applies every setting with Hermes's config functions and saves `config.yaml` once, atomically. If that fails (other install layout, Hermes version change), nothing was written and Roster falls back to one `hermes config set` per setting (about a second each). Profiles are written in parallel.
+
 What gets written, per profile:
 
 - `model_aliases.<alias>.model` and `.provider`
@@ -86,11 +88,15 @@ python src/roster.py update --apply --all --dry-run   # check
 python src/roster.py update --apply --all
 ```
 
-## serve: the web page
+## serve and stop: the web page
 
 ```powershell
-python src/roster.py serve [--port 8765] [--weights FILE] [--hermes-home DIR]
+python src/roster.py serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
+python src/roster.py stop
 ```
+
+- `--background` starts the server detached and returns at once. Output goes to `data/serve.log`; the pid and port to `data/serve.json`. If one is already running, nothing new starts.
+- `stop` stops that server. It first checks that the recorded port still answers; if not, the pid file is stale and is just removed, so an unrelated process is never killed.
 
 - Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
 - All computation happens in Python; the page sends its state and displays the result.
