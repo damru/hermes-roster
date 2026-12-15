@@ -629,7 +629,7 @@ def main(argv=None):
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
     sv.add_argument('--host', default='127.0.0.1', help='interface to bind (default: 127.0.0.1)')
-    sv.add_argument('--lan', action='store_true', help='listen on all interfaces, allowing this machine addresses')
+    sv.add_argument('--lan', action='store_true', help='listen on all interfaces (unauthenticated: the bind is the exposure control)')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
     rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')
