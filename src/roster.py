@@ -424,7 +424,30 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
     if root:
         spec = {p: {'path': str(config_file(root, p)), 'keys': [k for q, k, _ in steps if q == p]} for p in profiles}
         py = hermes_python(exe, run)
-        cur = (read_current(py, spec, run) if py else None) or {p: current_values(Path(v['path']), set(v['keys'])) for p, v in spec.items()}
+        if py:
+            cur = read_current(py, spec, run) or {}
+        fill = {p: current_values(Path(v['path']), set(v['keys'])) for p, v in spec.items()}
+        for p, vals in cur.items():
+            for k, v in fill.get(p, {}).items():
+                if vals.get(k) is None and v is not None:
+                    vals[k] = v
+        # lecture directe du fichier YAML pour les clés non résolues (listes)
+        for p, v in spec.items():
+            try:
+                import ruamel.yaml
+                y = ruamel.yaml.YAML(typ='rt')
+                d = y.load(open(v['path'], encoding='utf-8')) or {}
+            except Exception:
+                continue
+            for k in [k for q, k, _ in steps if q == p]:
+                node = d; ok = True
+                for seg in k.split('.'):
+                    if isinstance(node, dict) and seg in node:
+                        node = node[seg]
+                    else:
+                        ok = False; break
+                if ok and node is not None:
+                    cur.setdefault(p, {})[k] = node
     rows = [{'profile': p, 'key': k, 'value': v, 'old': None if o is None else (o if isinstance(o, str) else json.dumps(o)), 'changed': not same(o, v)}
             for p, k, v in steps for o in [cur.get(p, {}).get(k)]]
     files = []

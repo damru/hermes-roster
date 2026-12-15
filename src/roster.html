@@ -40,7 +40,7 @@ h1{font:200 clamp(44px,8vw,88px)/1 var(--head);letter-spacing:-.5px;margin:0 0 1
 h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink);text-wrap:balance}
 .sub{color:var(--muted);margin:0 0 18px;max-width:70ch;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 12px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
+.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
 .ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
 .seg{display:inline-flex;border-radius:2px;overflow:hidden;background:var(--on-bg-soft);padding:2px;gap:2px}
 .seg button{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border:0;border-radius:2px;background:transparent;color:var(--on-bg);cursor:pointer}
@@ -88,6 +88,14 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .tile.warn .big{color:var(--free)}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.wsub{font-size:13px;color:var(--muted);font-weight:400}
+#aladd{flex-wrap:nowrap}
+#aladd input{flex:0 1 auto;min-width:0}
+#alname{width:140px !important;flex:0 1 auto}
+#alfloor{width:110px !important;flex:0 0 auto}
+#aladd button{flex:0 0 auto}
+#almsg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
 .help::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
@@ -266,6 +274,7 @@ dialog h2{margin:0}
     <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <p class="lead">Choose a profile or a slot, then move the radar points or the sliders. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <div class="ctl" style="margin-bottom:12px"><label for="wsel">Profile or slot to weight</label><select id="wsel"></select></div>
+    <p class="wsub" id="wsub"></p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -324,8 +333,8 @@ dialog h2{margin:0}
     <div class="ph"><h2>Aliases</h2><span class="help" tabindex="0" data-tip="Each alias is a Hermes model_aliases key. Its floor is the minimum LLM-Stats score of the band. The free alias has no floor: it is the profile's best free model.">?</span></div>
     <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. Add or remove rows; the floor decides which models enter the alias. At least one alias with a floor must remain.</p>
     <div class="scroll"><table id="alt"></table></div>
-    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
-      <label for="alname" class="muted" style="font-size:13px">Add an alias</label>
+    <div class="muted" style="font-size:13px;margin-bottom:6px">Add an alias</div>
+    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:nowrap" autocomplete="off">
       <input id="alname" placeholder="name, e.g. tiny" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:160px">
       <input id="alfloor" type="number" min="0" max="100" step="1" placeholder="floor" aria-label="Floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);width:110px">
       <button class="btn" type="submit">Add</button>
@@ -337,8 +346,8 @@ dialog h2{margin:0}
     <div class="ph"><h2>Auxiliary slots</h2><span class="help" tabindex="0" data-tip="λ = quality points one accepts to pay for a doubling of the price, computed from the task's “economy” weight: 100·w / ((1−w)·9.23·1.67). Under each task: reasoning · human preference · agents · economy. Click a row to open it in the weight editor.">?</span></div>
     <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected by the CLI (`profiles` file), otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
     <div class="scroll"><table id="auxt"></table></div>
+    <div class="muted" style="font-size:13px;margin-bottom:6px">Add a slot</div>
     <form id="auxadd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
-      <label for="auxname" class="muted" style="font-size:13px">Add a slot</label>
       <input id="auxname" list="auxpre" placeholder="key, e.g. approval" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:200px">
       <datalist id="auxpre"></datalist>
       <button class="btn" type="submit">Add</button>
@@ -548,10 +557,10 @@ function fillSelects(){
   if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
   const sel = $('#psel'), ws = $('#wsel');
-  sel.replaceChildren(...profs().map(p => opt(p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
+  sel.replaceChildren(...profs().map(p => opt(p, p)));
   const g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
   g1.label = 'Profiles'; g2.label = 'Auxiliary slots';
-  profs().forEach(p => g1.appendChild(opt('p:'+p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
+  profs().forEach(p => g1.appendChild(opt('p:'+p, p)));
   AUXL.forEach(a => g2.appendChild(opt('a:'+a, a)));
   if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
   ws.replaceChildren(g1, g2);
@@ -669,11 +678,13 @@ function renderEditor(light){
       const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
       const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,2)} $</div>` : '–';
       return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
-    $('#wnote').textContent = 'Profile '+id+(pdesc(id) ? ': '+cut(pdesc(id), 120) : '')+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
+    $('#wsub').textContent = pdesc(id) || '';
+  $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
     const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb ? ' · fallback '+esc(z.fb) : ''}</div>` : '–';
     h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
+    $('#wsub').textContent = '';
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
   }
   $('#wres').innerHTML = h;
