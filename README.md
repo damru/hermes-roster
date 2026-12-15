@@ -39,20 +39,6 @@ No page needed? Compute and print the selection:
 python src/roster.py select --format hermes
 ```
 
-## The web page
-
-| Area | What it does |
-|---|---|
-| **Top bar** | Minimum gap between aliases, active providers, highlighted profile, *Reset all*, and the always-visible **Save**. |
-| **Tiles** | Cumulative cost of the incumbents and number of scored models. |
-| **Weights** | Radar and sliders for the chosen profile or slot. *Import*, *Export*, *Copy*, *Copy to…* and *Save* sit at the bottom. |
-| **Quality versus cost** | Every model as a point, aliases as bands, incumbents circled. Zoom and pan. |
-| **Incumbents** | Winner of each alias for each profile, and for each auxiliary slot. |
-| **Aliases and slots** | Add, remove, set the quality floor of an alias; add or remove slots. |
-| **Method and data** | Folded by default: sources, formulas, limits, data date. |
-
-Detailed tour: [docs/page.md](docs/page.md).
-
 ## Saving to Hermes
 
 Your weights are **saved automatically** to `data/roster-weights.json` as you edit (it only touches Roster). Writing to Hermes is a separate, explicit step:
@@ -85,22 +71,4 @@ Each model gets a quality score per task from seven axes (reasoning, preference,
 - **Prices and capabilities**: the Nous and OpenRouter model catalogs, downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
 
-## Repository layout
-
-```
-src/        roster.py (CLI), engine.py (selection), catalog.py (data build),
-            server.py (local API), roster.html (the page)
-data/       model data per provider, llmstats.txt, weights.example.json
-docs/       banner, page guide, CLI reference, method
-tests/      CLI, API and page tests (none touches Hermes)
-```
-
-## Development
-
-```powershell
-python tests/test_cli.py
-python tests/test_api.py
-node tests/uitest13.js
-```
-
-The engine only exists in Python; the page contains no calculation and asks `POST /api/bundle` for every result. Local only: the server listens on `127.0.0.1`, checks the `Host` and `Origin` headers and requires `application/json` on writes.
+More: [the page](docs/page.md) · [command line](docs/cli.md) · [method](docs/method.md)
