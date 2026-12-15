@@ -847,7 +847,7 @@ function renderAux(){
   tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
     const yes = await askRemove('the auxiliary slot ' + id);
     if(yes){ const ok = await removeFromConfig('aux', id);
-      $('#auxmsg').textContent = ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).'; }
+      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
     AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
 }
@@ -872,7 +872,7 @@ function renderAlias(){
   tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
     const yes = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
     if(yes){ const ok = await removeFromConfig('alias', id);
-      $('#almsg').textContent = ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).'; }
+      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
     if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id);
     $('#almsg').textContent = ''; aliasChanged(); });
   tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
