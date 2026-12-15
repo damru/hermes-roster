@@ -160,7 +160,7 @@ class Api:
         if st.get('have') != key:
             keep = ('id', 'name', 'prov', 'tier', 'score', 'pin', 'pout', 'ceff', 'free', 'promo', 'tools', 'vision', 'ctx', 'src')
             out['models'] = [{k: m[k] for k in keep} for m in eng.M]
-        out['meta'] = {'n_scored': data['n_scored'], 'n_nous': data['n_nous'], 'log': data['log']}
+        out['meta'] = {'n_scored': data['n_scored'], 'n_nous': data['n_nous'], 'log': data['log'], 'fetched_at': data.get('fetched_at')}
         return out
 
 

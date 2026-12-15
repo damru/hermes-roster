@@ -109,4 +109,4 @@ def merge(parts):
     for t in TIERS:
         cs = sorted(ceff(m) for m in models if m['tier'] == t)
         p75[t] = cs[int(.75*(len(cs)-1))] if cs else None
-    return {**parts[0][1], 'models': models, 'p75': p75, 'log': dict(log), 'n_nous': n, 'n_scored': len(models)}
+    return {**parts[0][1], 'models': models, 'p75': p75, 'log': dict(log), 'n_nous': n, 'n_scored': len(models), 'fetched_at': max((d.get('fetched_at') or '' for _, d in parts), default='') or None}

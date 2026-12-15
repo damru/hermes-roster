@@ -2127,5 +2127,6 @@
   "deep": 16.0,
   "frontier": 16.0
  },
- "provider": "openrouter"
+ "provider": "openrouter",
+ "fetched_at": "2026-12-15"
 }

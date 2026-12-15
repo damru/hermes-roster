@@ -1,5 +1,5 @@
 """CLI test without touching Hermes: simulated execution (fake run) + dry-run."""
-import argparse, io, json, sys, tempfile, contextlib
+import argparse, io, json, re, sys, tempfile, contextlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
@@ -82,5 +82,6 @@ try:
     assert H.main(['refresh', '--scores', scores, '--catalog-file', str(sandbox/'x.json')]) == 2 and not fetched
     assert H.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == ['nous', 'openrouter'], fetched
     assert (sandbox/'data.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
+    assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: H.DATA, catalog.fetch = old_data, old_fetch
 print('ok refresh all')

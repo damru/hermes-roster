@@ -1960,5 +1960,6 @@
   "deep": 11.25,
   "frontier": 16.0
  },
- "provider": "nous"
+ "provider": "nous",
+ "fetched_at": "2026-12-15"
 }

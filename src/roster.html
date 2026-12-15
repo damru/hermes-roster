@@ -304,8 +304,8 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-method">
-    <div class="ph"><h2>Method and data</h2></div>
-    <p class="lead">To check a figure or redo the calculation.</p>
+    <details id="methbox"><summary><h2 style="display:inline;margin:0">Method and data</h2> <span class="muted">· to check a figure or redo the calculation</span></summary>
+    <div class="body">
 
     <details>
       <summary>Benchmarks and sources, weight by weight</summary>
@@ -324,8 +324,8 @@ dialog h2{margin:0}
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
-        <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool. Example observed: the LLM-Stats Terminal-Bench leaderboard compiles 25 models and several versions (2.0, 2.1, 3.0, 4.0, 4.1). The Reasoning page lists 496 benchmarks and 433 models (viewed on 15 December 2026). The extract used does not say which benchmarks exactly make up each index, nor whether Terminal-Bench counts in the Agents index.</p>
-        <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Snapshot of 15 December 2026, 90 models from the overall leaderboard.</p>
+        <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool. The extract used does not say which benchmarks exactly make up each index, nor whether Terminal-Bench counts in the Agents index.</p>
+        <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Data snapshot: <span class="snapdate"></span>.</p>
         <p><b>Limitations.</b> Math, Search, Long Ctx, Finance, Legal and Health are missing for many models; Finance, Legal and Health are often almost identical for a given model, which may indicate a shared value (not verified). Scores published by the labs themselves depend on their evaluation choices (LLM Stats labels them). No validation on the real tasks of your profiles.</p>
         <p><b>Price, capabilities, context.</b> <span id="srcprice2"></span></p>
         <p class="muted" style="font-size:12.5px">Sources: <a href="https://llm-stats.com" target="_blank" rel="noopener">llm-stats.com</a> · <a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">score methodology</a> · <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a> · <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></p>
@@ -402,6 +402,7 @@ dialog h2{margin:0}
         </ul>
       </div>
     </details>
+    </div></details>
   </section>
 
   <dialog id="appdlg" aria-labelledby="appdlgt">
@@ -418,7 +419,7 @@ dialog h2{margin:0}
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
-  <p class="foot">Prices in dollars per million tokens, taken from the portal on 14 December 2026. Scores: LLM-Stats, same date. Style inspired by the public site hermesagent.com, taken from its CSS (no affiliation).</p>
+  <p class="foot">Prices in dollars per million tokens, from the provider catalogs, scores from LLM-Stats. Data snapshot: <span class="snapdate"></span>. Style inspired by the public site hermesagent.com, taken from its CSS (no affiliation).</p>
 </div>
 
 <script>
@@ -962,12 +963,14 @@ async function refresh(){
   inflight = false;
   if(dirty){ dirty = false; refresh(); }
 }
+const snapDate = () => SNAP.meta.fetched_at || 'unknown date (run refresh)';
 function paint(light){
   saveState();
   renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
-  $('#herosub').textContent = 'The best model for every alias, profile and slot: top quality, fair price. Move the weights and watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, snapshot of 15 December 2026.';
+  $('#herosub').textContent = 'The best model for every alias, profile and slot: top quality, fair price. Move the weights and watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, data of ' + snapDate() + '.';
+  document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
