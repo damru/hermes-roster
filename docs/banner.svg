@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" role="img" aria-label="Hermes Roster: the best model for every alias, profile and slot">
+  <rect width="1200" height="280" fill="#0000f2"/>
+  <g fill="none" stroke="#f2f2f2" stroke-opacity=".35" stroke-width="2">
+    <polygon points="980,140 1030,90 1105,100 1140,160 1090,215 1010,205"/>
+    <polygon points="980,140 1050,125 1090,160 1050,190"/>
+  </g>
+  <g fill="#f2f2f2">
+    <circle cx="980" cy="140" r="5"/><circle cx="1030" cy="90" r="5"/><circle cx="1105" cy="100" r="5"/>
+    <circle cx="1140" cy="160" r="5"/><circle cx="1090" cy="215" r="5"/><circle cx="1010" cy="205" r="5"/>
+  </g>
+  <text x="70" y="130" fill="#f2f2f2" font-family="Oswald, 'Helvetica Neue', Arial, sans-serif" font-size="84" font-weight="300" letter-spacing="2">HERMES ROSTER</text>
+  <text x="72" y="185" fill="#f2f2f2" font-family="'Helvetica Neue', Arial, sans-serif" font-size="26">The best model for every alias, profile and slot.</text>
+  <text x="72" y="222" fill="#f2f2f2" fill-opacity=".8" font-family="'Helvetica Neue', Arial, sans-serif" font-size="20">Top quality, fair price. Move the weights, watch the winners change.</text>
+</svg>

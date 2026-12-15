@@ -1,0 +1,71 @@
+# Method and data
+
+How Roster turns scores and prices into a choice. The page's folded *Method and data* section holds the same material with live figures.
+
+## Quality: seven axes
+
+[LLM Stats](https://llm-stats.com) publishes 13 indices (the overall score and 12 category indices). Roster groups them into seven axes:
+
+| Weight | LLM Stats indices |
+|---|---|
+| Reasoning | Reasoning, Math |
+| Preference | LLM Stats overall score (a proxy for human preference) |
+| Coding | Coding |
+| Agents & tools | Agents, Tools, Search |
+| Vision | Vision |
+| Long context | Long Ctx |
+| Domains | Writing, Finance, Legal, Health |
+
+Each index is first rescaled to the mean and standard deviation of the overall score, then the indices of an axis are averaged. An index missing for a model is ignored. The quality of a task is `Q = Σ wᵢ·Qᵢ / Σ wᵢ` over the axes available for the model.
+
+## Price: the eighth weight
+
+- Effective cost `C = 0.75·input + 0.25·output` ($ per million tokens; the 0.75 is the input share, adjustable per slot).
+- Free models: `max(0.5 × list price, $0.10)`.
+- Price score `E = 1 − log(C / 0.10) / log(600)`, clamped to [0, 1].
+
+## The blended score
+
+With `α = 1 − economy`:
+
+```
+S = α · Q'/100 + (1 − α) · E        Q' = Q × 100/60
+```
+
+LLM Stats scores top out near 60, so Q is rescaled to 100 inside S. Floors, gaps and thresholds stay in LLM Stats points. `economy = 0` ranks on quality alone; `economy = 1` on price alone.
+
+## Aliases and the minimum gap
+
+An alias is a quality band defined by a floor: a model takes the alias with the highest floor it reaches. Defaults: frontier from 58, deep from 50, medium from 40, small from 25, plus `free` (best free model).
+
+For a profile, the incumbents of all aliases are chosen **together** to maximise the sum of their `S`, subject to `Q(upper) − Q(lower) ≥ δ` for neighbouring aliases (δ = *Min. gap*, 3.5 by default). If two incumbents would be too close, one is moved up or down. Near-ties (`ΔS < 0.01`) go to the fewest dominated incumbents, then the larger sum, then the lower cost.
+
+## Auxiliary slots
+
+Each slot has its own weights and a **sufficient quality** `sat`: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins. Each slot also gets a **fallback**: an equivalent model from another publisher when one exists. The `sat` defaults are hand-picked, not measured.
+
+## Equivalence
+
+Model A rules out B only if A is at least as good and as cheap, and either the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise they are equivalent.
+
+## Data
+
+| File | Content |
+|---|---|
+| `data/llmstats.txt` | LLM Stats scores, 13 columns: `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health`. Input of `refresh`. |
+| `data/data.json`, `data/data-openrouter.json` | Built data: scored models with price, capabilities, context length, plus the build date. |
+| `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
+
+Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. Scores are **not** fetched automatically; replace `llmstats.txt` and run `refresh`.
+
+## Limits
+
+- Several indices (Math, Search, Long Ctx, Finance, Legal, Health) are missing for many models; Finance, Legal and Health are often almost identical for one model.
+- Scores published by the labs depend on their own evaluation choices.
+- Nothing here validates the choice on your own tasks.
+- The Preference axis uses the overall score as a proxy: LMArena could not be retrieved.
+- Models without a score cannot be incumbents.
+
+## Credits
+
+Scores: [LLM Stats](https://llm-stats.com), methodology at <https://llm-stats.com/methodology/llm-stats-score>. Prices: the Nous portal and the OpenRouter API.
