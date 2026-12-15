@@ -56,7 +56,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:#14143a;margin:0;cursor:pointer}
 .msel .menu label:hover{background:var(--soft)}
 .controls .btn:hover{background:var(--on-bg-soft)}
-.controls details.msel{padding:0;border:0}
+.controls details.msel,details.msel{padding:0;border:0}
+.panel .msel summary{background:var(--soft);color:var(--ink);border-color:var(--line-strong);min-width:180px}
 .controls .seg,.controls select,.controls .msel summary,.controls .btn{height:40px}
 .controls .seg button{height:100%;padding-top:0;padding-bottom:0}
 .controls .btn{padding-top:0;padding-bottom:0}
@@ -229,8 +230,8 @@ dialog h2{margin:0}
         <p style="margin:14px 0 4px"><b>2 · Permanent</b> <span class="muted">(in Hermes)</span></p>
         <p class="muted" style="font-size:12.5px;margin:0 0 8px">Writes the <span class="mono">model_aliases</span> (the “Aliases” list below) of each profile and, for each slot in the list, <span class="mono">auxiliary.&lt;slot&gt;</span> (model, provider and a <span class="mono">fallback_chain</span> with one fallback model) into their <span class="mono">config.yaml</span>, via the Hermes CLI, only if it is detected. “Preview changes” lists what would change; “Write to Hermes” asks for confirmation, backs up each config.yaml, then writes.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <label for="apptarget" class="muted" style="font-size:12.5px">Target</label>
-          <select id="apptarget"><option value="">All profiles at once</option></select>
+          <span class="muted" id="tgtlab" style="font-size:12.5px">Target</span>
+          <details class="msel" id="tgtsel"><summary id="tgtsum" aria-labelledby="tgtlab tgtsum"></summary><div class="menu" id="tgtmenu" role="group" aria-label="Profiles to write"></div></details>
           <button class="btn" id="apprep" type="button">Preview changes</button>
           <button class="btn primary" id="appgo" type="button">Write to Hermes</button>
         </div>
@@ -399,8 +400,8 @@ dialog h2{margin:0}
 <script>
 const NQ = 7, ECO = 7, SAT = 8;
 const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
-document.addEventListener('click', e => { const d = document.getElementById('provsel'); if(d && d.open && !d.contains(e.target)) d.open = false; });
-document.addEventListener('keydown', e => { const d = document.getElementById('provsel'); if(e.key === 'Escape' && d && d.open){ d.open = false; d.querySelector('summary').focus(); } });
+document.addEventListener('click', e => { document.querySelectorAll('details.msel[open]').forEach(d => { if(!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', e => { if(e.key !== 'Escape') return; const d = document.querySelector('details.msel[open]'); if(d){ d.open = false; d.querySelector('summary').focus(); } });
 let DEFAULT_AUX = [], DEFAULT_ALIASES = [], GENERIC_AUX = [.2,.3,.2,.3,.75,25,40];
 const TORD = [], ORDER = [], FLOORS = {};
 let PROVS = ['nous'], ALLPROV = ['nous'], SNAP = null, M = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
@@ -477,7 +478,7 @@ function fillSelects(){
   if(!profs().includes(PR)) PR = profs()[0];
   if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
-  const sel = $('#psel'), ws = $('#wsel'), at = $('#apptarget');
+  const sel = $('#psel'), ws = $('#wsel');
   sel.replaceChildren(...profs().map(p => opt(p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
   const g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
   g1.label = 'Profiles'; g2.label = 'Auxiliary slots';
@@ -485,9 +486,27 @@ function fillSelects(){
   AUXL.forEach(a => g2.appendChild(opt('a:'+a, a)));
   if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
   ws.replaceChildren(g1, g2);
-  at.replaceChildren(opt('', "All profiles at once"), ...profs().map(p => opt(p, 'Only ' + p)));
+  renderTargets();
   sel.value = PR; ws.value = EDIT.k + ':' + EDIT.id;
 }
+let TGT = null;
+function renderTargets(){
+  const all = profs(), menu = $('#tgtmenu');
+  if(TGT) TGT = TGT.filter(p => all.includes(p));
+  if(TGT && !TGT.length) TGT = null;
+  const sel = TGT || all;
+  menu.replaceChildren(...[['*', 'All'], ...all.map(p => [p, p])].map(([v, t]) => {
+    const l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.value = v; c.checked = v === '*' ? !TGT : sel.includes(v); c.disabled = v !== '*' && sel.length === 1 && c.checked;
+    l.append(c, ' ' + t); return l;
+  }));
+  $('#tgtsum').textContent = TGT ? TGT.join(', ') : 'All profiles (' + all.length + ')';
+}
+$('#tgtmenu').onchange = e => {
+  const all = profs(), sel = TGT || all, v = e.target.value, on = e.target.checked;
+  const next = v === '*' ? (on ? all : all.slice(0, 1)) : (on ? sel.concat(v) : sel.filter(p => p !== v));
+  TGT = next.length === all.length ? null : next; renderTargets();
+};
 function setProviders(list){
   const ks = ALLPROV.filter(k => list.includes(k));
   if(!ks.length || ks.join() === PROVS.join()) return;
@@ -851,7 +870,7 @@ $('#cfgcopy').onclick = () => { const t = $('#cfgtxt'); t.value = cfgText(); t.s
 $('#cfgdl').onclick = async () => { const d = await dlp;
   try{ if(d){ await d.save({filename:'roster-weights.json', data:cfgText()}); cfgMsg('File saved.'); return; } }catch(e){ cfgMsg('Download refused: use Copy.', true); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: $('#apptarget').value ? [$('#apptarget').value] : null, dry_run: dry});
+const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
 const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
@@ -881,7 +900,7 @@ $('#appgo').onclick = async () => {
 };
 $('#sbcopy').onclick = () => $('#cfgcopy').click();
 $('#sbdl').onclick = () => $('#cfgdl').click();
-$('#sbhermes').onclick = () => { const d = $('#cfgbox'); d.open = true; d.scrollIntoView({block:'start'}); $('#apptarget').focus(); };
+$('#sbhermes').onclick = () => { const d = $('#cfgbox'); d.open = true; d.scrollIntoView({block:'start'}); $('#tgtsum').focus(); };
 $('#cfgfile').onclick = () => $('#cfgin').click();
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
 const wp = $('#p-weights'), wsc = $('#wscrim');
