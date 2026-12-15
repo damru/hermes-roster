@@ -58,6 +58,12 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .btn:hover{background:var(--on-bg-soft)}
 .controls details.msel,details.msel{padding:0;border:0}
 .panel .msel summary{background:var(--soft);color:var(--ink);border-color:var(--line-strong);min-width:180px}
+.controls .row3{display:flex;gap:10px;flex:1 1 100%;min-width:0}
+.controls .row3 .ctl{flex:1 1 0;min-width:0}
+.controls .row3 select,.controls .row3 .msel,.controls .row3 .msel summary{width:100%;min-width:0;box-sizing:border-box}
+.controls .row3 .msel summary,.controls .row3 select{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.controls .row3 .ctl label,.controls .row3 .ctl .lab{white-space:nowrap}
+@media (min-width:761px){.controls .row3{flex:0 1 auto}.controls .row3 .ctl{flex:0 1 auto}.controls .row3 .msel summary{min-width:200px}}
 .controls .seg,.controls select,.controls .msel summary,.controls .btn{height:40px}
 .controls .seg button{height:100%;padding-top:0;padding-bottom:0}
 .controls .btn{padding-top:0;padding-bottom:0}
@@ -203,10 +209,12 @@ dialog h2{margin:0}
   <p class="sub" id="herosub"></p></header>
 
   <div class="controls">
-    <div class="ctl"><span class="lab">Minimum gap between aliases <span class="help" tabindex="0" data-tip="Quality gap required between the incumbents of two neighbouring aliases. The four incumbents are chosen together to maximise the sum of scores under this constraint: an incumbent moves up or down if two aliases are too close. None = independent choices.">?</span></span>
-      <div class="seg" id="sepseg" role="group" aria-label="Minimum gap between aliases"></div></div>
+    <div class="row3">
+    <div class="ctl"><label for="sepsel">Min. gap <span class="help" tabindex="0" data-tip="Quality gap required between the incumbents of two neighbouring aliases. The four incumbents are chosen together to maximise the sum of scores under this constraint: an incumbent moves up or down if two aliases are too close. None = independent choices.">?</span></label>
+      <select id="sepsel" aria-label="Minimum gap between aliases"></select></div>
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
+    </div>
     <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
     <div class="vdesc">Calculation mode: Q rescaled (× 100/60), portal price, agent axes included.</div>
   </div>
@@ -547,8 +555,9 @@ function renderProviders(){
 }
 function renderControls(){
   renderProviders();
-  const ss = $('#sepseg'); ss.innerHTML = '';
-  SEPS.forEach(k => { const b = document.createElement('button'); b.textContent = k === '0' ? 'None' : fx(+k,1).replace('.0','')+' pts'; b.setAttribute('aria-pressed', k === SEPV); b.onclick = () => { SEPV = k; renderAll(); }; ss.appendChild(b); });
+  const ss = $('#sepsel');
+  ss.replaceChildren(...SEPS.map(k => { const o = document.createElement('option'); o.value = k; o.textContent = k === '0' ? 'None' : fx(+k,1).replace('.0','')+' pts'; return o; }));
+  ss.value = SEPV; ss.onchange = () => { SEPV = ss.value; renderAll(); };
   const sel = $('#psel');
   if(!renderControls.bound){
     renderControls.bound = true; fillSelects();
