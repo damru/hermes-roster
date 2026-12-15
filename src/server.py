@@ -218,8 +218,8 @@ def make_handler(api):
 
 def serve(api, port):
     """Listens on 127.0.0.1 only, single thread (the engine shares the alias ladder state)."""
-    api.hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
-    httpd = QuietServer(('127.0.0.1', port), make_handler(api))
+    api.hosts = {f'127.0.0.1:{port}', f'localhost:{port}', f'192.168.1.203:{port}'}
+    httpd = QuietServer(('0.0.0.0', port), make_handler(api))
     print(f'Hermes Roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass
