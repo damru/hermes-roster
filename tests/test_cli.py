@@ -151,10 +151,12 @@ print('ok current values')
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
 wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
 rv = lambda *x: h.main(['revert', '--weights', str(wf), *x])
-assert rv('--profile', 'ada') == 3 and rv() == 2
+assert rv('--profile', 'ada') == 3 and rv() == 3
 snap.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}))
 assert rv('--profile', 'ada', '--profile', 'bob', '--slot', 'vision') == 0
 cur = json.loads(wf.read_text())
 assert cur['profiles'] == {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}} and cur['aux'] == {}, cur
+wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
+assert rv() == 0 and json.loads(wf.read_text()) == {'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}
 print('ok revert')
 

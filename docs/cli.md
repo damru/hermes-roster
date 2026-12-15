@@ -61,10 +61,11 @@ A removed alias is not deleted from Hermes. A profile Hermes Roster has no weigh
 ## revert: undo weight changes
 
 ```powershell
-python src/roster.py revert --profile ada --slot vision
+python src/roster.py revert                              # everything
+python src/roster.py revert --profile ada --slot vision  # only these
 ```
 
-Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `data/roster-weights.saved.json`. `revert` puts the weights of the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable) back to those values in the weights file. An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written, 2 if no entity is given. In the page: **Revert to saved** in the Weights section, for the selected entity.
+Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `data/roster-weights.saved.json`. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
 
 ## profiles: detect Hermes profiles
 

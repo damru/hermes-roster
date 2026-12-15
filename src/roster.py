@@ -443,20 +443,21 @@ def cmd_update(a, run=run_quiet):
 
 
 def cmd_revert(a):
-    """Puts the weights of the given profiles and slots, in the weights file, back to the values saved by the last write to Hermes (see `server.snapshot_path`). An entity missing from that snapshot returns to its default. Exit code 3 when nothing was ever saved, 2 when no entity is given."""
+    """Puts the weights of the given profiles and slots, in the weights file, back to the values saved by the last write to Hermes (see `server.snapshot_path`). An entity missing from that snapshot returns to its default. With no --profile and no --slot, every profile and slot is reverted. Exit code 3 when nothing was ever saved."""
     import server
     w = Path(a.weights or WEIGHTS); snap = server.snapshot_path(w)
-    if not (a.profile or a.slot): print('give at least one --profile or --slot', file=sys.stderr); return 2
     if not snap.is_file(): print(f'nothing saved yet ({snap.name} missing): write to Hermes first', file=sys.stderr); return 3
     cur = json.loads(w.read_text(encoding='utf-8')) if w.is_file() else {'version': 2}
     old = json.loads(snap.read_text(encoding='utf-8'))
+    everything = not (a.profile or a.slot)
     for sect, ids in (('profiles', a.profile or []), ('aux', a.slot or [])):
-        if ids and sect not in cur and sect == 'aux': print('the weights file has no aux section: slots keep their defaults', file=sys.stderr); continue
+        if everything: ids = sorted(set(cur.get(sect, {})) | set(old.get(sect, {})))
+        elif ids and sect not in cur and sect == 'aux': print('the weights file has no aux section: slots keep their defaults', file=sys.stderr); continue
         for i in ids:
             if i in old.get(sect, {}): cur.setdefault(sect, {})[i] = old[sect][i]
             else: cur.get(sect, {}).pop(i, None)
     server.atomic_json(w, cur)
-    print(f'{w}: reverted {", ".join((a.profile or []) + (a.slot or []))} to the weights of the last write to Hermes')
+    print(f'{w}: reverted {"everything" if everything else ", ".join((a.profile or []) + (a.slot or []))} to the weights of the last write to Hermes')
     return 0
 
 
@@ -489,7 +490,7 @@ def main(argv=None):
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
-    rv = sub.add_parser('revert', help='put the weights of some profiles/slots back to those of the last write to Hermes')
+    rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
     rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')
     rv.add_argument('--profile', action='append', help='profile to revert (repeatable)')
     rv.add_argument('--slot', action='append', help='auxiliary slot to revert (repeatable)')

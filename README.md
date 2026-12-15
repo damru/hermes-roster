@@ -65,7 +65,7 @@ All settings of a profile are written in one go, with Hermes's own config code (
 |---|---|
 | `select` | Compute and print the selection (JSON or Hermes format). Writes nothing. |
 | `update` | Write `live.json`; with `--apply`, write into Hermes. |
-| `revert` | Put some profiles' or slots' weights back to those of the last write to Hermes. |
+| `revert` | Put the weights (all, or some profiles/slots) back to those of the last write to Hermes. |
 | `profiles` | List detected Hermes profiles and their description. |
 | `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
 | `serve` | Serve the page and its local API. `--background` runs it detached. |
