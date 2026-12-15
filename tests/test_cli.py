@@ -90,3 +90,25 @@ try:
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: H.DATA, catalog.fetch = old_data, old_fetch
 print('ok refresh all')
+
+pf, lf = h.PIDFILE, h.LOGFILE
+h.PIDFILE, h.LOGFILE = tmp/'serve.json', tmp/'serve.log'
+class P:
+    pid = 4242
+    def poll(s): return None
+    def terminate(s): pass
+spawned, killed = [], []
+args = argparse.Namespace(port=9911, weights=None, hermes_home=None)
+assert h.start_background(args, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and spawned[0][-3:] == ['serve', '--port', '9911'] and json.loads(h.PIDFILE.read_text()) == {'pid': 4242, 'port': 9911}
+assert h.start_background(args, popen=lambda *a, **k: 1/0, up=lambda port: True) == 0 and len(spawned) == 1
+class Dead(P):
+    def poll(s): return 1
+h.PIDFILE.unlink()
+assert h.start_background(argparse.Namespace(port=9912, weights=None, hermes_home=None), popen=lambda cmd, **kw: Dead(), up=lambda port: False, wait=.3) == 1 and not h.PIDFILE.exists()
+h.PIDFILE.write_text(json.dumps({'pid': 4242, 'port': 9911}))
+assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: False) == 0 and not killed and not h.PIDFILE.exists()
+h.PIDFILE.write_text(json.dumps({'pid': 4242, 'port': 9911}))
+assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: True) == 0 and killed == [4242] and not h.PIDFILE.exists()
+assert h.cmd_stop(None) == 0
+h.PIDFILE, h.LOGFILE = pf, lf
+print('ok background')

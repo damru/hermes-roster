@@ -11,7 +11,7 @@ Two save levels:
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
             A profile missing from data.json gets the weights of the default profile.
 """
-import argparse, json, os, re, shutil, subprocess, sys, threading, time
+import argparse, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -228,8 +228,49 @@ def cmd_select(a):
     return 0
 
 
+PIDFILE = DATA/'serve.json'
+LOGFILE = DATA/'serve.log'
+
+
+def serving(port, timeout=1.0):
+    """True when a server answers on 127.0.0.1:port."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/state', timeout=timeout) as r: return r.status == 200
+    except OSError: return False
+
+
+def start_background(a, popen=subprocess.Popen, up=serving, wait=5.0):
+    """Starts `serve` as a detached process: output in data/serve.log, pid and port in data/serve.json. Returns an exit code; 1 when the server does not answer within `wait` seconds."""
+    if PIDFILE.is_file() and up(json.loads(PIDFILE.read_text(encoding='utf-8'))['port']):
+        print(f"already running in the background (pid file {PIDFILE}); stop it with: roster.py stop"); return 0
+    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
+    with open(LOGFILE, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
+    PIDFILE.write_text(json.dumps({'pid': proc.pid, 'port': a.port}), encoding='utf-8')
+    deadline = time.time() + wait
+    while proc.poll() is None and time.time() < deadline:
+        if up(a.port):
+            print(f'Hermes Roster running in the background: http://127.0.0.1:{a.port}/ (pid {proc.pid}, log {LOGFILE}); stop it with: roster.py stop'); return 0
+        time.sleep(.2)
+    PIDFILE.unlink(missing_ok=True)
+    if proc.poll() is None: proc.terminate()
+    print(f'error: the server did not start, see {LOGFILE}', file=sys.stderr); return 1
+
+
+def cmd_stop(a, kill=os.kill, up=serving):
+    """Stops the background server recorded in data/serve.json. A pid whose port no longer answers is stale: the file is removed and nothing is killed."""
+    if not PIDFILE.is_file(): print('no background server'); return 0
+    info = json.loads(PIDFILE.read_text(encoding='utf-8'))
+    try:
+        if up(info['port']): kill(info['pid'], signal.SIGTERM); print(f"stopped (pid {info['pid']}, port {info['port']})")
+        else: print('no server answers on the recorded port: stale pid file removed')
+    finally: PIDFILE.unlink(missing_ok=True)
+    return 0
+
+
 def cmd_serve(a):
     """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
+    if a.background: return start_background(a)
     import server
     here = Path(__file__).parent
     root = hermes_root(a.hermes_home)
@@ -323,11 +364,13 @@ def main(argv=None):
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
+    sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
+    sub.add_parser('stop', help='stop the server started with `serve --background`')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 
