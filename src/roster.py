@@ -172,6 +172,38 @@ def run_quiet(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
+READER = """
+import json, sys, yaml
+out = {}
+for profile, spec in json.load(sys.stdin).items():
+    try: data = yaml.safe_load(open(spec['path'], encoding='utf-8')) or {}
+    except OSError: data = {}
+    vals = {}
+    for key in spec['keys']:
+        node = data
+        for part in key.split('.'):
+            node = node.get(part) if isinstance(node, dict) else None
+        if node is not None: vals[key] = node
+    out[profile] = vals
+print(json.dumps(out))
+"""
+
+
+def read_current(py, spec, run=run_quiet):
+    """{profile: {dotted key: value}} read with Hermes's own YAML parser (lists and mappings included), or None if that fails. `spec` is {profile: {path, keys}}."""
+    r = run([py, '-c', READER], input=json.dumps(spec), capture_output=True, text=True, env={**os.environ, 'PYTHONUTF8': '1'})
+    try: return json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else None
+    except (ValueError, IndexError): return None
+
+
+def same(old, value):
+    """True when the current value `old` (a string, or a list/mapping read from YAML) equals the planned string `value` (JSON for lists)."""
+    if old is None: return False
+    if isinstance(old, str): return old == value
+    try: return old == json.loads(value)
+    except ValueError: return False
+
+
 def hcmd(exe, profile, *args):
     return [exe] + (['-p', profile] if profile != 'default' else []) + ['config', *args]
 
@@ -268,19 +300,28 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
 def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=run_quiet, progress=None):
     """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it through the hermes CLI.
 
-    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only when written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
+    Only the settings that differ are written, and only profiles with a difference are backed up. Current values are read with Hermes's own YAML parser when its Python is found, else with a small text reader that cannot see lists (those settings then count as changed).
+
+    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only for the profiles written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
     """
     exe = find_hermes(hermes)
     if not exe: raise ApplyError('hermes CLI not found (PATH, --hermes, HERMES_BIN, HERMES_HOME/bin): nothing written to Hermes.', 3)
     steps = plan(res, profiles)
     root = hermes_root(hermes_home)
-    cur = {p: current_values(config_file(root, p), {k for q, k, _ in steps if q == p}) for p in profiles} if root else {}
-    rows = [{'profile': p, 'key': k, 'value': v, 'old': cur.get(p, {}).get(k), 'changed': cur.get(p, {}).get(k) != v} for p, k, v in steps]
+    cur = {}
+    if root:
+        spec = {p: {'path': str(config_file(root, p)), 'keys': [k for q, k, _ in steps if q == p]} for p in profiles}
+        py = hermes_python(exe, run)
+        cur = (read_current(py, spec, run) if py else None) or {p: current_values(Path(v['path']), set(v['keys'])) for p, v in spec.items()}
+    rows = [{'profile': p, 'key': k, 'value': v, 'old': None if o is None else (o if isinstance(o, str) else json.dumps(o)), 'changed': not same(o, v)}
+            for p, k, v in steps for o in [cur.get(p, {}).get(k)]]
     files = []
-    if not dry_run:
+    todo = [(r['profile'], r['key'], r['value']) for r in rows if r['changed']]
+    if not dry_run and todo:
         env = {**os.environ, 'HERMES_HOME': str(root)} if hermes_home and root else None
-        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, steps, profiles, run, env, progress)]
-    return {'hermes': exe, 'rows': rows, 'changed': sum(r['changed'] for r in rows), 'applied': not dry_run, 'files': files}
+        if progress: progress(0, len(todo))
+        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, todo, [p for p in profiles if any(t[0] == p for t in todo)], run, env, progress)]
+    return {'hermes': exe, 'rows': rows, 'changed': len(todo), 'applied': not dry_run, 'files': files}
 
 
 def cmd_select(a):

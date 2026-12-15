@@ -142,3 +142,8 @@ h.PYTHONS.clear(); assert h.hermes_python(win, lambda cmd, **kw: R(code=1)) is N
 h.PYTHONS.clear(); assert h.hermes_python(viaenv, ok) is None
 print('ok hermes python')
 
+assert h.same('a', 'a') and not h.same('a', 'b') and not h.same(None, 'a') and h.same([{'p': 'x'}], '[{"p": "x"}]') and not h.same([{'p': 'x'}], '[{"p": "y"}]') and not h.same([1], 'not json')
+assert h.read_current('PY', {'default': {'path': 'p', 'keys': ['a.b']}}, lambda cmd, **kw: R('noise\n{"default": {"a.b": 1}}\n')) == {'default': {'a.b': 1}}
+assert h.read_current('PY', {}, lambda cmd, **kw: R('', 1)) is None and h.read_current('PY', {}, lambda cmd, **kw: R('not json')) is None
+print('ok current values')
+
