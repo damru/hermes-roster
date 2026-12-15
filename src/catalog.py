@@ -1,4 +1,4 @@
-"""Catalogue de modèles : API d'un provider (Nous, OpenRouter) + scores LLM-Stats -> data-<provider>.json."""
+"""Model catalog: a provider API (Nous, OpenRouter) + LLM-Stats scores -> data-<provider>.json."""
 import json, math, re, statistics as st, urllib.request
 from collections import defaultdict
 
@@ -15,7 +15,7 @@ norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
 
 
 def fetch(provider, key=None, timeout=60):
-    """GET du catalogue. La clé (Authorization: Bearer) est facultative : l'en-tête n'est envoyé que si elle est fournie."""
+    """GET the catalog. The key (Authorization: Bearer) is optional: the header is only sent when one is provided."""
     p = PROVIDERS[provider]
     req = urllib.request.Request(p['url'], headers={'Accept': 'application/json', **({'Authorization': f'Bearer {key}'} if key else {})})
     with urllib.request.urlopen(req, timeout=timeout) as r: return json.load(r)
@@ -27,7 +27,7 @@ GROUPS = dict(S=('reas', 'math'), C=('code',), Ag=('agents', 'tools', 'search'),
 
 def read_scores(text):
     """llmstats.txt : name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health.
-    Chaque indice est aligné sur l'échelle du score global, puis regroupé en axes (GROUPS) par moyenne des indices disponibles."""
+    Each index is aligned to the overall score scale, then grouped into axes (GROUPS) by averaging the available indices."""
     rows = {}
     for l in text.splitlines()[1:]:
         c = l.split('|')
@@ -52,19 +52,19 @@ def tier_of(q): return 'frontier' if q >= 58 else 'deep' if q >= 50 else 'medium
 
 
 def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
-    """Modèles retenus (prix, capacités, axes de qualité, tier) + p75 par tier, au format de data.json."""
+    """Kept models (prices, capabilities, quality axes, alias) + p75 per alias, in the data.json format."""
     rows = read_scores(scores_text)
     LIST = list_prices if list_prices is not None else (NOUS_LIST if provider == 'nous' else {})
     data = catalog['data']; log = defaultdict(list); cands = {}
     for m in data:
         mid = m['id']
-        if 'embeddings' in m['architecture']['modality']: log['embeddings exclus'].append(mid); continue
-        if mid.endswith(':batch') or mid.startswith('~'): log['alias/batch fusionnes'].append(mid); continue
+        if 'embeddings' in m['architecture']['modality']: log['embeddings excluded'].append(mid); continue
+        if mid.endswith(':batch') or mid.startswith('~'): log['aliases/batch merged'].append(mid); continue
         if re.search(r'\((US|EU|TEE)\)', m['name']) or re.search(r':(US|EU|tee)$', mid) or (':' in mid and not mid.endswith(':free')):
-            log['variante region/TEE fusionnee'].append(mid); continue
+            log['region/TEE variant merged'].append(mid); continue
         name = re.sub(r'\s*\((free)\)', '', m['name'].split(': ', 1)[-1], flags=re.I)
         k = ALIASES.get(norm(name), norm(name))
-        if k not in rows: log['sans score'].append(mid); continue
+        if k not in rows: log['no score'].append(mid); continue
         pin, pout = float(m['pricing'].get('prompt') or 0)*1e6, float(m['pricing'].get('completion') or 0)*1e6
         free = mid.endswith(':free'); base = mid.replace(':free', '')
         rec = dict(id=mid, key=k, name=rows[k]['name'], pin=pin, pout=pout, free=free,
@@ -72,7 +72,7 @@ def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
                    ctx=m.get('context_length') or 0, prov=mid.split('/')[0], promo=(base in LIST and not free), r=rows[k])
         ck = (k, free)
         if ck in cands:
-            log['doublon (meme modele)'].append(f"{mid} vs {cands[ck]['id']}")
+            log['duplicate (same model)'].append(f"{mid} vs {cands[ck]['id']}")
             if pin+pout >= cands[ck]['pin']+cands[ck]['pout']: continue
         cands[ck] = rec
     for c in cands.values():
@@ -94,12 +94,12 @@ def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
 
 
 def ceff(m, r=.75):
-    """Coût effectif d'un modèle de data.json (même formule que engine.py)."""
+    """Effective cost of a data.json model (same formula as engine.py)."""
     return max(PHI*(r*m['lin']+(1-r)*m['lout']), CREF_LO) if m['free'] else max(r*m['pin']+(1-r)*m['pout'], CREF_LO)
 
 
 def merge(parts):
-    """[(provider, data)] -> data unique : chaque modèle porte `src`, p75 recalculé sur l'ensemble."""
+    """[(provider, data)] -> a single data set: each model carries `src`, p75 recomputed over the whole set."""
     models, log, n = [], defaultdict(int), 0
     for k, d in parts:
         models += [{**m, 'src': k} for m in d['models']]

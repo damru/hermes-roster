@@ -1,4 +1,4 @@
-"""Teste l'API de `roster serve` sans socket : routes, validation et enregistrement des poids."""
+"""Tests the `roster serve` API without a socket: routes, validation and weights saving."""
 import json, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))

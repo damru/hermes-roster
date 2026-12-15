@@ -1,4 +1,4 @@
-"""Aide de test : exécute une requête de l'API sans socket (stdin JSON {method, path, body} -> stdout JSON {status, body})."""
+"""Test helper: runs one API request without a socket (stdin JSON {method, path, body} -> stdout JSON {status, body})."""
 import json, sys, tempfile
 from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent/'src'

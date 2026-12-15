@@ -1,73 +1,78 @@
-# roster : choisir les modèles de Hermes
+# roster: choosing Hermes models
 
-- `engine.py` : moteur de sélection (CLI)
-- `server.py` + `roster.html` : `roster serve` sert la page et l'API ; le moteur n'existe qu'en Python
-- `data.json` : instantané catalogue Nous + scores LLM-Stats (14 déc. 2026)
-- `roster.py` : CLI Python, sans dépendance
-- `test_cli.py` : test de la CLI, sans toucher à Hermes
-- `data/weights.example.json` : format du fichier de poids (export de la page)
+Layout:
 
-## Deux niveaux de sauvegarde
+- `src/roster.py`: Python CLI, no dependencies
+- `src/engine.py`: selection engine (CLI and API)
+- `src/catalog.py`: provider catalogs (Nous, OpenRouter) + LLM-Stats scores -> `data/data-<provider>.json`
+- `src/server.py` + `src/roster.html`: `roster serve` serves the page and the API; the engine only exists in Python
+- `data/data.json`, `data/data-openrouter.json`: snapshot of the provider catalog + LLM-Stats scores (Dec 14, 2026)
+- `data/llmstats.txt`: LLM-Stats scores (input of `refresh`)
+- `data/weights.example.json`: format of the weights file (export of the page)
+- `tests/test_cli.py`, `tests/test_api.py`, `tests/uitest13.js`: tests, none touches Hermes
 
-- **live** (défaut) : `update` écrit `live.json` (poids + sélection). Ne touche pas à Hermes.
-- **définitif** : `update --apply` écrit dans Hermes via `hermes config set`, seulement si la CLI hermes est détectée
-  (PATH, `--hermes`, `HERMES_BIN`, `<HERMES_HOME>/bin`). Chaque `config.yaml` est sauvegardé avant écriture.
-  - `model_aliases.<alias>.{model,provider}` par profil ; liste d'alias = section `aliases` du fichier de poids (défaut : `free` + small 25, medium 40, deep 50, frontier 58 ; `{"free":{}, "tiny":{"floor":30}}`). Un alias retiré n'est pas supprimé de Hermes.
-  - `auxiliary.<slot>.{model,provider}` (`web_extract` ignoré : plus de LLM auxiliaire dans Hermes)
+## Two save levels
+
+- **live** (default): `update` writes `live.json` (weights + selection). Does not touch Hermes.
+- **permanent**: `update --apply` writes to Hermes via `hermes config set`, only if the hermes CLI is detected
+  (PATH, `--hermes`, `HERMES_BIN`, `<HERMES_HOME>/bin`). Each `config.yaml` is backed up before writing.
+  - `model_aliases.<alias>.{model,provider}` per profile; the alias list is the `aliases` section of the weights file (default: `free` + small 25, medium 40, deep 50, frontier 58; e.g. `{"free":{}, "tiny":{"floor":30}}`). A removed alias is not deleted from Hermes.
+  - `auxiliary.<slot>.{model,provider}` (`web_extract` is ignored: no longer an auxiliary LLM in Hermes)
 
 ```
 python src/roster.py update --weights data/weights.example.json
 python src/roster.py update --weights data/weights.example.json --apply --dry-run --profile default --profile ada
 python src/roster.py update --weights data/weights.example.json --apply --profile ada
 python src/roster.py select --format hermes
-python src/roster.py profiles --out hermes-profiles.json   # profils Hermes détectés + description
+python src/roster.py profiles --out hermes-profiles.json   # detected Hermes profiles + description
 ```
 
-`profiles` lit `<racine Hermes>/profiles/*` (+ default) ; description = `profile.yaml` (`description:`) sinon 1er paragraphe de `SOUL.md`.
-Importer `hermes-profiles.json` dans la page (« Importer un fichier ») : la liste des profils devient celle de Hermes.
-`update --all` cible les profils détectés. Un profil absent de `data.json` part des poids du profil default.
+`profiles` reads `<Hermes root>/profiles/*` (+ default); description = `profile.yaml` (`description:`), else the first paragraph of `SOUL.md`.
+Import `hermes-profiles.json` into the page ("Import a file"): the profile list becomes Hermes's.
+`update --all` targets the detected profiles. A profile missing from `data.json` starts from the default profile's weights.
 
-Format du fichier de poids : `{version:2, delta, aliases, profiles:{id:{weights:[…8]}}, aux:{slot:{weights:[…8], sat}}}`. Les 8 poids : raisonnement (indices Reasoning + Math), préférence (score global), coding, agents & outils (Agents + Tools + Search), vision, contexte long (Long Ctx), domaines (Writing + Finance + Legal + Health), économie. Chaque indice LLM-Stats est aligné sur l'échelle du score global, puis moyenné au sein de son axe ; un indice absent pour un modèle est ignoré. Les fichiers `version:1` (4 poids : raisonnement, préférence, agents, économie) restent lus ; vision remplace raisonnement pour le slot `vision`. Données : `llmstats.txt` (13 colonnes, relevé du 15 décembre 2026).
-Absent = défaut. Poids renormalisés à somme 1.
+Weights file format: `{version:2, delta, aliases, profiles:{id:{weights:[…8]}}, aux:{slot:{weights:[…8], sat}}}`. The 8 weights: Reasoning (Reasoning + Math indices), Preference (overall score), Coding, Agents & tools (Agents + Tools + Search), Vision, Long context (Long Ctx), Domains (Writing + Finance + Legal + Health), Economy. Each LLM-Stats index is aligned to the overall score scale, then averaged within its axis; an index missing for a model is ignored. `version:1` files (4 weights: reasoning, preference, agents, economy) are still read; vision replaces reasoning for the `vision` slot. Data: `llmstats.txt` (13 columns, snapshot of Dec 15, 2026).
+Missing = default. Weights are renormalized to sum 1.
 
-## Slots auxiliaires dynamiques
+## Dynamic auxiliary slots
 
-- La section `aux` du fichier de réglages est la liste des slots : une clé = `auxiliary.<clé>` dans config.yaml
-- `aux` absent : liste initiale (vision, approval, tts_audio_tags, compression, title_generation, mcp, triage_specifier)
-- `aux: {}` : aucun slot écrit
-- Clé : `^[a-z][a-z0-9_]{0,63}$`
-- Clé hors catalogue (13 préréglages connus) : poids génériques, plancher 25, Q suffisant 40, part d'entrée 0,75
-- `--apply` écrit aussi `auxiliary.<slot>.fallback_chain` (liste d'un modèle de repli, provider nous), passée en JSON à `hermes config set`
-- Repli : meilleur modèle du plateau d'équivalence d'un autre éditeur que le titulaire
+- The `aux` section of the settings file is the slot list: one key = `auxiliary.<key>` in config.yaml
+- `aux` missing: initial list (vision, compression, skills_hub, approval, review, mcp, title_generation, memory_query_rewrite, tts_audio_tags, triage_specifier, kanban_decomposer, profile_describer, goal_judge, curator, monitor, background_review, moa_reference, moa_aggregator)
+- `aux: {}`: no slot written
+- Key: `^[a-z][a-z0-9_]{0,63}$`
+- Key outside the catalog (known presets): generic weights, floor 25, sufficient Q 40, input share 0.75
+- `--apply` also writes `auxiliary.<slot>.fallback_chain` (a one-model fallback list, with that model's provider), passed as JSON to `hermes config set`
+- Fallback: best model of the incumbent's equivalence plateau from a different vendor
 
-## Providers (Nous, OpenRouter) et refresh
+## Providers (Nous, OpenRouter) and refresh
 
-- `--provider nous|openrouter` sur `select` et `update` (défaut : champ `provider` du fichier de poids, sinon `nous`)
-- Données : `data.json` (nous), `data-openrouter.json`
-- Les écritures Hermes utilisent le provider choisi : `auxiliary.<slot>.provider` et `model_aliases.<alias>.provider` = `openrouter`
-- `refresh --provider P` régénère `data-P.json` : catalogue du provider + scores LLM-Stats (`llmstats.txt`)
-  - OpenRouter : `GET https://openrouter.ai/api/v1/models?limit=500`, en-tête `Authorization: Bearer $OPENROUTER_API_KEY` seulement si la variable existe (le catalogue se lit aussi sans clé)
-  - `--catalog-file f.json` : utilise un catalogue déjà téléchargé
-- Les scores LLM-Stats restent un fichier d'entrée (`llmstats.txt`) : aucune API de récupération automatique
+- `--provider nous|openrouter` on `select` and `update` (default: `providers` field of the weights file, else `nous`)
+- Data: `data.json` (nous), `data-openrouter.json`
+- Hermes writes use the chosen provider: `auxiliary.<slot>.provider` and `model_aliases.<alias>.provider` = `openrouter`
+- `refresh` rebuilds `data-<provider>.json` for ALL providers: provider catalog + LLM-Stats scores (`llmstats.txt`); a failing provider does not stop the others (exit code 1 if any failed)
+  - `refresh --provider P` refreshes only provider P
+  - `--catalog-file f.json` (use an already downloaded catalog) and `--out` (output file) require `--provider`
+  - OpenRouter: `GET https://openrouter.ai/api/v1/models?limit=500`, header `Authorization: Bearer $OPENROUTER_API_KEY` only if the variable exists (the catalog can also be read without a key)
+- LLM-Stats scores stay an input file (`llmstats.txt`): there is no API to fetch them automatically
 
-## Plusieurs providers à la fois
+## Several providers at once
 
-- Les providers activés se cumulent : tous leurs modèles sont candidats ensemble, chacun garde son prix
-- Fichier de poids : `"providers": ["nous", "openrouter"]` (l'ancien `"provider": "nous"` reste lu)
-- CLI : `--provider nous --provider openrouter` ou `--provider all` ; défaut = providers du fichier, sinon `nous`
-- Chaque titulaire et chaque repli porte son provider : `model_aliases.<alias>.provider` et `auxiliary.<slot>.provider` / `fallback_chain` reçoivent le provider du modèle retenu
-- Un même modèle proposé par deux providers : le moins cher domine (tolérance de coût 1,25)
-- Ne cocher que les providers dont Hermes a la clé : sinon `--apply` écrirait un modèle inutilisable
+- Enabled providers accumulate: all their models are candidates together, each keeping its own price
+- Weights file: `"providers": ["nous", "openrouter"]` (the old `"provider": "nous"` is still read)
+- CLI: `--provider nous --provider openrouter` or `--provider all`; default = providers of the file, else `nous`
+- Each incumbent and each fallback carries its provider: `model_aliases.<alias>.provider` and `auxiliary.<slot>.provider` / `fallback_chain` receive the provider of the selected model
+- The same model offered by two providers: the cheaper one dominates (cost tolerance 1.25)
+- Only enable providers whose key Hermes has: otherwise `--apply` would write an unusable model
 
-## Interface web : `roster serve`
+## Web interface: `roster serve`
 
 ```
 python src/roster.py serve [--port 8765] [--weights data/roster-weights.json] [--hermes-home DIR]
 ```
 
-- Sert `roster.html` et une API JSON sur `127.0.0.1` uniquement (un seul fil, hôte et origine vérifiés, `application/json` exigé en POST).
-- Tous les calculs sont faits par le moteur Python (`engine.py`) : la page ne contient plus de moteur, elle envoie l'état (poids, alias, providers) à `POST /api/bundle` et affiche le résultat.
-- Routes : `GET /api/state` (providers, profils et slots Hermes détectés, poids enregistrés), `POST /api/bundle`, `POST /api/config` (validation d'un fichier de poids), `POST /api/save` (écrit le fichier de poids, c'est le niveau « live »).
-- Les profils et slots auxiliaires de Hermes sont détectés au démarrage ; l'écriture dans Hermes reste réservée à `update --apply`.
-- Tests sans socket : `python tests/test_api.py`.
-- Tests : `python tests/test_cli.py`, `python tests/test_api.py`, `node tests/uitest13.js` (page servie, `fetch` branché sur Python).
+- Serves `roster.html` and a JSON API on `127.0.0.1` only (single thread, host and origin checked, `application/json` required on POST).
+- All computation is done by the Python engine (`engine.py`): the page contains no engine anymore, it sends the state (weights, aliases, providers) to `POST /api/bundle` and displays the result.
+- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights), `POST /api/bundle`, `POST /api/config` (validates a weights file), `POST /api/save` (writes the weights file, this is the "live" level).
+- Hermes profiles and auxiliary slots are detected at startup; writing to Hermes stays reserved to `update --apply`.
+- Tests without a socket: `python tests/test_api.py`.
+- Tests: `python tests/test_cli.py`, `python tests/test_api.py`, `node tests/uitest13.js` (page served, `fetch` wired to Python).

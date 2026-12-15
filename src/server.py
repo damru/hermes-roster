@@ -1,4 +1,4 @@
-"""API HTTP locale de roster : le moteur Python calcule, la page ne fait qu'afficher (`roster serve`)."""
+"""Local HTTP API for roster: the Python engine computes, the page only displays (`roster serve`)."""
 import json
 import os
 import tempfile
@@ -17,10 +17,10 @@ class ApiError(Exception):
 
 
 class Api:
-    """Routes de l'API ; `handle` est pur (pas de socket), donc testable sans serveur.
+    """API routes; `handle` is pure (no socket), so it can be tested without a server.
 
-    `merged(providers)` renvoie les données fusionnées des providers, `hermes_info()` les profils et slots détectés,
-    `pick(v)` valide une liste de providers.
+    `merged(providers)` returns the providers' merged data, `hermes_info()` the detected profiles and slots,
+    `pick(v)` validates a list of providers.
     """
 
     def __init__(self, merged, hermes_info, pick, weights_path, page_path):
@@ -28,18 +28,18 @@ class Api:
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
 
     def handle(self, method, path, body=b''):
-        """(status, content-type, bytes) pour une requête ; toute erreur de validation devient un 400 JSON."""
+        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400."""
         try:
             if method == 'GET' and path == '/':
                 return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
             if method == 'GET' and path == '/api/state':
                 return self.reply(self.state())
             if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save'):
-                if len(body) > MAX_BODY: raise ApiError(413, 'corps trop gros')
+                if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
-                if not isinstance(doc, dict): raise ApiError(400, 'objet JSON attendu')
+                if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
                 return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save}[path](doc))
-            raise ApiError(404, 'route inconnue')
+            raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
         except (ValueError, TypeError, KeyError, AttributeError, OSError) as e:
@@ -60,8 +60,8 @@ class Api:
     @staticmethod
     def clean_profiles(hp):
         if hp is None: return []
-        if not isinstance(hp, list): raise ValueError('hermes_profiles : liste attendue')
-        if not all(isinstance(p, dict) and isinstance(p.get('name'), str) and PNAME.match(p['name']) for p in hp): raise ValueError('hermes_profiles : nom invalide')
+        if not isinstance(hp, list): raise ValueError('hermes_profiles: list expected')
+        if not all(isinstance(p, dict) and isinstance(p.get('name'), str) and PNAME.match(p['name']) for p in hp): raise ValueError('hermes_profiles: invalid name')
         return [{'name': p['name'], 'description': str(p.get('description') or '')[:300]} for p in hp]
 
     def engine_for(self, providers, hp):
@@ -87,7 +87,7 @@ class Api:
         return {'ok': True, 'path': str(self.weights_path)}
 
     def bundle(self, st):
-        """Tout ce que la page affiche pour un état (poids personnalisés, alias, providers, entité éditée, profil mis en avant)."""
+        """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
         providers, hp = st.get('providers') or ['nous'], self.clean_profiles(st.get('hermes_profiles'))
         al = st.get('aliases') or {}
         alias_pairs = [(a['id'], a['floor']) for a in al.get('list', [])]
@@ -109,7 +109,7 @@ class Api:
         data = self.merged(self.pick(providers))
         edit = st.get('edit') or {'k': 'p', 'id': 'default'}
         ek, eid = edit['k'], edit['id']
-        if ek == 'p' and eid not in eng.PW or ek == 'a' and eid not in aux_ids: raise ValueError('entité éditée inconnue : ' + str(eid))
+        if ek == 'p' and eid not in eng.PW or ek == 'a' and eid not in aux_ids: raise ValueError('unknown edited entity: ' + str(eid))
         out = {
             'config': cfg, 'delta': delta, 'order': [a for a, _ in sorted(alias_list, key=lambda x: x[1])],
             'defw': {'p': {i: eng.def_w('p', i) for i in eng.PW}, 'a': {i: eng.def_w('a', i) for i in aux_ids}},
@@ -140,11 +140,11 @@ def make_handler(api):
 
         def serve(self, method):
             if not self.allowed():
-                self.send_error(403, 'hôte non autorisé')
+                self.send_error(403, 'host not allowed')
                 return
             n = int(self.headers.get('Content-Length') or 0)
             if method == 'POST' and self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
-                self.send_error(415, 'application/json attendu')
+                self.send_error(415, 'application/json expected')
                 return
             status, ctype, data = api.handle(method, self.path.split('?', 1)[0], self.rfile.read(min(n, MAX_BODY + 1)))
             self.send_response(status)
@@ -161,10 +161,10 @@ def make_handler(api):
 
 
 def serve(api, port):
-    """Écoute sur 127.0.0.1 uniquement, un seul fil (le moteur partage l'état de l'échelle d'alias)."""
+    """Listens on 127.0.0.1 only, single thread (the engine shares the alias ladder state)."""
     api.hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
     httpd = HTTPServer(('127.0.0.1', port), make_handler(api))
-    print(f'roster : http://127.0.0.1:{port}/  (Ctrl+C pour arrêter)')
+    print(f'roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass
     finally: httpd.server_close()

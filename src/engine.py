@@ -1,4 +1,4 @@
-"""Moteur de sélection : qualité pondérée, coût, alias, slots auxiliaires."""
+"""Selection engine: weighted quality, cost, aliases, auxiliary slots."""
 import math
 
 CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
@@ -19,7 +19,7 @@ GENERIC_AUX = [.2, .3, .2, .3, .75, 25, 40]
 
 
 def legacy_w(w, vis):
-    """[s, p, a, eco] -> [raisonnement, préférence, coding, agents, vision, contexte long, domaines, eco] ; vision remplace raisonnement pour le slot vision."""
+    """[s, p, a, eco] -> [reasoning, preference, coding, agents, vision, long context, domains, eco]; vision replaces reasoning for the vision slot."""
     return [0, w[1], 0, w[2], w[0], 0, 0, w[3]] if vis else [w[0], w[1], 0, w[2], 0, 0, 0, w[3]]
 
 
@@ -33,7 +33,7 @@ class Engine:
         self.set_aliases(DEFAULT_ALIASES)
 
     def set_aliases(self, pairs):
-        """Échelle d'alias [(id, floor)] : modifie TORD/ORDER/FLOORS (état module), recalcule le tier de chaque modèle et le P75 de coût par alias."""
+        """Alias ladder [(id, floor)]: updates TORD/ORDER/FLOORS (module state), recomputes each model's alias and the cost P75 per alias."""
         l = sorted(pairs, key=lambda a: a[1])
         TORD[:] = [a[0] for a in l]; ORDER[:] = TORD[::-1]
         CFG['FLOORS'].clear(); CFG['FLOORS'].update(l)
@@ -134,7 +134,7 @@ class Engine:
         def dom_count(c):
             return sum(1 for i, e in enumerate(c) if any(o is not e and o['q'] >= e['q'] and o['raw'] <= e['raw']
                                                          and (o['q'] > e['q'] or o['raw'] < e['raw']) for o in evs[ORDER[i]]))
-        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))  # min() garde le 1er ex æquo, comme le JS
+        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))  # min() keeps the first of equal candidates, like the JS
         return dict(zip(ORDER, best))
 
     # ---- calculs ----
@@ -175,12 +175,12 @@ class Engine:
 
     @staticmethod
     def lam_of(al):
-        """Points de qualité acceptés en moins pour un doublement du prix, pour la part de qualité al = 1 − économie."""
+        """Quality points accepted in exchange for a price doubling, for the quality share al = 1 - economy."""
         return 100*(1-al)/(al*math.log2(600)*CFG['QS'])
 
     # ---- poids ----
     def add_profiles(self, names):
-        """Profil Hermes non calibré : poids du profil « default »."""
+        """Uncalibrated Hermes profile: gets the weights of the "default" profile."""
         for n in names:
             if n not in self.PW: self.PW[n] = list(self.PW['default'])
 
@@ -192,53 +192,53 @@ class Engine:
         return legacy_w(sp, id == 'vision') + [sp[6]]
 
     def config_to_custom(self, cfg):
-        if not isinstance(cfg, dict): raise ValueError('config : objet JSON attendu')
-        if cfg.get('version') not in (CFG_VERSION, 1): raise ValueError(f'config : version {CFG_VERSION} attendue')
+        if not isinstance(cfg, dict): raise ValueError('config: JSON object expected')
+        if cfg.get('version') not in (CFG_VERSION, 1): raise ValueError(f'config: version {CFG_VERSION} expected')
         hp = cfg.get('hermes_profiles')
         if hp is not None:
-            if not isinstance(hp, list): raise ValueError('hermes_profiles : liste attendue')
+            if not isinstance(hp, list): raise ValueError('hermes_profiles: list expected')
             for p in hp:
-                if not (isinstance(p, dict) and isinstance(p.get('name'), str) and PNAME.match(p['name'])): raise ValueError('hermes_profiles : nom invalide')
+                if not (isinstance(p, dict) and isinstance(p.get('name'), str) and PNAME.match(p['name'])): raise ValueError('hermes_profiles: invalid name')
             self.add_profiles([p['name'] for p in hp])
         delta = 3.5 if cfg.get('delta') is None else float(cfg['delta'])
-        if not 0 <= delta <= 6: raise ValueError('delta hors de 0..6')
+        if not 0 <= delta <= 6: raise ValueError('delta out of range 0..6')
         custom = {}
         aux_list = list(DEFAULT_AUX)
         if cfg.get('aux') is not None:
-            if not isinstance(cfg['aux'], dict): raise ValueError('aux : objet attendu')
+            if not isinstance(cfg['aux'], dict): raise ValueError('aux: object expected')
             aux_list = list(cfg['aux'])
         for kind, section, known in (('p', cfg.get('profiles'), self.PW), ('a', cfg.get('aux'), None)):
             for id, e in (section or {}).items():
-                if (id not in known) if kind == 'p' else not ANAME.match(id): raise ValueError(('profil inconnu : ' if kind == 'p' else 'nom de slot invalide : ') + id)
+                if (id not in known) if kind == 'p' else not ANAME.match(id): raise ValueError(('unknown profile: ' if kind == 'p' else 'invalid slot name: ') + id)
                 w = e.get('weights') if isinstance(e, dict) else None
                 good = lambda w: isinstance(w, list) and not any(isinstance(x, bool) or not isinstance(x, (int, float)) or not x >= 0 for x in w)
                 if cfg.get('version') == 1 and good(w) and len(w) == 4: w = legacy_w(w, kind == 'a' and id == 'vision')
-                if not good(w) or len(w) != NQ+1: raise ValueError(f'{id} : weights = {NQ+1} nombres ≥ 0')
+                if not good(w) or len(w) != NQ+1: raise ValueError(f'{id}: weights = {NQ+1} numbers >= 0')
                 s = sum(w)
-                if s <= 0: raise ValueError(f'{id} : somme nulle')
-                if w[ECO]/s > 0.95 or (s-w[ECO])/s < 0.05: raise ValueError(f'{id} : poids économie hors 0..0,95')
+                if s <= 0: raise ValueError(f'{id}: weights sum to zero')
+                if w[ECO]/s > 0.95 or (s-w[ECO])/s < 0.05: raise ValueError(f'{id}: economy weight out of range 0..0.95')
                 n = [x/s for x in w]
                 if kind == 'a':
                     sat = self.spec_of(id)[6] if e.get('sat') is None else float(e['sat'])
-                    if not 25 <= sat <= 60: raise ValueError(f'{id} : sat hors 25..60')
+                    if not 25 <= sat <= 60: raise ValueError(f'{id}: sat out of range 25..60')
                     n.append(sat)
                 d = self.def_w(kind, id)
                 if any(abs(x-y) > 0.0005 for x, y in zip(n, d)): custom[f'{kind}:{id}'] = n
         alias_list, has_free = list(DEFAULT_ALIASES), True
         if cfg.get('aliases') is not None:
-            if not isinstance(cfg['aliases'], dict): raise ValueError('aliases : objet attendu')
+            if not isinstance(cfg['aliases'], dict): raise ValueError('aliases: object expected')
             has_free, alias_list = 'free' in cfg['aliases'], []
             for id, e in cfg['aliases'].items():
-                if not ANAME.match(id): raise ValueError(f'alias invalide : {id}')
+                if not ANAME.match(id): raise ValueError(f'invalid alias: {id}')
                 if id == 'free': continue
                 fl = e.get('floor') if isinstance(e, dict) else None
-                if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not 0 <= fl <= 100: raise ValueError(f'{id} : floor = nombre 0..100')
-                if any(f == fl for _, f in alias_list): raise ValueError(f'{id} : floor déjà pris')
+                if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not 0 <= fl <= 100: raise ValueError(f'{id}: floor = number 0..100')
+                if any(f == fl for _, f in alias_list): raise ValueError(f'{id}: floor already taken')
                 alias_list.append((id, fl))
         return custom, delta, aux_list, alias_list, has_free
 
     def custom_to_config(self, custom, delta, hp, aux_list, aliases):
-        """Fichier de poids canonique (version 2) depuis les poids personnalisés ; la liste des slots et des alias est écrite en entier."""
+        """Canonical weights file (version 2) built from the custom weights; the full list of slots and aliases is written out."""
         alias_list, has_free = aliases
         c = dict(version=CFG_VERSION, delta=float(delta), aliases={}, profiles={}, aux={})
         if has_free: c['aliases']['free'] = {}

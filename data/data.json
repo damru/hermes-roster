@@ -1732,10 +1732,10 @@
  "n_nous": 412,
  "n_scored": 72,
  "log": {
-  "sans score": 193,
-  "alias/batch fusionnes": 87,
-  "variante region/TEE fusionnee": 17,
-  "embeddings exclus": 43
+  "no score": 193,
+  "aliases/batch merged": 87,
+  "region/TEE variant merged": 17,
+  "embeddings excluded": 43
  },
  "prof": {
   "ada": [

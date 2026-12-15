@@ -1900,9 +1900,9 @@
  "n_nous": 470,
  "n_scored": 79,
  "log": {
-  "sans score": 264,
-  "alias/batch fusionnes": 116,
-  "variante region/TEE fusionnee": 11
+  "no score": 264,
+  "aliases/batch merged": 116,
+  "region/TEE variant merged": 11
  },
  "prof": {
   "ada": [
