@@ -435,7 +435,29 @@ def cmd_update(a, run=run_quiet):
     for x in r['rows']:
         print(f'  [{x["profile"]}] {x["key"]}: ' + (f'{x["value"]} (unchanged)' if not x['changed'] else f'{x["old"] if x["old"] is not None else "(missing)"} -> {x["value"]}'))
     print(f'{r["changed"]} change(s) out of {len(r["rows"])}')
-    if r['applied']: print('permanent: written to Hermes.')
+    if r['applied']:
+        import server
+        server.atomic_json(server.snapshot_path(a.weights or WEIGHTS), cfg)
+        print('permanent: written to Hermes.')
+    return 0
+
+
+def cmd_revert(a):
+    """Puts the weights of the given profiles and slots, in the weights file, back to the values saved by the last write to Hermes (see `server.snapshot_path`). An entity missing from that snapshot returns to its default. With no --profile and no --slot, every profile and slot is reverted. Exit code 3 when nothing was ever saved."""
+    import server
+    w = Path(a.weights or WEIGHTS); snap = server.snapshot_path(w)
+    if not snap.is_file(): print(f'nothing saved yet ({snap.name} missing): write to Hermes first', file=sys.stderr); return 3
+    cur = json.loads(w.read_text(encoding='utf-8')) if w.is_file() else {'version': 2}
+    old = json.loads(snap.read_text(encoding='utf-8'))
+    everything = not (a.profile or a.slot)
+    for sect, ids in (('profiles', a.profile or []), ('aux', a.slot or [])):
+        if everything: ids = sorted(set(cur.get(sect, {})) | set(old.get(sect, {})))
+        elif ids and sect not in cur and sect == 'aux': print('the weights file has no aux section: slots keep their defaults', file=sys.stderr); continue
+        for i in ids:
+            if i in old.get(sect, {}): cur.setdefault(sect, {})[i] = old[sect][i]
+            else: cur.get(sect, {}).pop(i, None)
+    server.atomic_json(w, cur)
+    print(f'{w}: reverted {"everything" if everything else ", ".join((a.profile or []) + (a.slot or []))} to the weights of the last write to Hermes')
     return 0
 
 
@@ -468,11 +490,15 @@ def main(argv=None):
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
+    rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
+    rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')
+    rv.add_argument('--profile', action='append', help='profile to revert (repeatable)')
+    rv.add_argument('--slot', action='append', help='auxiliary slot to revert (repeatable)')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

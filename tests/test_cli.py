@@ -44,6 +44,7 @@ calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
 sets = [c for c in calls if c[-4:-3] == ['set'] or 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*5+3*18, (len(sets), calls[:3])
 assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
+assert (tmp/'absent-weights.saved.json').is_file()
 ticks = []
 steps = [('default', 'a.%d' % i, 'v') for i in range(4)] + [('ada', 'b.%d' % i, 'v') for i in range(4)]
 calls.clear(); h.apply_to_hermes('X.exe', steps, ['default', 'ada'], fake, None, lambda d, t: ticks.append((d, t)))
@@ -146,4 +147,16 @@ assert h.same('a', 'a') and not h.same('a', 'b') and not h.same(None, 'a') and h
 assert h.read_current('PY', {'default': {'path': 'p', 'keys': ['a.b']}}, lambda cmd, **kw: R('noise\n{"default": {"a.b": 1}}\n')) == {'default': {'a.b': 1}}
 assert h.read_current('PY', {}, lambda cmd, **kw: R('', 1)) is None and h.read_current('PY', {}, lambda cmd, **kw: R('not json')) is None
 print('ok current values')
+
+wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
+wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
+rv = lambda *x: h.main(['revert', '--weights', str(wf), *x])
+assert rv('--profile', 'ada') == 3 and rv() == 3
+snap.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}))
+assert rv('--profile', 'ada', '--profile', 'bob', '--slot', 'vision') == 0
+cur = json.loads(wf.read_text())
+assert cur['profiles'] == {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}} and cur['aux'] == {}, cur
+wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
+assert rv() == 0 and json.loads(wf.read_text()) == {'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}
+print('ok revert')
 

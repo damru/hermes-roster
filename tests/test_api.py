@@ -51,6 +51,7 @@ for _ in range(100):
     if js['status'] != 'running': break
     time.sleep(.02)
 assert js['status'] == 'done' and js['result']['applied'] and seen[-1][1:] == (['ada'], False), js
+assert json.loads((tmp/'w2.saved.json').read_text(encoding='utf-8')) == b['config'] and json.loads(api2.handle('GET', '/api/state')[2])['applied'] == b['config']
 assert api2.handle('GET', '/api/job/' + j['job'])[0] == 200 and api2.handle('GET', '/api/job/nope')[0] == 404
 assert call2({'config': b['config'], 'dry_run': 0})[0] == 200 and seen[-1][2] is True
 assert call2({'config': b['config'], 'profiles': ['Bad Name']})[0] == 400
@@ -60,5 +61,7 @@ for _ in range(100):
     if js['status'] != 'running': break
     time.sleep(.02)
 assert js['status'] == 'failed' and js['error'] == 'hermes CLI not found', js
+assert json.loads((tmp/'w2.saved.json').read_text(encoding='utf-8')) == b['config']
+assert json.loads(api.handle('GET', '/api/state')[2])['applied'] is None
 assert call2({})[0] == 400
 print('ok api')

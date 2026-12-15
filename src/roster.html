@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Interactive dashboard that compares language models from the Nous catalog on quality and cost. An eight-axis radar chart (reasoning, preference, coding, agents, vision, long context, domains, cost) lets you edit the weights of each profile and each auxiliary slot; the incumbents per alias are recomputed in the page. Calculation method and raw data are collapsed at the bottom of the page. Also known as model routing simulation or quality/price ranking.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Mona+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Mona+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=block" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' role='img' aria-label='Hermes Roster logo'%3E%0A  %3Crect width='120' height='120' rx='14' fill='%230000f2'/%3E%0A  %3Cpolygon points='60.0%2C44.0 71.3%2C48.7 76.0%2C60.0 71.3%2C71.3 60.0%2C76.0 48.7%2C71.3 44.0%2C60.0 48.7%2C48.7' fill='none' stroke='%23f2f2f2' stroke-opacity='0.35' stroke-width='1.6'/%3E%0A  %3Cpolygon points='60.0%2C28.0 82.6%2C37.4 92.0%2C60.0 82.6%2C82.6 60.0%2C92.0 37.4%2C82.6 28.0%2C60.0 37.4%2C37.4' fill='none' stroke='%23f2f2f2' stroke-opacity='0.35' stroke-width='1.6'/%3E%0A  %3Cpolygon points='60.0%2C12.0 93.9%2C26.1 108.0%2C60.0 93.9%2C93.9 60.0%2C108.0 26.1%2C93.9 12.0%2C60.0 26.1%2C26.1' fill='none' stroke='%23f2f2f2' stroke-opacity='0.7' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='60.0' y2='12.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='93.9' y2='26.1' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='108.0' y2='60.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='93.9' y2='93.9' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='60.0' y2='108.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='26.1' y2='93.9' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='12.0' y2='60.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='26.1' y2='26.1' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cpolygon points='60.0%2C19.2 78.7%2C41.3 103.2%2C60.0 77.0%2C77.0 60.0%2C96.0 27.8%2C92.2 38.4%2C60.0 36.2%2C36.2' fill='%23f2f2f2' fill-opacity='.22' stroke='%23f2f2f2' stroke-width='2.5600000000000005' stroke-linejoin='round'/%3E%0A  %3Ccircle cx='60.0' cy='19.2' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='78.7' cy='41.3' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='103.2' cy='60.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='77.0' cy='77.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='60.0' cy='96.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='27.8' cy='92.2' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='38.4' cy='60.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='36.2' cy='36.2' r='4.2' fill='%23f2f2f2'/%3E%0A%3C/svg%3E">
 <style>
 /* plan: electric blue #0000f2 background, light grey panels with near-square corners, thin Oswald headings, spaced uppercase labels, rectangular buttons; dark mode = navy #19192f. Alias = ordinal blue ramp; free = coral.
@@ -19,7 +19,7 @@
   --on-bg:#f2f2f2; --on-bg-muted:#c9caff; --on-bg-soft:rgba(242,242,242,.14); --on-bg-line:rgba(242,242,242,.32);
   --tip-bg:#0a0a33; --tip-fg:#f2f2f2; --tip-line:#4a4ad0;
   --t-frontier:#0b4f87; --t-deep:#0f66ae; --t-medium:#6aa6d6; --t-small:#c3dcee;
-  --font:'Mona Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --head:'Oswald','Mona Sans Condensed',Impact,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --font:'Mona Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --head:'Oswald','Arial Narrow','Helvetica Neue',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -133,17 +133,32 @@ tr.clickable{cursor:pointer}
 #savebar p{font-size:12.5px;margin:0 0 8px}
 #savebar .sbtn{display:flex;gap:8px;flex-wrap:wrap}
 #savebar .row1{flex-wrap:nowrap}
-#savebar .row1 .btn{padding-left:10px;padding-right:10px}
+#savebar .row1 .btn{min-height:32px;padding:4px 10px;font-size:11.5px}
 #savebar .btn{min-height:44px;flex:1 1 auto}
 #savebar .split{display:flex;gap:0;align-items:stretch;flex:1 1 auto}
 #savebar .split .btn{flex:1 1 auto;border-radius:2px 0 0 2px}
 #savebar .split .msel{flex:1 1 auto}
-#savebar .split .msel summary{min-width:0;height:100%;min-height:44px;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;border-radius:0 2px 2px 0;border-left:0}
+#savebar .split .msel summary{min-width:0;height:100%;min-height:32px;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;border-radius:0 2px 2px 0;border-left:0}
 #savebar .split .msel summary::after{margin:0}
 #savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
 .ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
 .controls #save{background:var(--paper);color:#14143a;border-color:var(--paper);font-weight:700}
+.diff{max-height:50vh;overflow:auto;margin:8px 0}
+.diff h3{font-size:13px;margin:10px 0 6px}
+.diff .dg{border:1px solid var(--line-strong);border-radius:2px;padding:8px 10px;margin:0 0 8px}
+.diff .dh{margin-bottom:4px}
+.diff .kind{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.65}
+.diff .dr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:3px 0}
+.diff .df{width:68px;font-size:12px;opacity:.7}
+.diff .bd{display:inline-block;padding:2px 10px;border-radius:999px;font:12px/1.5 var(--mono);word-break:break-all}
+.diff .bd.old{background:rgba(214,60,60,.14);color:#9b1c1c;text-decoration:line-through;text-decoration-color:rgba(155,28,28,.5)}
+.diff .bd.new{background:rgba(30,150,80,.16);color:#14653a}
+.diff .bd.unset{text-decoration:none;font-style:italic}
+.diff .ar{opacity:.6}
+#savebar .wrow{display:flex;gap:6px;margin:0 0 6px}
+#savebar .wrow .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
+#savebar .wrow .btn:disabled{opacity:.4}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
@@ -204,6 +219,7 @@ dialog h2{margin:0}
 <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3 M7 8l5-5 5 5 M5 21h14"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h12v12H9z M5 15H3V3h12v2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
   <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
@@ -252,9 +268,6 @@ dialog h2{margin:0}
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
         <svg id="radar" viewBox="0 0 440 380" role="group" aria-label="Weights radar: reasoning, human preference, coding, agents and tools, vision, long context, domains, economy"></svg>
         <div id="sliders"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <button class="btn" id="wreset" type="button">Reset this weight</button>
-        </div>
       </div>
       <div>
         <div class="kv" id="wkv"></div>
@@ -272,6 +285,10 @@ dialog h2{margin:0}
     </details>
     <div id="savebar" role="group" aria-label="Weights actions">
       <p id="savest" role="status" class="muted"></p>
+      <div class="wrow">
+          <button class="btn tert" id="wreset" type="button">Reset this weight</button>
+          <button class="btn tert" id="wrevert" type="button" title="Back to the weights used by the last write to Hermes"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert to saved</button>
+        </div>
       <div class="sbtn row1">
         <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
         <input type="file" id="cfgin" accept=".json,application/json" hidden>
@@ -434,7 +451,7 @@ dialog h2{margin:0}
       <span class="muted" id="tgtlab" style="font-size:12.5px">Target</span>
       <details class="msel" id="tgtsel"><summary id="tgtsum" aria-labelledby="tgtlab tgtsum"></summary><div class="menu" id="tgtmenu" role="group" aria-label="Profiles to write"></div></details>
     </div>
-    <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:50vh;overflow:auto"></pre>
+    <div id="appcmd" class="diff"></div>
     <p class="muted" id="dlgst" role="status" style="font-size:12.5px;margin:0 0 12px"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn" id="appdlgx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
@@ -918,13 +935,25 @@ const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
   $('#toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
 };
+const badge = (v, cls) => '<span class="bd ' + cls + (v == null ? ' unset' : '') + '">' + (v == null ? 'unset' : esc(v)) + '</span>';
+const shown = v => { if(v == null) return null; try{ const l = JSON.parse(v); if(Array.isArray(l)) return l.map(x => x.provider + '/' + x.model).join(', '); }catch(e){} return v; };
+function diffHtml(rows){
+  if(!rows.length) return '<p class="muted" style="margin:0">Nothing to change.</p>';
+  const by = {};
+  rows.forEach(r => { const [sec, name, ...f] = r.key.split('.'); ((by[r.profile] ||= {})[sec + '.' + name] ||= []).push([f.join('.'), r]); });
+  return Object.entries(by).map(([prof, groups]) => '<section><h3>Profile <b>' + esc(prof) + '</b></h3>' + Object.entries(groups).map(([g, fields]) => {
+    const [sec, name] = g.split('.');
+    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
+      fields.map(([f, r]) => '<div class="dr"><span class="df">' + esc(f.replace('fallback_chain', 'fallback')) + '</span>' + badge(shown(r.old), 'old') + '<span class="ar" aria-label="becomes">→</span>' + badge(shown(r.value), 'new') + '</div>').join('') + '</div>';
+  }).join('') + '</section>').join('');
+}
 const showPreview = async () => {
   const go = $('#appgo'), st = $('#dlgst'); go.disabled = true; st.style.color = ''; st.textContent = 'Computing changes…';
   try{
     const r = await applyReq(true);
-    $('#appcmd').textContent = r.rows.filter(x => x.changed).map(x => '[' + x.profile + '] ' + x.key + ': ' + (x.old ?? '(missing)') + ' -> ' + x.value).join('\n') || 'Nothing to change.';
-    st.textContent = r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.'; go.disabled = !r.changed;
-  }catch(e){ $('#appcmd').textContent = ''; cfgMsg('Preview refused: ' + e.message, true); }
+    $('#appcmd').innerHTML = diffHtml(r.rows.filter(x => x.changed));
+    st.textContent = r.changed ? r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.' : 'Hermes already matches. Writing only marks these weights as saved.'; go.disabled = false;
+  }catch(e){ $('#appcmd').innerHTML = ''; cfgMsg('Preview refused: ' + e.message, true); }
 };
 const openSave = () => { $('#appdlg').showModal(); showPreview(); };
 $('#save').onclick = openSave; $('#wsave').onclick = openSave;
@@ -944,8 +973,18 @@ $('#appgo').onclick = async () => {
     const done = r.files.filter(f => f.changes);
     cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
     done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));
+    SAVED = JSON.parse(JSON.stringify(CUSTOM));
+    if(!r.changed) toast('Hermes already matches: weights marked as saved.');
     $('#appdlg').close();
   }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); btn.disabled = false; }
+};
+let SAVED = null;
+const loadSaved = async cfg => { SAVED = cfg ? (await api('POST', '/api/config', {config: cfg})).custom : null; };
+const savedKey = () => EDIT.k + ':' + EDIT.id;
+$('#wrevert').onclick = () => {
+  const k = savedKey();
+  if(SAVED[k]) CUSTOM[k] = SAVED[k].slice(); else delete CUSTOM[k];
+  cfgMsg('Weights of ' + EDIT.id + ' reverted to the last write to Hermes.'); renderAll();
 };
 let CPT = new Set();
 function renderCopyTargets(){
@@ -992,6 +1031,7 @@ const snapDate = () => SNAP.meta.fetched_at || 'unknown date (run refresh)';
 function paint(light){
   saveState();
   renderCopyTargets();
+  const sk = savedKey(); $('#wrevert').disabled = !SAVED || JSON.stringify(SAVED[sk] || null) === JSON.stringify(CUSTOM[sk] || null);
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
@@ -1007,6 +1047,7 @@ function paint(light){
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
     syncLadder();
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
+    try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
     renderAll();
   }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>python roster.py serve</code>.</p>'); }
 })();
