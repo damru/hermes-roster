@@ -58,6 +58,12 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .btn:hover{background:var(--on-bg-soft)}
 .controls details.msel,details.msel{padding:0;border:0}
 .panel .msel summary{background:var(--soft);color:var(--ink);border-color:var(--line-strong);min-width:180px}
+.controls .row3{display:flex;gap:10px;flex:1 1 100%;min-width:0}
+.controls .row3 .ctl{flex:1 1 0;min-width:0}
+.controls .row3 select,.controls .row3 .msel,.controls .row3 .msel summary{width:100%;min-width:0;box-sizing:border-box}
+.controls .row3 .msel summary,.controls .row3 select{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.controls .row3 .ctl label,.controls .row3 .ctl .lab{white-space:nowrap}
+@media (min-width:761px){.controls .row3{flex:0 1 auto}.controls .row3 .ctl{flex:0 1 auto}.controls .row3 .msel summary{min-width:200px}}
 .controls .seg,.controls select,.controls .msel summary,.controls .btn{height:40px}
 .controls .seg button{height:100%;padding-top:0;padding-bottom:0}
 .controls .btn{padding-top:0;padding-bottom:0}
@@ -73,7 +79,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .btn[disabled]{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visible,input:focus-visible,th[tabindex]:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .vdesc{font-size:12.5px;color:var(--muted);align-self:center;max-width:44ch}
-.tiles{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tiles{display:flex;flex-wrap:nowrap;gap:10px;margin-bottom:14px}
+.tiles .tile{flex:1 1 0;min-width:0}
 .tiles .tile{padding:8px 12px}
 .tile{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:14px 16px}
 .tile .big{font-size:22px;font-weight:300;line-height:1.05;color:var(--head-ink);font-family:var(--head);font-variant-numeric:tabular-nums}
@@ -126,6 +133,8 @@ tr.clickable{cursor:pointer}
 #savebar{position:sticky;bottom:0;margin:12px -20px -16px;padding:10px 20px 12px;border-radius:0 0 10px 10px;background:var(--surface);border-top:1px solid var(--line);z-index:2}
 #savebar p{font-size:12.5px;margin:0 0 8px}
 #savebar .sbtn{display:flex;gap:8px;flex-wrap:wrap}
+#savebar .row1{flex-wrap:nowrap}
+#savebar .row1 .btn{padding-left:10px;padding-right:10px}
 #savebar .btn{min-height:44px;flex:1 1 auto}
 #savebar .split{display:flex;gap:0;align-items:stretch;flex:1 1 auto}
 #savebar .split .btn{flex:1 1 auto;border-radius:2px 0 0 2px}
@@ -134,6 +143,7 @@ tr.clickable{cursor:pointer}
 #savebar .split .msel summary::after{margin:0}
 #savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
+.ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 #savefab{position:fixed;top:12px;right:16px;z-index:40}
 #savefab .btn{background:var(--paper);color:#14143a;border-color:var(--paper);box-shadow:0 4px 16px rgba(0,0,0,.45);min-height:40px;font-weight:700}
@@ -187,17 +197,26 @@ dialog h2{margin:0}
 </head>
 <body>
 <div class="wrap">
-  <div id="savefab"><button class="btn primary" id="save" type="button">Save</button></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12 M7 10l5 5 5-5 M5 21h14"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3 M7 8l5-5 5 5 M5 21h14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h12v12H9z M5 15H3V3h12v2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
+</defs></svg>
+  <div id="savefab"><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   <header class="hero"><h1>Hermes Roster</h1>
   <p class="sub" id="herosub"></p></header>
 
   <div class="controls">
-    <div class="ctl"><span class="lab">Minimum gap between aliases <span class="help" tabindex="0" data-tip="Quality gap required between the incumbents of two neighbouring aliases. The four incumbents are chosen together to maximise the sum of scores under this constraint: an incumbent moves up or down if two aliases are too close. None = independent choices.">?</span></span>
-      <div class="seg" id="sepseg" role="group" aria-label="Minimum gap between aliases"></div></div>
+    <div class="row3">
+    <div class="ctl"><label for="sepsel">Min. gap <span class="help" tabindex="0" data-tip="Quality gap required between the incumbents of two neighbouring aliases. The four incumbents are chosen together to maximise the sum of scores under this constraint: an incumbent moves up or down if two aliases are too close. None = independent choices.">?</span></label>
+      <select id="sepsel" aria-label="Minimum gap between aliases"></select></div>
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
+    </div>
     <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
-    <div class="vdesc">Calculation mode: Q rescaled (× 100/60), portal price, agent axes included.</div>
   </div>
 
   <div class="tiles" id="tiles"></div>
@@ -232,16 +251,17 @@ dialog h2{margin:0}
     </details>
     <div id="savebar" role="group" aria-label="Weights actions">
       <p id="savest" role="status" class="muted"></p>
-      <div class="sbtn">
-        <button class="btn" id="wimp" type="button">Import</button>
+      <div class="sbtn row1">
+        <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
         <input type="file" id="cfgin" accept=".json,application/json" hidden>
-        <button class="btn" id="wexp" type="button">Export</button>
-        <button class="btn primary" id="wsave" type="button">Save</button>
+        <button class="btn" id="wexp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
+        
         <span class="split">
-          <button class="btn" id="wcopy" type="button">Copy</button>
+          <button class="btn" id="wcopy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
           <details class="msel" id="cpsel"><summary id="cpsum" aria-label="Copy to…" title="Copy to…"></summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
         </span>
       </div>
+      <div class="sbtn" style="margin-top:8px"><button class="btn primary" id="wsave" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
     </div>
   </section>
 
@@ -342,6 +362,7 @@ dialog h2{margin:0}
           <tr><th>Parameter</th><th>Value</th><th>Role</th></tr>
           <tr><td>Floors</td><td class="mono">58 · 50 · 40 · 25</td><td>Default floors; editable in the Aliases panel. Minimum quality per alias (3-point margin downwards)</td></tr>
           <tr><td>Minimum gap δ</td><td class="mono">3.5 pts</td><td>Equal to the “notable” threshold; adjustable from 0 to 5 in the controls</td></tr>
+          <tr><td>Calculation mode</td><td class="mono">fixed</td><td>Q rescaled (× 100/60), portal price, agent axes included.</td></tr>
           <tr><td>Q scale</td><td class="mono">× 100/60</td><td>LLM-Stats caps at 60: quality is rescaled to 100 in the score S. Thresholds, floors and gaps stay in LLM-Stats points.</td></tr>
           <tr><td>Maximum loss</td><td class="mono">10 pts</td><td>Gap tolerated from the best Q in the pool, even if the price is very low</td></tr>
           <tr><td>Ties</td><td class="mono">ΔS &lt; 0.01</td><td>Broken by actual cost before floor (free = 0), then by identifier</td></tr>
@@ -394,8 +415,8 @@ dialog h2{margin:0}
     <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:50vh;overflow:auto"></pre>
     <p class="muted" id="dlgst" role="status" style="font-size:12.5px;margin:0 0 12px"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn" id="appdlgx" type="button">Cancel</button>
-      <button class="btn primary" id="appgo" type="button" disabled>Write to Hermes</button>
+      <button class="btn" id="appdlgx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
+      <button class="btn primary" id="appgo" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Write to Hermes</button>
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
@@ -535,8 +556,9 @@ function renderProviders(){
 }
 function renderControls(){
   renderProviders();
-  const ss = $('#sepseg'); ss.innerHTML = '';
-  SEPS.forEach(k => { const b = document.createElement('button'); b.textContent = k === '0' ? 'None' : fx(+k,1).replace('.0','')+' pts'; b.setAttribute('aria-pressed', k === SEPV); b.onclick = () => { SEPV = k; renderAll(); }; ss.appendChild(b); });
+  const ss = $('#sepsel');
+  ss.replaceChildren(...SEPS.map(k => { const o = document.createElement('option'); o.value = k; o.textContent = k === '0' ? 'None' : fx(+k,1).replace('.0','')+' pts'; return o; }));
+  ss.value = SEPV; ss.onchange = () => { SEPV = ss.value; renderAll(); };
   const sel = $('#psel');
   if(!renderControls.bound){
     renderControls.bound = true; fillSelects();
@@ -906,7 +928,7 @@ function renderCopyTargets(){
   const src = EDIT.k + ':' + EDIT.id, all = profs().map(p => 'p:' + p).concat(AUXL.map(a => 'a:' + a)).filter(k => k !== src);
   CPT = new Set([...CPT].filter(k => all.includes(k)));
   const rows = all.map(k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2) + (k[0] === 'a' ? ' (aux)' : '')); return l; });
-  const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.textContent = 'Copy weights here';
+  const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy weights here';
   go.onclick = () => {
     const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
     CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'a' ? w.concat(getW('a', id)[SAT]) : w.slice()); });
