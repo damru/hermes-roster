@@ -54,7 +54,7 @@ What gets written, per profile:
 - `model_aliases.<alias>.model` and `.provider`
 - `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (one fallback model from another vendor, with its provider)
 
-A removed alias is not deleted from Hermes. A profile Roster has no weights for starts from the default profile's weights.
+A removed alias is not deleted from Hermes. A profile Hermes Roster has no weights for starts from the default profile's weights.
 
 ## profiles: detect Hermes profiles
 

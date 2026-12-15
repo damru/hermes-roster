@@ -1,10 +1,10 @@
 # Method and data
 
-How Roster turns scores and prices into a choice. The page's folded *Method and data* section holds the same material with live figures.
+How Hermes Roster turns scores and prices into a choice. The page's folded *Method and data* section holds the same material with live figures.
 
 ## Quality: seven axes
 
-[LLM Stats](https://llm-stats.com) publishes 13 indices (the overall score and 12 category indices). Roster groups them into seven axes:
+[LLM Stats](https://llm-stats.com) publishes 13 indices (the overall score and 12 category indices). Hermes Roster groups them into seven axes:
 
 | Weight | LLM Stats indices |
 |---|---|

@@ -4,7 +4,7 @@
 
 **Pick the right model for every Hermes alias, profile and auxiliary slot: top quality, fair price, and the same answer every time you run it.**
 
-Hermes lets you name models (`model_aliases`) and give each background task its own model (`auxiliary` slots), per profile. Choosing them by hand means comparing hundreds of models, scores and prices, then redoing it every month. Roster does it for you:
+Hermes lets you name models (`model_aliases`) and give each background task its own model (`auxiliary` slots), per profile. Choosing them by hand means comparing hundreds of models, scores and prices, then redoing it every month. Hermes Roster does it for you:
 
 1. It reads the model catalogs of your providers (Nous, OpenRouter) and the quality scores published by [LLM Stats](https://llm-stats.com).
 2. It blends the scores into a quality figure per task, using weights you control (reasoning, coding, agents, vision, price…).
@@ -41,7 +41,7 @@ python src/roster.py select --format hermes
 
 ## Saving to Hermes
 
-Your weights are **saved automatically** to `data/roster-weights.json` as you edit (it only touches Roster). Writing to Hermes is a separate, explicit step:
+Your weights are **saved automatically** to `data/roster-weights.json` as you edit (it only touches Hermes Roster). Writing to Hermes is a separate, explicit step:
 
 1. Click **Save**.
 2. Choose the target profiles (or *All*) and read the list of changes.
@@ -71,4 +71,4 @@ Each model gets a quality score per task from seven axes (reasoning, preference,
 - **Prices and capabilities**: the Nous and OpenRouter model catalogs, downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
 
-More: [the page](docs/page.md) · [command line](docs/cli.md) · [method](docs/method.md)
+More: [command line](docs/cli.md) · [method](docs/method.md)
