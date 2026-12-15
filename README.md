@@ -17,7 +17,7 @@ Layout:
 - **permanent**: `update --apply` writes to Hermes via `hermes config set`, only if the hermes CLI is detected
   (PATH, `--hermes`, `HERMES_BIN`, `<HERMES_HOME>/bin`). Each `config.yaml` is backed up before writing.
   - `model_aliases.<alias>.{model,provider}` per profile; the alias list is the `aliases` section of the weights file (default: `free` + small 25, medium 40, deep 50, frontier 58; e.g. `{"free":{}, "tiny":{"floor":30}}`). A removed alias is not deleted from Hermes.
-  - `auxiliary.<slot>.{model,provider}` (`web_extract` is ignored: no longer an auxiliary LLM in Hermes)
+  - `auxiliary.<slot>.{model,provider}`
 
 ```
 python src/roster.py update --weights data/weights.example.json

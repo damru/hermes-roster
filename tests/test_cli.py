@@ -1,5 +1,5 @@
 """CLI test without touching Hermes: simulated execution (fake run) + dry-run."""
-import io, json, sys, tempfile, contextlib
+import argparse, io, json, sys, tempfile, contextlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
@@ -46,6 +46,11 @@ sets = [c for c in calls if c[-4:-3] == ['set'] or 'set' in c]; assert calls[0][
 assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
 # 3b. --all: every detected profile
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--all'] + H); assert code == 0 and 'profiles: default, ada, newbie' in out and 'model_aliases.deep.model' in out, out
+_, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None))
+old = h.find_hermes; h.find_hermes = lambda e=None: 'X.exe'
+try: r = h.apply_selection(res, ['default'], dry_run=False, run=fake)
+finally: h.find_hermes = old
+assert r['applied'] and len(r['files']) == 1 and r['files'][0]['profile'] == 'default' and r['files'][0]['changes'] == r['changed'] and Path(r['files'][0]['backup']).is_file(), r['files']
 # 4. hermes missing: code 3, nothing written
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
 # 5. a set fails: code 5

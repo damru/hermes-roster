@@ -158,6 +158,13 @@ th[data-k]{cursor:pointer}
 ul.tight{margin:6px 0;padding-left:20px}
 ul.tight li{margin:3px 0}
 .foot{font-size:12.5px;color:var(--head-ink);margin-top:24px;padding:18px 22px;background:var(--paper);border-radius:2px}
+dialog{background:var(--paper);color:#14143a;border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin:0}
+#toasts{position:fixed;left:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px;max-width:min(460px,92vw)}
+.toast{background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);border-radius:2px;padding:10px 14px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.toast.bad{border-color:var(--free)}
+.toast small{display:block;opacity:.75;font-family:var(--mono);font-size:11.5px;word-break:break-all}
 .hero{padding:30px 0 20px}
 .hero h1{color:var(--on-bg)}
 .hero .sub{color:var(--on-bg-muted);margin:0}
@@ -226,10 +233,6 @@ ul.tight li{margin:3px 0}
           <select id="apptarget"><option value="">All profiles at once</option></select>
           <button class="btn" id="apprep" type="button">Preview changes</button>
           <button class="btn primary" id="appgo" type="button">Write to Hermes</button>
-        </div>
-        <div id="appbox" hidden style="margin-top:8px">
-          <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:0"></pre>
-          <p class="muted" style="font-size:12.5px;margin:8px 0 0">The config.yaml files are backed up before each write.</p>
         </div>
       </div>
     </details>
@@ -383,6 +386,13 @@ ul.tight li{margin:3px 0}
     </details>
   </section>
 
+  <dialog id="appdlg" aria-labelledby="appdlgt">
+    <h2 id="appdlgt">Changes to write to Hermes</h2>
+    <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:60vh;overflow:auto"></pre>
+    <p class="muted" style="font-size:12.5px;margin:0 0 12px">Preview only, nothing was written. The config.yaml files are backed up before each write.</p>
+    <button class="btn primary" id="appdlgx" type="button">Close</button>
+  </dialog>
+  <div id="toasts" aria-live="polite"></div>
   <p class="foot">Prices in dollars per million tokens, taken from the portal on 14 December 2026. Scores: LLM-Stats, same date. Style inspired by the public site hermesagent.com, taken from its CSS (no affiliation).</p>
 </div>
 
@@ -842,21 +852,32 @@ $('#cfgdl').onclick = async () => { const d = await dlp;
   try{ if(d){ await d.save({filename:'roster-weights.json', data:cfgText()}); cfgMsg('File saved.'); return; } }catch(e){ cfgMsg('Download refused: use Copy.', true); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: $('#apptarget').value ? [$('#apptarget').value] : null, dry_run: dry});
+const toast = (html, bad) => {
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
+};
 const showApply = r => {
   $('#appcmd').textContent = r.rows.filter(x => x.changed).map(x => '[' + x.profile + '] ' + x.key + ': ' + (x.old ?? '(missing)') + ' -> ' + x.value).join('\n') || 'Nothing to change.';
-  $('#appbox').hidden = false;
+  $('#appdlg').showModal();
 };
+$('#appdlgx').onclick = () => $('#appdlg').close();
 $('#apprep').onclick = async () => {
   try{ const r = await applyReq(true); showApply(r); cfgMsg(r.changed + ' change(s) out of ' + r.rows.length + '.'); }
   catch(e){ cfgMsg('Preview refused: ' + e.message, true); }
 };
 $('#appgo').onclick = async () => {
+  const btn = $('#appgo');
   try{
-    const pre = await applyReq(true); showApply(pre);
-    if(!pre.changed){ cfgMsg('Nothing to change.'); return; }
+    const pre = await applyReq(true);
+    if(!pre.changed){ cfgMsg('Nothing to change.'); toast('Nothing to change: Hermes already matches.'); return; }
     if(!confirm('Write ' + pre.changed + ' change(s) to Hermes? Each config.yaml is backed up first.')) return;
-    const r = await applyReq(false); showApply(r); cfgMsg('Written to Hermes: ' + r.changed + ' change(s).');
-  }catch(e){ cfgMsg('Write refused: ' + e.message, true); }
+    btn.disabled = true; cfgMsg('Writing to Hermes…');
+    const r = await applyReq(false);
+    const done = r.files.filter(f => f.changes);
+    cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
+    done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));
+  }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); }
+  finally{ btn.disabled = false; }
 };
 $('#sbcopy').onclick = () => $('#cfgcopy').click();
 $('#sbdl').onclick = () => $('#cfgdl').click();

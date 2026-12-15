@@ -176,7 +176,8 @@ class ApplyError(RuntimeError):
 
 
 def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None):
-    """Backs up each config.yaml, then runs the `hermes config set` commands. Raises ApplyError."""
+    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns [{profile, path, backup}]; raises ApplyError."""
+    files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
         lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
@@ -184,15 +185,17 @@ def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None):
         if not (path and path.is_file()): raise ApplyError(f'config not found for {p}: aborting, nothing written.', 4)
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
+        files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
     for p, key, val in steps:
         r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
         if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
+    return files
 
 
 def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=subprocess.run):
     """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it through the hermes CLI.
 
-    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied'}. Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
+    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only when written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
     """
     exe = find_hermes(hermes)
     if not exe: raise ApplyError('hermes CLI not found (PATH, --hermes, HERMES_BIN, HERMES_HOME/bin): nothing written to Hermes.', 3)
@@ -200,10 +203,11 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
     root = hermes_root(hermes_home)
     cur = {p: current_values(config_file(root, p), {k for q, k, _ in steps if q == p}) for p in profiles} if root else {}
     rows = [{'profile': p, 'key': k, 'value': v, 'old': cur.get(p, {}).get(k), 'changed': cur.get(p, {}).get(k) != v} for p, k, v in steps]
+    files = []
     if not dry_run:
         env = {**os.environ, 'HERMES_HOME': str(root)} if hermes_home and root else None
-        apply_to_hermes(exe, steps, profiles, run, env)
-    return {'hermes': exe, 'rows': rows, 'changed': sum(r['changed'] for r in rows), 'applied': not dry_run}
+        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, steps, profiles, run, env)]
+    return {'hermes': exe, 'rows': rows, 'changed': sum(r['changed'] for r in rows), 'applied': not dry_run, 'files': files}
 
 
 def cmd_select(a):
