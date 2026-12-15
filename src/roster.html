@@ -127,12 +127,17 @@ tr.clickable{cursor:pointer}
 #savebar p{font-size:12.5px;margin:0 0 8px}
 #savebar .sbtn{display:flex;gap:8px;flex-wrap:wrap}
 #savebar .btn{min-height:44px;flex:1 1 auto}
-#savebar .split{display:flex;gap:4px;align-items:center;flex:1 1 auto}
+#savebar .split{display:flex;gap:0;align-items:stretch;flex:1 1 auto}
+#savebar .split .btn{flex:1 1 auto;border-radius:2px 0 0 2px}
 #savebar .split .msel{flex:1 1 auto}
-#savebar .split .msel summary{min-width:0;min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between}
+#savebar .split .msel summary{min-width:0;height:100%;min-height:44px;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;border-radius:0 2px 2px 0;border-left:0}
+#savebar .split .msel summary::after{margin:0}
+#savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
-#savefab{position:fixed;top:12px;right:16px;z-index:30}
+#savefab{position:fixed;top:12px;right:16px;z-index:40}
+#savefab .btn{background:var(--paper);color:#14143a;border-color:var(--paper);box-shadow:0 4px 16px rgba(0,0,0,.45);min-height:40px;font-weight:700}
+@media (min-width:1260px){#savefab{right:412px}}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
@@ -231,10 +236,10 @@ dialog h2{margin:0}
         <button class="btn" id="wimp" type="button">Import</button>
         <input type="file" id="cfgin" accept=".json,application/json" hidden>
         <button class="btn" id="wexp" type="button">Export</button>
-        <button class="btn" id="wapply" type="button">Apply…</button>
+        <button class="btn primary" id="wsave" type="button">Save</button>
         <span class="split">
-          <button class="btn tert" id="wcopy" type="button">Copy</button>
-          <details class="msel" id="cpsel"><summary id="cpsum">Copy to…</summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
+          <button class="btn" id="wcopy" type="button">Copy</button>
+          <details class="msel" id="cpsel"><summary id="cpsum" aria-label="Copy to…" title="Copy to…"></summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
         </span>
       </div>
     </div>
@@ -876,7 +881,7 @@ const showPreview = async () => {
   }catch(e){ $('#appcmd').textContent = ''; cfgMsg('Preview refused: ' + e.message, true); }
 };
 const openSave = () => { $('#appdlg').showModal(); showPreview(); };
-$('#save').onclick = openSave; $('#wapply').onclick = openSave;
+$('#save').onclick = openSave; $('#wsave').onclick = openSave;
 $('#appdlgx').onclick = () => $('#appdlg').close();
 $('#appgo').onclick = async () => {
   const btn = $('#appgo');
@@ -907,7 +912,8 @@ function renderCopyTargets(){
     CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'a' ? w.concat(getW('a', id)[SAT]) : w.slice()); });
     CPT = new Set(); $('#cpsel').open = false; cfgMsg('Weights of ' + EDIT.id + ' copied to ' + n + ' entity(ies).'); renderAll();
   };
-  $('#cpmenu').replaceChildren(...rows, go);
+  const h = document.createElement('div'); h.className = 'muted'; h.style.cssText = 'font-size:12px;padding:4px 10px'; h.textContent = 'Copy ' + EDIT.id + ' weights to';
+  $('#cpmenu').replaceChildren(h, ...rows, go);
 }
 $('#wimp').onclick = () => $('#cfgin').click();
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
