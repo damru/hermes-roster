@@ -156,8 +156,9 @@ tr.clickable{cursor:pointer}
 .diff .bd.new{background:rgba(30,150,80,.16);color:#14653a}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
-.wrow{display:flex;gap:6px;margin-top:8px}
-.wrow .btn{flex:1 1 0;min-width:0;padding:10px 6px;white-space:nowrap;letter-spacing:.03em}
+#savebar .wrow{display:flex;gap:6px;margin:0 0 6px}
+#savebar .wrow .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
+#savebar .wrow .btn:disabled{opacity:.4}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
@@ -267,10 +268,6 @@ dialog h2{margin:0}
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
         <svg id="radar" viewBox="0 0 440 380" role="group" aria-label="Weights radar: reasoning, human preference, coding, agents and tools, vision, long context, domains, economy"></svg>
         <div id="sliders"></div>
-        <div class="wrow">
-          <button class="btn" id="wreset" type="button">Reset this weight</button>
-          <button class="btn" id="wrevert" type="button" title="Back to the weights used by the last write to Hermes"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert to saved</button>
-        </div>
       </div>
       <div>
         <div class="kv" id="wkv"></div>
@@ -288,6 +285,10 @@ dialog h2{margin:0}
     </details>
     <div id="savebar" role="group" aria-label="Weights actions">
       <p id="savest" role="status" class="muted"></p>
+      <div class="wrow">
+          <button class="btn tert" id="wreset" type="button">Reset this weight</button>
+          <button class="btn tert" id="wrevert" type="button" title="Back to the weights used by the last write to Hermes"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert to saved</button>
+        </div>
       <div class="sbtn row1">
         <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
         <input type="file" id="cfgin" accept=".json,application/json" hidden>
