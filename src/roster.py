@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""roster: incumbents per profile/alias and per auxiliary slot, from data.json + a weights file.
+"""Hermes Roster: incumbents per profile/alias and per auxiliary slot, from data.json + a weights file.
 
 Two save levels:
   live        (default) `update` writes live.json (weights + selection). Temporary, does not touch Hermes.

@@ -1,0 +1,130 @@
+# Command line
+
+```powershell
+python src/roster.py <command> [options]
+```
+
+Python 3, standard library only. File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
+
+## select: compute and print
+
+```powershell
+python src/roster.py select                    # JSON
+python src/roster.py select --format hermes    # config.yaml-style snippet
+```
+
+Writes nothing.
+
+| Option | Meaning |
+|---|---|
+| `--weights FILE` | Weights file. |
+| `--data FILE` | Data file (default: `data/data.json` for Nous, `data/data-<provider>.json` otherwise). |
+| `--provider P` | `nous`, `openrouter` or `all`; repeatable. Default: the `providers` of the weights file, else `nous`. |
+| `--delta N` | Minimum gap between aliases (overrides the file). |
+| `--format` | `json` or `hermes`. |
+
+## update: save, and optionally write to Hermes
+
+```powershell
+python src/roster.py update                                        # writes live.json only
+python src/roster.py update --apply --dry-run --profile default    # preview
+python src/roster.py update --apply --profile default --profile ada
+python src/roster.py update --apply --all                          # every detected profile
+```
+
+Two levels:
+
+- **live** (default): writes `live.json` (weights and selection). Does not touch Hermes.
+- **permanent** (`--apply`): also writes into Hermes via `hermes config set`, only if the `hermes` CLI is found. Each `config.yaml` is backed up first. `--dry-run` prints the changes without writing.
+
+| Option | Meaning |
+|---|---|
+| `--apply` | Write to Hermes. |
+| `--dry-run` | With `--apply`: print only. |
+| `--profile NAME` | Target profile, repeatable (default: `default`). |
+| `--all` | All detected profiles. |
+| `--live-file FILE` | Where to write the live file. |
+| `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
+| `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
+
+Also accepts `--weights`, `--data`, `--provider`, `--delta` as in `select`.
+
+What gets written, per profile:
+
+- `model_aliases.<alias>.model` and `.provider`
+- `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (one fallback model from another vendor, with its provider)
+
+A removed alias is not deleted from Hermes. A profile Hermes Roster has no weights for starts from the default profile's weights.
+
+## profiles: detect Hermes profiles
+
+```powershell
+python src/roster.py profiles --out hermes-profiles.json
+```
+
+Reads `<Hermes root>/profiles/*` and the default profile. Description = `description:` in `profile.yaml`, else the first paragraph of `SOUL.md`. Import the file in the page (**Import**) to make its profile list Hermes's.
+
+## refresh: rebuild the model data
+
+```powershell
+python src/roster.py refresh                      # every provider
+python src/roster.py refresh --provider openrouter
+```
+
+Rebuilds `data/data*.json` from the provider catalog and `data/llmstats.txt`, and stamps the date shown by the page.
+
+- Without `--provider`, all providers are refreshed; one failure does not stop the others (exit code 1 if any failed).
+- `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)).
+- `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require `--provider`.
+- Catalogs: Nous and OpenRouter. Keys, if needed, come from `NOUS_API_KEY` / `OPENROUTER_API_KEY`. OpenRouter's catalog can also be read without a key.
+
+`refresh` does not rewrite your Hermes config. To go from new data to Hermes:
+
+```powershell
+python src/roster.py refresh
+python src/roster.py update --apply --all --dry-run   # check
+python src/roster.py update --apply --all
+```
+
+## serve: the web page
+
+```powershell
+python src/roster.py serve [--port 8765] [--weights FILE] [--hermes-home DIR]
+```
+
+- Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
+- All computation happens in Python; the page sends its state and displays the result.
+- Routes: `GET /api/state`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write).
+- Only an explicit `"dry_run": false` writes; anything else is a preview.
+
+## Weights file
+
+```json
+{ "version": 2, "delta": 3.5, "providers": ["nous", "openrouter"],
+  "aliases": { "free": {}, "small": {"floor": 25} },
+  "profiles": { "default": {"weights": [0.2, 0.3, 0, 0.1, 0, 0, 0, 0.4]} },
+  "aux": { "vision": {"weights": [0, 0.3, 0, 0, 0.3, 0, 0, 0.4], "sat": 48} } }
+```
+
+See `data/weights.example.json` for a full example.
+
+- `weights`: eight numbers, in this order: Reasoning, Preference, Coding, Agents & tools, Vision, Long context, Domains, Economy. They are renormalized to sum to 1.
+- `aliases`: default is `free` plus small 25, medium 40, deep 50, frontier 58. Add or remove freely (`{"free": {}, "tiny": {"floor": 30}}`).
+- `aux`: the slots to manage; one key = one `auxiliary.<key>` entry (`^[a-z][a-z0-9_]{0,63}$`). Missing: a default list of 18 slots. `{}`: none. An unknown slot gets generic weights, floor 25, sufficient quality 40, input share 0.75.
+- `sat`: the quality beyond which a better model gains nothing for that slot.
+- `providers`: candidates (old `"provider"` still read). Missing entries use defaults.
+- Version 1 files (four weights) are still read.
+
+## Several providers
+
+Enabled providers compete together. The same model offered by two providers: the cheaper wins (cost tolerance 1.25). Each incumbent and fallback carries its provider into `model_aliases` and `auxiliary`. Enable only providers whose key Hermes has.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | `refresh`: at least one provider failed |
+| 2 | Invalid option combination |
+| 3 | Hermes CLI or profiles not found |
+| 4, 5 | A `hermes config set` call failed during `--apply` |

@@ -1,79 +1,86 @@
-# roster: choosing Hermes models
+<p align="center"><img src="docs/banner.svg" width="640" alt="Hermes Roster: HR for your AI agents. We hire the best model for every role, at a fair salary."></p>
 
-Layout:
+# Hermes Roster
 
-- `src/roster.py`: Python CLI, no dependencies
-- `src/engine.py`: selection engine (CLI and API)
-- `src/catalog.py`: provider catalogs (Nous, OpenRouter) + LLM-Stats scores -> `data/data-<provider>.json`
-- `src/server.py` + `src/roster.html`: `roster serve` serves the page and the API; the engine only exists in Python
-- `data/data.json`, `data/data-openrouter.json`: snapshot of the provider catalog + LLM-Stats scores (Dec 14, 2026)
-- `data/llmstats.txt`: LLM-Stats scores (input of `refresh`)
-- `data/weights.example.json`: format of the weights file (export of the page)
-- `tests/test_cli.py`, `tests/test_api.py`, `tests/uitest13.js`: tests, none touches Hermes
+*HR for your agents. Not Human Resources, Hermes Roster. The paperwork is just as tedious, only this one does it for you.*
 
-## Two save levels
+**Pick the right model for every Hermes alias, profile and auxiliary slot: top quality, fair price, and the same answer every time you run it.**
 
-- **live** (default): `update` writes `live.json` (weights + selection). Does not touch Hermes.
-- **permanent**: `update --apply` writes to Hermes via `hermes config set`, only if the hermes CLI is detected
-  (PATH, `--hermes`, `HERMES_BIN`, `<HERMES_HOME>/bin`). Each `config.yaml` is backed up before writing.
-  - `model_aliases.<alias>.{model,provider}` per profile; the alias list is the `aliases` section of the weights file (default: `free` + small 25, medium 40, deep 50, frontier 58; e.g. `{"free":{}, "tiny":{"floor":30}}`). A removed alias is not deleted from Hermes.
-  - `auxiliary.<slot>.{model,provider}`
+Hermes lets you name models (`model_aliases`) and give each background task its own model (`auxiliary` slots), per profile. Staffing all those positions by hand means reading hundreds of résumés (scores), negotiating hundreds of salaries (prices), and starting over every month when a new candidate shows up. Hermes Roster runs the whole department:
 
+| In a company | In Hermes Roster |
+|---|---|
+| Job board | The model catalogs of your providers (Nous, OpenRouter) |
+| Résumés | Quality scores published by [LLM Stats](https://llm-stats.com) |
+| Salary | Price per million tokens |
+| Job description | The weights you set per profile and per slot (reasoning, coding, agents, vision, economy…) |
+| Pay grades | Aliases (`small`, `medium`, `deep`, `frontier`, `free`), each with a quality floor |
+| Org chart | Your Hermes profiles and `auxiliary.<slot>` entries |
+| Hiring decision | The incumbent elected for each alias and slot |
+| Spacing between pay grades | The minimum gap δ between neighbouring aliases |
+| Signed contract | `hermes config set`, after a preview and a backup |
+
+Two ways in, one engine: a **web page** to explore and tweak, and a **command line** to script and automate. Both run on your machine; the only thing that leaves it is the catalog download.
+
+## Highlights
+
+- **Reproducible**: same weights, same data, same selection. No favourites, no office politics.
+- **Quality versus price**: one *Economy* weight slides from "best hire, whatever the salary" to "cheapest who is good enough".
+- **Per profile and per slot**: each Hermes profile and each auxiliary slot (`vision`, `compression`, `title_generation`…) has its own job description.
+- **Several providers at once**: Nous and OpenRouter candidates compete together, each at its own price. The cheaper listing of the same model wins.
+- **Safe writes**: preview first, a backup of each `config.yaml`, then `hermes config set`. Nobody is fired without a paper trail.
+- **Headless friendly**: Python standard library only, no install step.
+
+## Quick start
+
+You need Python 3 and, to write into Hermes, the `hermes` CLI.
+
+```powershell
+git clone https://github.com/damru/hermes-roster
+cd hermes-roster
+python src/roster.py serve
 ```
-# --weights defaults to data/roster-weights.json (written by the page) when it exists
-python src/roster.py update
-python src/roster.py update --apply --dry-run --profile default --profile ada
-python src/roster.py update --apply --profile ada
+
+Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias, and saves your weights as you move them.
+
+No page needed? Compute and print the selection:
+
+```powershell
 python src/roster.py select --format hermes
-python src/roster.py profiles --out hermes-profiles.json   # detected Hermes profiles + description
 ```
 
-`profiles` reads `<Hermes root>/profiles/*` (+ default); description = `profile.yaml` (`description:`), else the first paragraph of `SOUL.md`.
-Import `hermes-profiles.json` into the page ("Import a file"): the profile list becomes Hermes's.
-`update --all` targets the detected profiles. A profile missing from `data.json` starts from the default profile's weights.
+## Saving to Hermes
 
-Weights file format: `{version:2, delta, aliases, profiles:{id:{weights:[…8]}}, aux:{slot:{weights:[…8], sat}}}`. The 8 weights: Reasoning (Reasoning + Math indices), Preference (overall score), Coding, Agents & tools (Agents + Tools + Search), Vision, Long context (Long Ctx), Domains (Writing + Finance + Legal + Health), Economy. Each LLM-Stats index is aligned to the overall score scale, then averaged within its axis; an index missing for a model is ignored. `version:1` files (4 weights: reasoning, preference, agents, economy) are still read; vision replaces reasoning for the `vision` slot. Data: `llmstats.txt` (13 columns, snapshot of Dec 15, 2026).
-Missing = default. Weights are renormalized to sum 1.
+Your weights are **saved automatically** to `data/roster-weights.json` as you edit. That file only belongs to Hermes Roster. Writing to Hermes is a separate, explicit step:
 
-## Dynamic auxiliary slots
+1. Click **Save**.
+2. Choose the target profiles (or *All*) and read the list of changes.
+3. Click **Write to Hermes**. Each `config.yaml` is backed up (`config.yaml.roster.bak-<timestamp>`), then the settings are written and a toast confirms each file.
 
-- The `aux` section of the settings file is the slot list: one key = `auxiliary.<key>` in config.yaml
-- `aux` missing: initial list (vision, compression, skills_hub, approval, review, mcp, title_generation, memory_query_rewrite, tts_audio_tags, triage_specifier, kanban_decomposer, profile_describer, goal_judge, curator, monitor, background_review, moa_reference, moa_aggregator)
-- `aux: {}`: no slot written
-- Key: `^[a-z][a-z0-9_]{0,63}$`
-- Key outside the catalog (known presets): generic weights, floor 25, sufficient Q 40, input share 0.75
-- `--apply` also writes `auxiliary.<slot>.fallback_chain` (a one-model fallback list, with that model's provider), passed as JSON to `hermes config set`
-- Fallback: best model of the incumbent's equivalence plateau from a different vendor
+A write takes about a second per setting, so it runs in the background with a progress count. From the command line, `update --apply` does the same ([docs/cli.md](docs/cli.md)).
 
-## Providers (Nous, OpenRouter) and refresh
+## Commands at a glance
 
-- `--provider nous|openrouter` on `select` and `update` (default: `providers` field of the weights file, else `nous`)
-- Data: `data.json` (nous), `data-openrouter.json`
-- Hermes writes use the chosen provider: `auxiliary.<slot>.provider` and `model_aliases.<alias>.provider` = `openrouter`
-- `refresh` rebuilds `data-<provider>.json` for ALL providers: provider catalog + LLM-Stats scores (`llmstats.txt`); a failing provider does not stop the others (exit code 1 if any failed)
-  - `refresh --provider P` refreshes only provider P
-  - `--catalog-file f.json` (use an already downloaded catalog) and `--out` (output file) require `--provider`
-  - OpenRouter: `GET https://openrouter.ai/api/v1/models?limit=500`, header `Authorization: Bearer $OPENROUTER_API_KEY` only if the variable exists (the catalog can also be read without a key)
-- LLM-Stats scores stay an input file (`llmstats.txt`): there is no API to fetch them automatically
+| Command | Purpose |
+|---|---|
+| `select` | Compute and print the selection (JSON or Hermes format). Writes nothing. |
+| `update` | Write `live.json`; with `--apply`, write into Hermes. |
+| `profiles` | List detected Hermes profiles and their description. |
+| `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
+| `serve` | Serve the page and its local API. |
 
-## Several providers at once
+Every file option has a default, so `python src/roster.py update` just works. Full reference: [docs/cli.md](docs/cli.md).
 
-- Enabled providers accumulate: all their models are candidates together, each keeping its own price
-- Weights file: `"providers": ["nous", "openrouter"]` (the old `"provider": "nous"` is still read)
-- CLI: `--provider nous --provider openrouter` or `--provider all`; default = providers of the file, else `nous`
-- Each incumbent and each fallback carries its provider: `model_aliases.<alias>.provider` and `auxiliary.<slot>.provider` / `fallback_chain` receive the provider of the selected model
-- The same model offered by two providers: the cheaper one dominates (cost tolerance 1.25)
-- Only enable providers whose key Hermes has: otherwise `--apply` would write an unusable model
+## How the choice is made
 
-## Web interface: `roster serve`
+Each candidate gets a quality score per task from seven axes (reasoning, preference, coding, agents and tools, vision, long context, domains), averaged with your weights. A price score comes in through the eighth weight, *Economy*. Each alias is a pay grade (a quality band); its incumbent is the model with the best blended score of quality and price in that band, and neighbouring grades are kept at least *δ* quality points apart, so the org chart has no two identical levels. Read the formulas in [docs/method.md](docs/method.md).
 
-```
-python src/roster.py serve [--port 8765] [--weights data/roster-weights.json] [--hermes-home DIR]
-```
+## Data and credits
 
-- Serves `roster.html` and a JSON API on `127.0.0.1` only (single thread, host and origin checked, `application/json` required on POST).
-- All computation is done by the Python engine (`engine.py`): the page contains no engine anymore, it sends the state (weights, aliases, providers) to `POST /api/bundle` and displays the result.
-- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights), `POST /api/bundle`, `POST /api/config` (validates a weights file), `POST /api/save` (writes the weights file, this is the "live" level).
-- Hermes profiles and auxiliary slots are detected at startup; the page's always-visible “Save” button (also “Apply…” in the Weights section) opens a modal with the target profiles and a preview; “Write to Hermes” (`POST /api/apply`, polled via `GET /api/job/<id>`) does the same as `update --apply`: a backup of each `config.yaml` and the `hermes config set` calls. Only an explicit `dry_run: false` writes.
-- Tests without a socket: `python tests/test_api.py`.
-- Tests: `python tests/test_cli.py`, `python tests/test_api.py`, `node tests/uitest13.js` (page served, `fetch` wired to Python).
+- **Scores**: [LLM Stats](https://llm-stats.com), kept in `data/llmstats.txt`. Scores are not fetched automatically; replace the file to update them, then run `refresh`.
+- **Prices and capabilities**: the Nous and OpenRouter model catalogs, downloaded by `refresh`. The data date is shown in the page footer.
+- LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
+
+*Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
+
+More: [command line](docs/cli.md) · [method](docs/method.md)

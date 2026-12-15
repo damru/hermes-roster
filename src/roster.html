@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Mona+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' role='img' aria-label='Hermes Roster logo'%3E%0A  %3Crect width='120' height='120' rx='14' fill='%230000f2'/%3E%0A  %3Cpolygon points='60.0%2C44.0 71.3%2C48.7 76.0%2C60.0 71.3%2C71.3 60.0%2C76.0 48.7%2C71.3 44.0%2C60.0 48.7%2C48.7' fill='none' stroke='%23f2f2f2' stroke-opacity='0.35' stroke-width='1.6'/%3E%0A  %3Cpolygon points='60.0%2C28.0 82.6%2C37.4 92.0%2C60.0 82.6%2C82.6 60.0%2C92.0 37.4%2C82.6 28.0%2C60.0 37.4%2C37.4' fill='none' stroke='%23f2f2f2' stroke-opacity='0.35' stroke-width='1.6'/%3E%0A  %3Cpolygon points='60.0%2C12.0 93.9%2C26.1 108.0%2C60.0 93.9%2C93.9 60.0%2C108.0 26.1%2C93.9 12.0%2C60.0 26.1%2C26.1' fill='none' stroke='%23f2f2f2' stroke-opacity='0.7' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='60.0' y2='12.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='93.9' y2='26.1' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='108.0' y2='60.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='93.9' y2='93.9' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='60.0' y2='108.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='26.1' y2='93.9' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='12.0' y2='60.0' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cline x1='60' y1='60' x2='26.1' y2='26.1' stroke='%23f2f2f2' stroke-opacity='.3' stroke-width='1.6'/%3E%0A  %3Cpolygon points='60.0%2C19.2 78.7%2C41.3 103.2%2C60.0 77.0%2C77.0 60.0%2C96.0 27.8%2C92.2 38.4%2C60.0 36.2%2C36.2' fill='%23f2f2f2' fill-opacity='.22' stroke='%23f2f2f2' stroke-width='2.5600000000000005' stroke-linejoin='round'/%3E%0A  %3Ccircle cx='60.0' cy='19.2' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='78.7' cy='41.3' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='103.2' cy='60.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='77.0' cy='77.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='60.0' cy='96.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='27.8' cy='92.2' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='38.4' cy='60.0' r='4.2' fill='%23f2f2f2'/%3E%0A  %3Ccircle cx='36.2' cy='36.2' r='4.2' fill='%23f2f2f2'/%3E%0A%3C/svg%3E">
 <style>
 /* plan: electric blue #0000f2 background, light grey panels with near-square corners, thin Oswald headings, spaced uppercase labels, rectangular buttons; dark mode = navy #19192f. Alias = ordinal blue ramp; free = coral.
    layout: controls pinned at the top, summary, weight editor (radar), reading cards, method collapsed at the bottom. */
@@ -185,7 +186,10 @@ dialog h2{margin:0}
 .toast.bad{border-color:var(--free)}
 .toast small{display:block;opacity:.75;font-family:var(--mono);font-size:11.5px;word-break:break-all}
 .hero{padding:30px 0 20px}
+.hero h1 .logo{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em}
 .hero h1{color:var(--on-bg)}
+.hero .sub .tag{display:block;font-size:17px;max-width:46ch;line-height:1.4}
+.hero .sub .stats{display:block;font-size:12.5px;opacity:.75;margin-top:6px}
 .hero .sub{color:var(--on-bg-muted);margin:0}
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
@@ -202,7 +206,27 @@ dialog h2{margin:0}
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
-  <header class="hero"><h1>Hermes Roster</h1>
+  <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
+  <polygon points="60.0,44.0 71.3,48.7 76.0,60.0 71.3,71.3 60.0,76.0 48.7,71.3 44.0,60.0 48.7,48.7" fill="none" stroke="#f2f2f2" stroke-opacity="0.35" stroke-width="1.6"/>
+  <polygon points="60.0,28.0 82.6,37.4 92.0,60.0 82.6,82.6 60.0,92.0 37.4,82.6 28.0,60.0 37.4,37.4" fill="none" stroke="#f2f2f2" stroke-opacity="0.35" stroke-width="1.6"/>
+  <polygon points="60.0,12.0 93.9,26.1 108.0,60.0 93.9,93.9 60.0,108.0 26.1,93.9 12.0,60.0 26.1,26.1" fill="none" stroke="#f2f2f2" stroke-opacity="0.7" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="60.0" y2="12.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="93.9" y2="26.1" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="108.0" y2="60.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="93.9" y2="93.9" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="60.0" y2="108.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="26.1" y2="93.9" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="12.0" y2="60.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="26.1" y2="26.1" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <polygon points="60.0,19.2 78.7,41.3 103.2,60.0 77.0,77.0 60.0,96.0 27.8,92.2 38.4,60.0 36.2,36.2" fill="#f2f2f2" fill-opacity=".22" stroke="#f2f2f2" stroke-width="2.5600000000000005" stroke-linejoin="round"/>
+  <circle cx="60.0" cy="19.2" r="4.2" fill="#f2f2f2"/>
+  <circle cx="78.7" cy="41.3" r="4.2" fill="#f2f2f2"/>
+  <circle cx="103.2" cy="60.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="77.0" cy="77.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="60.0" cy="96.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="27.8" cy="92.2" r="4.2" fill="#f2f2f2"/>
+  <circle cx="38.4" cy="60.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="36.2" cy="36.2" r="4.2" fill="#f2f2f2"/></svg>Hermes Roster</h1>
   <p class="sub" id="herosub"></p></header>
 
   <div class="controls">
@@ -970,7 +994,7 @@ function paint(light){
   renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
-  $('#herosub').textContent = 'The best model for every alias, profile and slot: top quality, fair price. Move the weights and watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, data of ' + snapDate() + '.';
+  $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }

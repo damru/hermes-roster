@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Hermes Roster logo">
+  <rect width="120" height="120" rx="14" fill="#0000f2"/>
+  <polygon points="60.0,44.0 71.3,48.7 76.0,60.0 71.3,71.3 60.0,76.0 48.7,71.3 44.0,60.0 48.7,48.7" fill="none" stroke="#f2f2f2" stroke-opacity="0.35" stroke-width="1.6"/>
+  <polygon points="60.0,28.0 82.6,37.4 92.0,60.0 82.6,82.6 60.0,92.0 37.4,82.6 28.0,60.0 37.4,37.4" fill="none" stroke="#f2f2f2" stroke-opacity="0.35" stroke-width="1.6"/>
+  <polygon points="60.0,12.0 93.9,26.1 108.0,60.0 93.9,93.9 60.0,108.0 26.1,93.9 12.0,60.0 26.1,26.1" fill="none" stroke="#f2f2f2" stroke-opacity="0.7" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="60.0" y2="12.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="93.9" y2="26.1" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="108.0" y2="60.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="93.9" y2="93.9" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="60.0" y2="108.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="26.1" y2="93.9" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="12.0" y2="60.0" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <line x1="60" y1="60" x2="26.1" y2="26.1" stroke="#f2f2f2" stroke-opacity=".3" stroke-width="1.6"/>
+  <polygon points="60.0,19.2 78.7,41.3 103.2,60.0 77.0,77.0 60.0,96.0 27.8,92.2 38.4,60.0 36.2,36.2" fill="#f2f2f2" fill-opacity=".22" stroke="#f2f2f2" stroke-width="2.5600000000000005" stroke-linejoin="round"/>
+  <circle cx="60.0" cy="19.2" r="4.2" fill="#f2f2f2"/>
+  <circle cx="78.7" cy="41.3" r="4.2" fill="#f2f2f2"/>
+  <circle cx="103.2" cy="60.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="77.0" cy="77.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="60.0" cy="96.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="27.8" cy="92.2" r="4.2" fill="#f2f2f2"/>
+  <circle cx="38.4" cy="60.0" r="4.2" fill="#f2f2f2"/>
+  <circle cx="36.2" cy="36.2" r="4.2" fill="#f2f2f2"/>
+</svg>
