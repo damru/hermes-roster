@@ -216,6 +216,7 @@ dialog h2{margin:0}
 <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3 M7 8l5-5 5 5 M5 21h14"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h12v12H9z M5 15H3V3h12v2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
   <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
@@ -266,6 +267,7 @@ dialog h2{margin:0}
         <div id="sliders"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
           <button class="btn" id="wreset" type="button">Reset this weight</button>
+          <button class="btn" id="wrevert" type="button" title="Back to the weights used by the last write to Hermes"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert to saved</button>
         </div>
       </div>
       <div>
@@ -947,7 +949,7 @@ const showPreview = async () => {
   try{
     const r = await applyReq(true);
     $('#appcmd').innerHTML = diffHtml(r.rows.filter(x => x.changed));
-    st.textContent = r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.'; go.disabled = !r.changed;
+    st.textContent = r.changed ? r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.' : 'Hermes already matches. Writing only marks these weights as saved.'; go.disabled = false;
   }catch(e){ $('#appcmd').innerHTML = ''; cfgMsg('Preview refused: ' + e.message, true); }
 };
 const openSave = () => { $('#appdlg').showModal(); showPreview(); };
@@ -968,8 +970,18 @@ $('#appgo').onclick = async () => {
     const done = r.files.filter(f => f.changes);
     cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
     done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));
+    SAVED = JSON.parse(JSON.stringify(CUSTOM));
+    if(!r.changed) toast('Hermes already matches: weights marked as saved.');
     $('#appdlg').close();
   }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); btn.disabled = false; }
+};
+let SAVED = null;
+const loadSaved = async cfg => { SAVED = cfg ? (await api('POST', '/api/config', {config: cfg})).custom : null; };
+const savedKey = () => EDIT.k + ':' + EDIT.id;
+$('#wrevert').onclick = () => {
+  const k = savedKey();
+  if(SAVED[k]) CUSTOM[k] = SAVED[k].slice(); else delete CUSTOM[k];
+  cfgMsg('Weights of ' + EDIT.id + ' reverted to the last write to Hermes.'); renderAll();
 };
 let CPT = new Set();
 function renderCopyTargets(){
@@ -1016,6 +1028,7 @@ const snapDate = () => SNAP.meta.fetched_at || 'unknown date (run refresh)';
 function paint(light){
   saveState();
   renderCopyTargets();
+  const sk = savedKey(); $('#wrevert').disabled = !SAVED || JSON.stringify(SAVED[sk] || null) === JSON.stringify(CUSTOM[sk] || null);
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
@@ -1031,6 +1044,7 @@ function paint(light){
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
     syncLadder();
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
+    try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
     renderAll();
   }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>python roster.py serve</code>.</p>'); }
 })();

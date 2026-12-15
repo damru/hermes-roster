@@ -13,6 +13,20 @@ from engine import DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, En
 MAX_BODY = 1 << 20
 
 
+def atomic_json(path, obj):
+    """Writes `obj` as JSON to `path` through a temporary file in the same folder, so a reader never sees a half-written file."""
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix='.tmp')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(obj, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def snapshot_path(weights_path):
+    """File holding the weights used by the last write to Hermes, next to the weights file (roster-weights.json -> roster-weights.saved.json)."""
+    p = Path(weights_path)
+    return p.with_name(p.stem + '.saved.json')
+
+
 class ApiError(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -30,6 +44,7 @@ class Api:
         self.merged, self.hermes_info, self.pick, self.apply_fn = merged, hermes_info, pick, apply
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
         self.jobs = {}
+        self.snapshot = snapshot_path(weights_path)
 
     def handle(self, method, path, body=b''):
         """(status, content-type, bytes) for a request; any validation error becomes a JSON 400."""
@@ -63,7 +78,7 @@ class Api:
 
     def state(self):
         hermes = self.hermes_info()
-        return {'providers': self.pick('all'), 'hermes': hermes, 'saved': self.saved(), 'weights_file': self.weights_path.name,
+        return {'providers': self.pick('all'), 'hermes': hermes, 'saved': self.saved(), 'applied': json.loads(self.snapshot.read_text(encoding='utf-8')) if self.snapshot.is_file() else None, 'weights_file': self.weights_path.name,
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
 
     @staticmethod
@@ -90,9 +105,7 @@ class Api:
     def save(self, doc):
         cfg = doc.get('config')
         self.parse_config({'config': cfg})
-        fd, tmp = tempfile.mkstemp(dir=self.weights_path.parent, suffix='.tmp')
-        with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(cfg, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, self.weights_path)
+        atomic_json(self.weights_path, cfg)
         return {'ok': True, 'path': str(self.weights_path)}
 
     def apply(self, doc):
@@ -105,16 +118,19 @@ class Api:
         if not (isinstance(profiles, list) and all(isinstance(p, str) and PNAME.match(p) for p in profiles)): raise ValueError('profiles: invalid name')
         res = self.engine_for(providers, hp).run_selection({**cfg, 'providers': providers})
         if doc.get('dry_run') is not False: return self.apply_fn(res, profiles, True)
-        return self.start_job(res, profiles)
+        return self.start_job(res, profiles, cfg)
 
-    def start_job(self, res, profiles):
-        """Writes to Hermes in a background thread so the server keeps answering; returns {'job': id}. One write at a time."""
+    def start_job(self, res, profiles, cfg):
+        """Writes to Hermes in a background thread so the server keeps answering; returns {'job': id}. One write at a time. A successful write records `cfg` as the saved weights (see `snapshot_path`)."""
         if any(j['status'] == 'running' for j in self.jobs.values()): raise ApiError(409, 'a write to Hermes is already running')
         job, jid = {'status': 'running', 'done': 0, 'total': 0}, uuid.uuid4().hex
         self.jobs[jid] = job
 
         def run():
-            try: job.update(result=self.apply_fn(res, profiles, False, lambda done, total: job.update(done=done, total=total)), status='done')
+            try:
+                result = self.apply_fn(res, profiles, False, lambda done, total: job.update(done=done, total=total))
+                atomic_json(self.snapshot, cfg)
+                job.update(result=result, status='done')
             except Exception as e: job.update(error=str(e) or type(e).__name__, status='failed')
         threading.Thread(target=run, daemon=True).start()
         return {'job': jid}

@@ -7,3 +7,4 @@ data/_t.json
 .serena/
 data/serve.json
 data/serve.log
+data/*.saved.json
