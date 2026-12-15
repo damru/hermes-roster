@@ -4,7 +4,7 @@
 
 *HR for your agents. Not Human Resources, Hermes Roster. The paperwork is just as tedious, only this one does it for you.*
 
-**Pick the right model for every [Hermes](https://hermesagent.com) alias, profile and auxiliary slot: top quality, fair price, and the same answer every time you run it.**
+**Pick the right model for every Hermes alias, profile and auxiliary slot: top quality, fair price, and the same answer every time you run it.**
 
 Hermes lets you name models (`model_aliases`) and give each background task its own model (`auxiliary` slots), per profile. Staffing all those positions by hand means reading hundreds of résumés (scores), negotiating hundreds of salaries (prices), and starting over every month when a new candidate shows up. Hermes Roster runs the whole department:
 
@@ -66,7 +66,7 @@ A write takes about a second per setting, so it runs in the background with a pr
 | `select` | Compute and print the selection (JSON or Hermes format). Writes nothing. |
 | `update` | Write `live.json`; with `--apply`, write into Hermes. |
 | `profiles` | List detected Hermes profiles and their description. |
-| `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (the annual recruiting round, but monthly). |
+| `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
 | `serve` | Serve the page and its local API. |
 
 Every file option has a default, so `python src/roster.py update` just works. Full reference: [docs/cli.md](docs/cli.md).
