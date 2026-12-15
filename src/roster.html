@@ -188,6 +188,8 @@ dialog h2{margin:0}
 .hero{padding:30px 0 20px}
 .hero h1 .logo{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em}
 .hero h1{color:var(--on-bg)}
+.hero .sub .tag{display:block;font-size:17px;max-width:46ch;line-height:1.4}
+.hero .sub .stats{display:block;font-size:12.5px;opacity:.75;margin-top:6px}
 .hero .sub{color:var(--on-bg-muted);margin:0}
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
@@ -992,7 +994,7 @@ function paint(light){
   renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
-  $('#herosub').textContent = 'HR for your AI agents: we hire the best model for every alias, profile and slot, at a fair salary. Move the weights, watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, data of ' + snapDate() + '.';
+  $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
