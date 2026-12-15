@@ -359,10 +359,19 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
     # One resolution pass: the profiles directory next to the default config
     # (HERMES_HOME or ~/.hermes); a profile missing there falls back to the CLI.
     bases = [b for b in (os.environ.get('HERMES_HOME'), str(Path.home() / '.hermes')) if b]
-    base = next((Path(b) / 'profiles' for b in bases
-                 if all((Path(b) / 'profiles' / f'{p}/config.yaml').is_file() for p in profiles)), None)
+
+    def profile_path(p):
+        # le default vit à la racine, les autres dans profiles/<name>/ ; on ne
+        # exige pas que tous les profils soient sous le même dossier
+        for b in bases:
+            b = Path(b)
+            cand = (b / 'config.yaml') if p == 'default' else (b / 'profiles' / p / 'config.yaml')
+            if cand.is_file():
+                return cand
+        return None
+
     for p in profiles:
-        path = (base / p / 'config.yaml') if base else None
+        path = profile_path(p)
         if not (path and path.is_file()):
             r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
             lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
