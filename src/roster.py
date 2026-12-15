@@ -152,17 +152,55 @@ def config_file(root, profile):
 
 
 def current_values(path, keys):
-    """Current values (dotted keys, 3 levels max) read from a config.yaml, without a YAML dependency. Read-only."""
+    """Current values (dotted keys, 3 levels max) read from a config.yaml.
+
+    Scalars are read as text; a key whose value is a block sequence of
+    mappings (e.g. auxiliary.<slot>.fallback_chain) is read as a list of
+    dicts, so the save diff does not call it unset. Read-only.
+    """
     if not path.is_file(): return {}
-    stack, out = [], {}
-    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+    stack, out, i = [], {}, 0
+    while i < len(lines):
+        line = lines[i]
         m = re.match(r'^(\s*)([A-Za-z0-9_.-]+):[ \t]*(.*?)\s*$', line)
-        if not m or m.group(3).startswith('#'): continue
-        ind = len(m.group(1)); stack = [(i, k) for i, k in stack if i < ind]
+        if not m or m.group(3).startswith('#'):
+            i += 1
+            continue
+        ind = len(m.group(1))
+        stack = [(ii, k) for ii, k in stack if ii < ind]
         v = m.group(3).split(' #')[0].strip().strip('"\'')
         key = '.'.join([k for _, k in stack] + [m.group(2)])
-        if v == '': stack.append((ind, m.group(2)))
-        elif key in keys: out[key] = v
+        if v == '':
+            if key in keys:
+                # block sequence of mappings: "- provider: x" / "  model: y"
+                items, j = [], i + 1
+                while j < len(lines):
+                    lm = re.match(r'^(\s*)-\s*(.*?)\s*$', lines[j])
+                    if not lm or len(lm.group(1)) <= ind:
+                        break
+                    entry, cur = {}, None
+                    for part in (lm.group(2),):
+                        if ':' in part:
+                            k2, v2 = part.split(':', 1)
+                            cur = k2.strip()
+                            entry[cur] = v2.strip().strip('"\'')
+                    # continuation lines of the same mapping
+                    j += 1
+                    while j < len(lines):
+                        cm = re.match(r'^(\s+)([A-Za-z0-9_.-]+):\s*(.*?)\s*$', lines[j])
+                        if not cm or len(cm.group(1)) <= ind + 2:
+                            break
+                        entry[cm.group(2).strip()] = cm.group(3).strip().strip('"\'')
+                        j += 1
+                    items.append(entry)
+                    i = j - 1
+                if items:
+                    out[key] = items
+            stack.append((ind, m.group(2)))
+        elif key in keys:
+            out[key] = v
+        i += 1
     return out
 
 
