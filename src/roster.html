@@ -334,7 +334,6 @@ dialog h2{margin:0}
     <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. Add or remove rows; the floor decides which models enter the alias. At least one alias with a floor must remain.</p>
     <div class="scroll"><table id="alt"></table></div>
     <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:nowrap" autocomplete="off">
-      <label for="alname" class="muted" style="font-size:13px">Add an alias</label>
       <input id="alname" placeholder="name, e.g. tiny" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:160px">
       <input id="alfloor" type="number" min="0" max="100" step="1" placeholder="floor" aria-label="Floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);width:110px">
       <button class="btn" type="submit">Add</button>
