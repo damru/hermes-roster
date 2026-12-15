@@ -134,6 +134,7 @@ tr.clickable{cursor:pointer}
 #savebar .split .msel summary::after{margin:0}
 #savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
+.ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 #savefab{position:fixed;top:12px;right:16px;z-index:40}
 #savefab .btn{background:var(--paper);color:#14143a;border-color:var(--paper);box-shadow:0 4px 16px rgba(0,0,0,.45);min-height:40px;font-weight:700}
@@ -187,7 +188,15 @@ dialog h2{margin:0}
 </head>
 <body>
 <div class="wrap">
-  <div id="savefab"><button class="btn primary" id="save" type="button">Save</button></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z M8 3v6h8V3 M8 21v-7h8v7"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12 M7 10l5 5 5-5 M5 21h14"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3 M7 8l5-5 5 5 M5 21h14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h12v12H9z M5 15H3V3h12v2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
+</defs></svg>
+  <div id="savefab"><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   <header class="hero"><h1>Hermes Roster</h1>
   <p class="sub" id="herosub"></p></header>
 
@@ -233,12 +242,12 @@ dialog h2{margin:0}
     <div id="savebar" role="group" aria-label="Weights actions">
       <p id="savest" role="status" class="muted"></p>
       <div class="sbtn">
-        <button class="btn" id="wimp" type="button">Import</button>
+        <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
         <input type="file" id="cfgin" accept=".json,application/json" hidden>
-        <button class="btn" id="wexp" type="button">Export</button>
-        <button class="btn primary" id="wsave" type="button">Save</button>
+        <button class="btn" id="wexp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
+        <button class="btn primary" id="wsave" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button>
         <span class="split">
-          <button class="btn" id="wcopy" type="button">Copy</button>
+          <button class="btn" id="wcopy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
           <details class="msel" id="cpsel"><summary id="cpsum" aria-label="Copy to…" title="Copy to…"></summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
         </span>
       </div>
@@ -394,8 +403,8 @@ dialog h2{margin:0}
     <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:8px 0;max-height:50vh;overflow:auto"></pre>
     <p class="muted" id="dlgst" role="status" style="font-size:12.5px;margin:0 0 12px"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn" id="appdlgx" type="button">Cancel</button>
-      <button class="btn primary" id="appgo" type="button" disabled>Write to Hermes</button>
+      <button class="btn" id="appdlgx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
+      <button class="btn primary" id="appgo" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Write to Hermes</button>
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
@@ -906,7 +915,7 @@ function renderCopyTargets(){
   const src = EDIT.k + ':' + EDIT.id, all = profs().map(p => 'p:' + p).concat(AUXL.map(a => 'a:' + a)).filter(k => k !== src);
   CPT = new Set([...CPT].filter(k => all.includes(k)));
   const rows = all.map(k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2) + (k[0] === 'a' ? ' (aux)' : '')); return l; });
-  const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.textContent = 'Copy weights here';
+  const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy weights here';
   go.onclick = () => {
     const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
     CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'a' ? w.concat(getW('a', id)[SAT]) : w.slice()); });
