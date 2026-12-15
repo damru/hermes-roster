@@ -967,7 +967,7 @@ function paint(light){
   renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
-  $('#herosub').textContent = 'Who is the incumbent of each alias for each profile, and what a different weighting changes. Snapshot of 15 December 2026, ' + SNAP.meta.n_scored + ' scored models out of the ' + SNAP.meta.n_nous + ' entries of the ' + provLabel() + ' catalogs. Calculations done by the Python CLI (roster serve).';
+  $('#herosub').textContent = 'The best model for every alias, profile and slot: top quality, fair price. Move the weights and watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, snapshot of 15 December 2026.';
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
