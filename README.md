@@ -36,7 +36,7 @@ Two ways in, one engine: a **web page** to explore and tweak, and a **command li
 You need Python 3 and, to write into Hermes, the `hermes` CLI.
 
 ```powershell
-git clone <this repository>
+git clone https://github.com/damru/hermes-roster
 cd hermes-roster
 python src/roster.py serve
 ```
