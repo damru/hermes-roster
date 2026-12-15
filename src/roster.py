@@ -337,12 +337,23 @@ def _apply_direct(path, steps, yaml_mod):
     verify the result by parsing it. False when a path is unsupported."""
     try:
         text = path.read_text(encoding='utf-8')
-        for key, val in steps:
+        norm = []
+        for row in steps:
+            _, key, val = row
+            if isinstance(val, str):
+                try:
+                    parsed = json.loads(val)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, (list, dict)):
+                    val = parsed
+            norm.append((key, val))
+        for key, val in norm:
             text = _yaml_set_text(text, key, val)
             if text is None:
                 return False
         data = yaml_mod.safe_load(text) or {}
-        for key, val in steps:
+        for key, val in norm:
             if _yaml_get(data, key) != val:
                 return False
         tmp = path.with_name(path.name + '.tmp')
