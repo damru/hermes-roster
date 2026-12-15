@@ -89,6 +89,10 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wsub{font-size:13px;color:var(--muted);font-weight:400}
+#aladd{flex-wrap:nowrap}
+#aladd input{flex:1 1 0;min-width:0;width:auto !important}
+#aladd button{flex:0 0 auto}
+#almsg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
@@ -327,7 +331,7 @@ dialog h2{margin:0}
     <div class="ph"><h2>Aliases</h2><span class="help" tabindex="0" data-tip="Each alias is a Hermes model_aliases key. Its floor is the minimum LLM-Stats score of the band. The free alias has no floor: it is the profile's best free model.">?</span></div>
     <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. Add or remove rows; the floor decides which models enter the alias. At least one alias with a floor must remain.</p>
     <div class="scroll"><table id="alt"></table></div>
-    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
+    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:nowrap" autocomplete="off">
       <label for="alname" class="muted" style="font-size:13px">Add an alias</label>
       <input id="alname" placeholder="name, e.g. tiny" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:160px">
       <input id="alfloor" type="number" min="0" max="100" step="1" placeholder="floor" aria-label="Floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);width:110px">
