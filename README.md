@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.svg" width="640" alt="Hermes Roster: the best model for every alias, profile and slot"></p>
+<p align="center"><img src="docs/banner.svg" width="640" alt="Hermes Roster: HR for your AI agents. We hire the best model for every role, at a fair salary."></p>
 
 # Hermes Roster
 
