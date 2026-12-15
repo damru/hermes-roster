@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 DATA = Path(__file__).resolve().parent.parent/'data'
+WEIGHTS = DATA/'roster-weights.json'
 from engine import Engine
 import catalog
 
@@ -98,7 +99,8 @@ def merged_data(providers, explicit=None):
 
 
 def load(a, extra=(), aux=()):
-    cfg = json.loads(Path(a.weights).read_text(encoding='utf-8')) if a.weights else {'version': 1}
+    path = Path(a.weights) if a.weights else WEIGHTS
+    cfg = json.loads(path.read_text(encoding='utf-8')) if a.weights or path.is_file() else {'version': 1}
     providers = pick_providers(a.provider or cfg.get('providers') or cfg.get('provider') or ['nous'])
     data = merged_data(providers, a.data if len(providers) == 1 else None)
     if a.delta is not None: cfg['delta'] = a.delta
@@ -223,7 +225,7 @@ def cmd_serve(a):
     root = hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(find_hermes()), 'profiles': discover_profiles(root), 'aux': discover_aux(root)}
     apply = lambda res, profiles, dry_run: apply_selection(res, profiles, a.hermes_home, None, dry_run)
-    api = server.Api(merged_data, info, pick_providers, a.weights or DATA/'roster-weights.json', here/'roster.html', apply)
+    api = server.Api(merged_data, info, pick_providers, a.weights or WEIGHTS, here/'roster.html', apply)
     server.serve(api, a.port)
     return 0
 
@@ -288,7 +290,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name in ('select', 'update'):
         s = sub.add_parser(name)
-        s.add_argument('--weights', help='JSON file exported by the page (default: default weights)')
+        s.add_argument('--weights', help='weights file (default: data/roster-weights.json if it exists, else the default weights)')
         s.add_argument('--data', help='data file (default: data.json for nous, data-<provider>.json otherwise)')
         s.add_argument('--provider', action='append', choices=sorted(catalog.PROVIDERS) + ['all'], help='models provider, repeatable or "all": all given providers are candidates (default: providers of the weights file, else nous)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
@@ -308,7 +310,7 @@ def main(argv=None):
     rf.add_argument('--out', help='output file (default: data/data.json for nous, data/data-<provider>.json otherwise); requires --provider')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
-    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: roster-weights.json)')
+    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)

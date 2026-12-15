@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
 import roster as h
 
-tmp = Path(tempfile.mkdtemp()); cfgp = tmp/'config.yaml'; cfgp.write_text('model: {default: x}\n')
+tmp = Path(tempfile.mkdtemp()); h.WEIGHTS = tmp/'absent-weights.json'; cfgp = tmp/'config.yaml'; cfgp.write_text('model: {default: x}\n')
 calls = []
 class R:  # fake subprocess
     def __init__(s, out='', code=0): s.stdout, s.stderr, s.returncode = out, '', code
@@ -51,6 +51,9 @@ old = h.find_hermes; h.find_hermes = lambda e=None: 'X.exe'
 try: r = h.apply_selection(res, ['default'], dry_run=False, run=fake)
 finally: h.find_hermes = old
 assert r['applied'] and len(r['files']) == 1 and r['files'][0]['profile'] == 'default' and r['files'][0]['changes'] == r['changed'] and Path(r['files'][0]['backup']).is_file(), r['files']
+h.WEIGHTS.write_text('{"version": 2, "delta": 2}', encoding='utf-8')
+_, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None)); assert res['delta'] == 2, res['delta']
+h.WEIGHTS.unlink()
 # 4. hermes missing: code 3, nothing written
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
 # 5. a set fails: code 5

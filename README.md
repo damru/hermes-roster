@@ -20,9 +20,10 @@ Layout:
   - `auxiliary.<slot>.{model,provider}`
 
 ```
-python src/roster.py update --weights data/weights.example.json
-python src/roster.py update --weights data/weights.example.json --apply --dry-run --profile default --profile ada
-python src/roster.py update --weights data/weights.example.json --apply --profile ada
+# --weights defaults to data/roster-weights.json (written by the page) when it exists
+python src/roster.py update
+python src/roster.py update --apply --dry-run --profile default --profile ada
+python src/roster.py update --apply --profile ada
 python src/roster.py select --format hermes
 python src/roster.py profiles --out hermes-profiles.json   # detected Hermes profiles + description
 ```
