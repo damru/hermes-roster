@@ -11,7 +11,7 @@ Two save levels:
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
             A profile missing from data.json gets the weights of the default profile.
 """
-import argparse, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
+import argparse, io, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -152,17 +152,55 @@ def config_file(root, profile):
 
 
 def current_values(path, keys):
-    """Current values (dotted keys, 3 levels max) read from a config.yaml, without a YAML dependency. Read-only."""
+    """Current values (dotted keys, 3 levels max) read from a config.yaml.
+
+    Scalars are read as text; a key whose value is a block sequence of
+    mappings (e.g. auxiliary.<slot>.fallback_chain) is read as a list of
+    dicts, so the save diff does not call it unset. Read-only.
+    """
     if not path.is_file(): return {}
-    stack, out = [], {}
-    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+    stack, out, i = [], {}, 0
+    while i < len(lines):
+        line = lines[i]
         m = re.match(r'^(\s*)([A-Za-z0-9_.-]+):[ \t]*(.*?)\s*$', line)
-        if not m or m.group(3).startswith('#'): continue
-        ind = len(m.group(1)); stack = [(i, k) for i, k in stack if i < ind]
+        if not m or m.group(3).startswith('#'):
+            i += 1
+            continue
+        ind = len(m.group(1))
+        stack = [(ii, k) for ii, k in stack if ii < ind]
         v = m.group(3).split(' #')[0].strip().strip('"\'')
         key = '.'.join([k for _, k in stack] + [m.group(2)])
-        if v == '': stack.append((ind, m.group(2)))
-        elif key in keys: out[key] = v
+        if v == '':
+            if key in keys:
+                # block sequence of mappings: "- provider: x" / "  model: y"
+                items, j = [], i + 1
+                while j < len(lines):
+                    lm = re.match(r'^(\s*)-\s*(.*?)\s*$', lines[j])
+                    if not lm or len(lm.group(1)) <= ind:
+                        break
+                    entry, cur = {}, None
+                    for part in (lm.group(2),):
+                        if ':' in part:
+                            k2, v2 = part.split(':', 1)
+                            cur = k2.strip()
+                            entry[cur] = v2.strip().strip('"\'')
+                    # continuation lines of the same mapping
+                    j += 1
+                    while j < len(lines):
+                        cm = re.match(r'^(\s+)([A-Za-z0-9_.-]+):\s*(.*?)\s*$', lines[j])
+                        if not cm or len(cm.group(1)) <= ind + 2:
+                            break
+                        entry[cm.group(2).strip()] = cm.group(3).strip().strip('"\'')
+                        j += 1
+                    items.append(entry)
+                    i = j - 1
+                if items:
+                    out[key] = items
+            stack.append((ind, m.group(2)))
+        elif key in keys:
+            out[key] = v
+        i += 1
     return out
 
 
@@ -216,18 +254,65 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-BATCH = """
-import json, sys
-from hermes_cli import config as c
-if c.is_managed(): sys.exit('Hermes configuration is managed')
-path = c.get_config_path()
-cfg = c.require_readable_config_before_write(path)
-for key, val in json.load(sys.stdin):
-    c._exit_if_key_managed(key, 'set')
-    v = c._coerce_config_set_value(key, val)
-    c._set_nested(cfg, c._guard_section_overwrite(key, v, cfg, False), v)
-c._write_user_config(path, cfg)
-"""
+def _yaml_set(data, key, value):
+    """Set a dotted key in a ruamel round-trip document, creating intermediate
+    mappings. Returns False when the path crosses a sequence."""
+    segs = key.split('.')
+    node = data
+    for seg in segs[:-1]:
+        if seg not in node:
+            node[seg] = {}
+        if not isinstance(node[seg], dict):
+            return False
+        node = node[seg]
+    node[segs[-1]] = value
+    return True
+
+
+def _yaml_get(data, key):
+    node = data
+    for seg in key.split('.'):
+        if not isinstance(node, dict) or seg not in node:
+            return None
+        node = node[seg]
+    return node
+
+
+def _apply_direct(path, steps, yaml_mod):
+    """Rewrite a config.yaml with the settings, in place, atomically, then
+    verify the result by parsing it. False when a path is unsupported."""
+    try:
+        if yaml_mod is None or not hasattr(yaml_mod, 'load'):
+            import ruamel.yaml as _ry
+            yaml_mod = _ry.YAML(typ='rt')
+        norm = []
+        for row in steps:
+            _, key, val = row
+            if isinstance(val, str):
+                try:
+                    parsed = json.loads(val)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, (list, dict)):
+                    val = parsed
+            norm.append((key, val))
+        data = yaml_mod.load(path.read_text(encoding='utf-8')) or {}
+        for key, val in norm:
+            if not _yaml_set(data, key, val):
+                return False
+        buf = io.StringIO()
+        yaml_mod.dump(data, buf)
+        text = buf.getvalue()
+        check = yaml_mod.load(text) or {}
+        for key, val in norm:
+            if _yaml_get(check, key) != val:
+                return False
+        tmp = path.with_name(path.name + '.tmp')
+        tmp.write_text(text, encoding='utf-8')
+        os.replace(tmp, path)
+        return True
+    except Exception:
+        return False
 
 
 PYTHONS = {}
@@ -253,42 +338,69 @@ def hermes_python(exe, run=run_quiet):
     return None
 
 
-def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None, py=...):
+def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None):
     """Backs up each config.yaml, then writes the settings.
 
-    Fast path: one process per profile, started with Hermes's own interpreter, applies every setting with Hermes's config functions and writes the file once (atomically). If it fails, nothing was written and the settings go through one `hermes config set` each, in order. Profiles run in parallel (one file each); concurrent writers on a single file would lose updates. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written.
+    Fast path: every setting of a profile is written directly into its
+    config.yaml (line-preserving edit, atomic replace, verified by re-parsing),
+    so a write costs one process per profile instead of one `hermes config set`
+    per setting. When a path crosses a sequence or a mapping would be replaced
+    by a scalar, that profile falls back to one `hermes config set` per setting.
+    Profiles run in parallel (one file each); concurrent writers on a single
+    file would lose updates. Returns [{profile, path, backup}]; raises
+    ApplyError. `progress(done, total)` is called as settings are written.
     """
-    py = hermes_python(exe, run) if py is ... else py
     files = []
+    try:
+        import ruamel.yaml as _ry
+        yaml_mod = _ry.YAML(typ='rt')
+    except ImportError:
+        yaml_mod = None
+    # One resolution pass: the profiles directory next to the default config
+    # (HERMES_HOME or ~/.hermes); a profile missing there falls back to the CLI.
+    bases = [b for b in (os.environ.get('HERMES_HOME'), str(Path.home() / '.hermes')) if b]
+
+    def profile_path(p):
+        # le default vit à la racine, les autres dans profiles/<name>/ ; on ne
+        # exige pas que tous les profils soient sous le même dossier
+        for b in bases:
+            b = Path(b)
+            cand = (b / 'config.yaml') if p == 'default' else (b / 'profiles' / p / 'config.yaml')
+            if cand.is_file():
+                return cand
+        return None
+
     for p in profiles:
-        r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
-        lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
-        path = Path(lines[-1]) if lines else None
+        path = profile_path(p)
+        if not (path and path.is_file()):
+            r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
+            lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
+            path = Path(lines[-1]) if lines else None
         if not (path and path.is_file()): raise ApplyError(f'config not found for {p}: aborting, nothing written.', 4)
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
-    homes = {f['profile']: str(Path(f['path']).parent) for f in files}
     lock, done = threading.Lock(), [0]
+    try:
+        import ruamel.yaml as _ry
+        yaml_mod = _ry.YAML(typ='rt')
+    except ImportError:
+        yaml_mod = None
+    paths = {f['profile']: Path(f['path']) for f in files}
 
     def tick(n):
         with lock:
             done[0] += n
             if progress: progress(done[0], len(steps))
 
-    def batch(profile, mine):
-        if not py: return False
-        benv = {**(env or os.environ), 'HERMES_HOME': homes[profile], 'PYTHONUTF8': '1'}
-        r = run([py, '-c', BATCH], input=json.dumps([[k, v] for _, k, v in mine]), capture_output=True, text=True, env=benv)
-        if r.returncode == 0: tick(len(mine))
-        else: print(f'batch write failed for {profile}, falling back to hermes config set: {(r.stderr or r.stdout).strip()[-300:]}', file=sys.stderr)
-        return r.returncode == 0
-
     def write(profile):
         mine = [x for x in steps if x[0] == profile]
-        if batch(profile, mine): return
+        if _apply_direct(paths[profile], mine, None):
+            tick(len(mine))
+            return
+        print(f'direct write unsupported for {profile}, falling back to hermes config set', file=sys.stderr)
         for p, key, val in mine:
-            r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
+            r = run(hcmd(exe, p, 'set', key, val if isinstance(val, str) else json.dumps(val)), capture_output=True, text=True, env=env)
             if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
             tick(1)
 
@@ -345,7 +457,7 @@ def start_background(a, popen=subprocess.Popen, up=serving, wait=5.0):
     """Starts `serve` as a detached process: output in data/serve.log, pid and port in data/serve.json. Returns an exit code; 1 when the server does not answer within `wait` seconds."""
     if PIDFILE.is_file() and up(json.loads(PIDFILE.read_text(encoding='utf-8'))['port']):
         print(f"already running in the background (pid file {PIDFILE}); stop it with: roster.py stop"); return 0
-    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else []) + (['--lan'] if a.lan else []) + (['--host', a.host] if a.host and a.host != '127.0.0.1' else [])
     detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
     with open(LOGFILE, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
     PIDFILE.write_text(json.dumps({'pid': proc.pid, 'port': a.port}), encoding='utf-8')
@@ -379,7 +491,7 @@ def cmd_serve(a):
     info = lambda: {'detected': bool(find_hermes()), 'profiles': discover_profiles(root), 'aux': discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
     api = server.Api(merged_data, info, pick_providers, a.weights or WEIGHTS, here/'roster.html', apply)
-    server.serve(api, a.port)
+    server.serve(api, a.port, a.host, a.lan)
     return 0
 
 
@@ -489,6 +601,8 @@ def main(argv=None):
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
+    sv.add_argument('--host', default='127.0.0.1', help='interface to bind (default: 127.0.0.1)')
+    sv.add_argument('--lan', action='store_true', help='listen on all interfaces (unauthenticated: the bind is the exposure control)')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
     rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')

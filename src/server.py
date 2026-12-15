@@ -192,6 +192,8 @@ def make_handler(api):
         def allowed(self):
             host = self.headers.get('Host', '')
             origin = self.headers.get('Origin')
+            if api.hosts is None:
+                return True
             return host in api.hosts and (origin is None or origin.split('://', 1)[-1] in api.hosts)
 
         def serve(self, method):
@@ -216,10 +218,10 @@ def make_handler(api):
     return Handler
 
 
-def serve(api, port):
-    """Listens on 127.0.0.1 only, single thread (the engine shares the alias ladder state)."""
-    api.hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
-    httpd = QuietServer(('127.0.0.1', port), make_handler(api))
+def serve(api, port, host='127.0.0.1', lan=False):
+    """Listens on `host` (all interfaces with lan=True), single thread (the engine shares the alias ladder state). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
+    api.hosts = None if lan else {f'127.0.0.1:{port}', f'localhost:{port}'}
+    httpd = QuietServer(('0.0.0.0' if lan else host, port), make_handler(api))
     print(f'Hermes Roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass

@@ -2,7 +2,7 @@
 import math
 
 CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
-           NOTABLE=math.sqrt(2)*2.5, TOL=1.25, PHI=0.5)
+           NOTABLE=math.sqrt(2)*2.5, TOL=1.25)
 TORD = []
 ORDER = []
 DEFAULT_ALIASES = [('small', 25), ('medium', 40), ('deep', 50), ('frontier', 58)]
@@ -57,7 +57,7 @@ class Engine:
 
     @staticmethod
     def ceff(m, r):
-        if m['free']: return max(CFG['PHI']*(r*m['lin'] + (1-r)*m['lout']), 0.10)
+        if m['free']: return 0.10
         return max(r*m['pin'] + (1-r)*m['pout'], 0.10)
 
     @staticmethod

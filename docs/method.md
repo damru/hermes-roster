@@ -21,7 +21,7 @@ Each index is first rescaled to the mean and standard deviation of the overall s
 ## Price: the eighth weight
 
 - Effective cost `C = 0.75·input + 0.25·output` ($ per million tokens; the 0.75 is the input share, adjustable per slot).
-- Free models: `max(0.5 × list price, $0.10)`.
+- Free models: the $0.10 floor, whatever the list price of their paid twin.
 - Price score `E = 1 − log(C / 0.10) / log(600)`, clamped to [0, 1].
 
 ## The blended score

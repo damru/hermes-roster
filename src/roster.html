@@ -47,14 +47,14 @@ h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink
 .seg button[aria-pressed="true"]{background:var(--paper);color:#0000f2}
 select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px solid var(--line-strong);border-radius:2px;background:var(--soft);color:var(--ink);max-width:100%}
 .controls select{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
-.controls select option{background:var(--paper);color:#14143a}
+.controls select option{background:var(--surface);color:var(--ink)}
 .controls .btn{color:var(--on-bg);border-color:var(--on-bg)}
 .msel{position:relative}
 .msel summary{list-style:none;cursor:pointer;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px solid var(--on-bg-line);border-radius:2px;background:var(--on-bg-soft);color:var(--on-bg);min-width:200px}
 .msel summary::-webkit-details-marker{display:none}
 .msel summary::after{content:'▾';float:right;margin-left:10px}
-.msel .menu{position:absolute;z-index:8;left:0;top:calc(100% + 4px);min-width:100%;background:var(--paper);color:#14143a;border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px}
-.msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:#14143a;margin:0;cursor:pointer}
+.msel .menu{position:absolute;z-index:8;left:0;top:calc(100% + 4px);min-width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px}
+.msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--ink);margin:0;cursor:pointer}
 .msel .menu label:hover{background:var(--soft)}
 .controls .btn:hover{background:var(--on-bg-soft)}
 .controls details.msel,details.msel{padding:0;border:0}
@@ -154,14 +154,16 @@ tr.clickable{cursor:pointer}
 .diff .bd{display:inline-block;padding:2px 10px;border-radius:999px;font:12px/1.5 var(--mono);word-break:break-all}
 .diff .bd.old{background:rgba(214,60,60,.14);color:#9b1c1c;text-decoration:line-through;text-decoration-color:rgba(155,28,28,.5)}
 .diff .bd.new{background:rgba(30,150,80,.16);color:#14653a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diff .bd.old{background:rgba(255,120,120,.18);color:#ffb3b3;text-decoration-color:rgba(255,179,179,.5)}:root:not([data-theme="light"]) .diff .bd.new{background:rgba(70,200,130,.2);color:#8ee8b8}}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
 #savebar .wrow{display:flex;gap:6px;margin:0 0 6px}
 #savebar .wrow .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
 #savebar .wrow .btn:disabled{opacity:.4}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
-.radar-wrap{touch-action:none}
-#radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
+.radar-wrap{}
+#radar{width:100%;height:auto;display:block;overflow:visible}
+#radar .hd{touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
 #radar .gl{fill:none;stroke:var(--line)}
 #radar .ax{stroke:var(--line)}
@@ -193,7 +195,8 @@ ul.tight{margin:6px 0;padding-left:20px}
 ul.tight li{margin:3px 0}
 .foot{font-size:12.5px;color:var(--on-bg-muted);margin-top:24px;padding:0}
 .foot a{color:var(--on-bg)}
-dialog{background:var(--paper);color:#14143a;border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4)}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4)}
+dialog .msel summary{border-color:var(--line-strong);background:var(--soft);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{margin:0}
 #toasts{position:fixed;left:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px;max-width:min(460px,92vw)}
@@ -360,7 +363,7 @@ dialog h2{margin:0}
           <tr><td><b>Vision</b></td><td>Vision</td><td>overall leaderboard</td><td>aligned; the <span class="mono">vision</span> slot puts its reasoning weight there by default</td></tr>
           <tr><td><b>Long context</b></td><td>Long Ctx</td><td>overall leaderboard</td><td>aligned</td></tr>
           <tr><td><b>Domains</b></td><td>Writing, Finance, Legal, Health</td><td>overall leaderboard</td><td>average of the aligned indices; few models have several</td></tr>
-          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: 0.5 × list price</td></tr>
+          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: the $0.10 floor</td></tr>
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
@@ -388,7 +391,7 @@ dialog h2{margin:0}
         <p><b>Sufficient quality (auxiliary slots).</b> Each slot has a Q_suff level. The quality used in the calculation is min(Q, Q_suff): beyond Q_suff, a better model gains nothing, so the cheaper one wins. The displayed Q stays the real Q. Default values, picked by hand and not measured: 40 (≈ small) for title_generation, tts_audio_tags, profile_describer, monitor, web_extract, compression, triage_specifier, curator; 48 (≈ middle of medium) for vision, skills_hub, approval, mcp, kanban_decomposer, which require more reliability. Adjustable per slot in the editor.</p>
         <p><b>Dominance with tolerance.</b> A rules out B only if A is at least as good and as cheap, and the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise A and B are equivalent.</p>
         <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback is an equivalent model from another publisher when one exists.</p>
-        <p><b>Free.</b> Effective cost = max(φ × list price, $0.10), with φ = 0.5. For Solar Mini 4.5: 0.5 × 0.175 = 0.0875, raised to the $0.10 floor.</p>
+        <p><b>Free.</b> Effective cost = the $0.10 floor, whatever the list price of a paid twin.</p>
         <p><b>Aliases.</b> An alias is a quality band: a floor on the LLM-Stats score; a model takes the alias with the highest floor it reaches (the lowest alias takes everything below). By default: frontier from 58, deep from 50 to 57, medium from 40 to 49, small below 40, plus <span class="mono">free</span> (best free model). An alias T also accepts a model from the alias above whose cost does not exceed the 75th percentile of alias T, and a model from the alias below whose Q stays within 3 points of the floor.</p>
       </div>
     </details>
@@ -405,7 +408,6 @@ dialog h2{margin:0}
           <tr><td>Maximum loss</td><td class="mono">10 pts</td><td>Gap tolerated from the best Q in the pool, even if the price is very low</td></tr>
           <tr><td>Ties</td><td class="mono">ΔS &lt; 0.01</td><td>Broken by actual cost before floor (free = 0), then by identifier</td></tr>
           <tr><td>Uncertainty h</td><td class="mono">2.5 pts</td><td>Single value, LLM-Stats does not publish an interval</td></tr>
-          <tr><td>φ for free</td><td class="mono">0.5</td><td>Share of the economy credited to the free model</td></tr>
           <tr><td>Input share r</td><td class="mono">0.75 · 0.95 · 0.6</td><td>0.95 for compression and web_extract, 0.6 for title and tts</td></tr>
         </table>
       </div>

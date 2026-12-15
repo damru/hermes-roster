@@ -6,7 +6,7 @@ PROVIDERS = {
     'nous': dict(url='https://inference-api.nousresearch.com/v1/models', key_env='NOUS_API_KEY', hermes='nous'),
     'openrouter': dict(url='https://openrouter.ai/api/v1/models?limit=500', key_env='OPENROUTER_API_KEY', hermes='openrouter'),
 }
-CREF_LO, CREF_HI, PHI = 0.10, 60.0, 0.5
+CREF_LO, CREF_HI = 0.10, 60.0
 TIERS = ['small', 'medium', 'deep', 'frontier']
 NOUS_LIST = {'upstage/solar-mini-4-5': (0.10, 0.40), 'tencent/hy4': (0.83, 2.50), 'upstage/solar-pro-4-contributor': (0.30, 1.20),
              'google/gemini-3.7-flash': (1.50, 7.50), 'upstage/solar-pro4': (0.30, 1.20)}
@@ -76,15 +76,11 @@ def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
             if pin+pout >= cands[ck]['pin']+cands[ck]['pout']: continue
         cands[ck] = rec
     for c in cands.values():
-        if c['free']:
-            paid = cands.get((c['key'], False)); lp = LIST.get(c['id'].replace(':free', ''))
-            c['lin'], c['lout'] = lp if lp else ((paid['pin'], paid['pout']) if paid else (CREF_LO, CREF_LO))
-        else: c['lin'] = c['lout'] = None
         c['tier'] = tier_of(c['r']['score'])
-    ceff = lambda c: max(PHI*(.75*c['lin']+.25*c['lout']), CREF_LO) if c['free'] else max(.75*c['pin']+.25*c['pout'], CREF_LO)
+    ceff = lambda c: CREF_LO if c['free'] else max(.75*c['pin']+.25*c['pout'], CREF_LO)
     n = lambda v: None if v is None else round(v, 6)
     models = [dict(id=c['id'], name=c['name'], prov=c['prov'], tier=c['tier'], score=c['r']['score'], Sx=n(c['r']['S']), P=n(c['r']['P']),
-                   Cd=n(c['r']['C']), Ag=n(c['r']['Ag']), V=n(c['r']['V']), Lc=n(c['r']['Lc']), Dm=n(c['r']['Dm']), lin=c['lin'], lout=c['lout'], pin=round(c['pin'], 6), pout=round(c['pout'], 6),
+                   Cd=n(c['r']['C']), Ag=n(c['r']['Ag']), V=n(c['r']['V']), Lc=n(c['r']['Lc']), Dm=n(c['r']['Dm']), pin=round(c['pin'], 6), pout=round(c['pout'], 6),
                    ceff=round(ceff(c), 4), free=c['free'], promo=c['promo'], tools=c['tools'], vision=c['vision'], ctx=c['ctx']) for c in cands.values()]
     p75 = {}
     for t in TIERS:
@@ -95,7 +91,7 @@ def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
 
 def ceff(m, r=.75):
     """Effective cost of a data.json model (same formula as engine.py)."""
-    return max(PHI*(r*m['lin']+(1-r)*m['lout']), CREF_LO) if m['free'] else max(r*m['pin']+(1-r)*m['pout'], CREF_LO)
+    return CREF_LO if m['free'] else max(r*m['pin']+(1-r)*m['pout'], CREF_LO)
 
 
 def merge(parts):
