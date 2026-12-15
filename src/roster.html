@@ -99,7 +99,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .modal.show{display:flex}
 .modal-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px 20px;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .modal-card{position:relative}
-.modal-card .x{position:absolute;top:10px;right:12px}
+.delx{display:inline-flex;position:absolute;top:10px;right:12px;padding:6px 8px;border-color:transparent}
 .modal-card p{margin:0 0 14px}
 .modal-row{display:flex;gap:8px;justify-content:flex-end}
 #p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
@@ -482,7 +482,7 @@ dialog h2{margin:0}
   Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.</p>
 </div>
 
-<div id="delmodal" class="modal"><div class="modal-card"><button class="btn x" id="delx" aria-label="Close">✕</button><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
+<div id="delmodal" class="modal"><div class="modal-card"><button class="btn wclose delx" id="delx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
 <script>
 const NQ = 7, ECO = 7, SAT = 8;
 const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
@@ -847,8 +847,9 @@ function renderAux(){
   const tb = $('#auxt'); tb.innerHTML = h;
   tb.querySelectorAll('tr[data-a]').forEach(r => r.onclick = () => { EDIT = {k:'a', id:r.dataset.a}; renderAll(); if(narrow()) wOpen(true); });
   tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
-    const yes = await askRemove('the auxiliary slot ' + id);
-    if(yes){ const ok = await removeFromConfig('aux', id);
+    const r = await askRemove('the auxiliary slot ' + id);
+    if(r === 'cancel') return;
+    if(r === 'yes'){ const ok = await removeFromConfig('aux', id);
       toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
     AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
@@ -863,7 +864,7 @@ $('#auxadd').onsubmit = e => {
 };
 
 /* ---------------- aliases ---------------- */
-function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done(true); $('#delno').onclick = () => done(false); $('#delx').onclick = () => done(false); m.onclick = e => { if(e.target === m) done(false); }; document.addEventListener('keydown', function esc(e){ if(e.key === 'Escape'){ document.removeEventListener('keydown', esc); done(false); } }); }); }
+function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); $('#delx').onclick = () => done('cancel'); m.onclick = e => { if(e.target === m) done('cancel'); }; document.addEventListener('keydown', function esc(e){ if(e.key === 'Escape'){ document.removeEventListener('keydown', esc); done('cancel'); } }); }); }
 async function removeFromConfig(kind, id){ const r = await api('POST', '/api/remove', {type: kind, name: id, all: true}); return r.ok; }
 function renderAlias(){
   const cnt = t => M.filter(m => m.tier === t).length;
@@ -872,8 +873,9 @@ function renderAlias(){
   ORDER.forEach(t => { h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">${cnt(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
   const tb = $('#alt'); tb.innerHTML = h;
   tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
-    const yes = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
-    if(yes){ const ok = await removeFromConfig('alias', id);
+    const r = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
+    if(r === 'cancel') return;
+    if(r === 'yes'){ const ok = await removeFromConfig('alias', id);
       toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
     if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id);
     $('#almsg').textContent = ''; aliasChanged(); });
