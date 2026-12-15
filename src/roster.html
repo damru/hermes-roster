@@ -271,7 +271,7 @@ dialog h2{margin:0}
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
-    <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
+    <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button><button class="btn" id="resetsaved" type="button">Reset to saved</button></div>
     <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   </div>
 
@@ -632,6 +632,7 @@ function renderControls(){
   }
   sel.value = PR; $('#wsel').value = EDIT.k+':'+EDIT.id;
   $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
+$('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
 /* ---------------- tiles ---------------- */
 function renderTiles(){
