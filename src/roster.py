@@ -198,10 +198,27 @@ c._write_user_config(path, cfg)
 """
 
 
-def hermes_python(exe):
-    """Interpreter of the Hermes installation (`<root>/hermes-agent/venv`), or None when it is not where the standard install puts it."""
-    venv = Path(exe).resolve().parent.parent/'hermes-agent'/'venv'
-    return next((str(c) for c in (venv/'Scripts'/'python.exe', venv/'bin'/'python') if c.is_file()), None)
+PYTHONS = {}
+
+
+def launcher_python(exe):
+    """Interpreter named by the shebang of the `hermes` launcher: the pip-generated .exe on Windows (the `#!` line sits in front of the embedded zip) or the script on POSIX. None when there is none or it goes through `env`."""
+    try: head = Path(exe).resolve().read_bytes()[:200000]
+    except OSError: return None
+    m = re.search(rb'#!\s*([^\r\n\x00]+?)(?=[\r\n\x00]|PK\x03\x04|$)', head)
+    return m.group(1).decode('utf-8', 'replace').strip('"') if m and not m.group(1).split()[0].endswith(b'/env') else None
+
+
+def hermes_python(exe, run=run_quiet):
+    """Interpreter that runs Hermes, found from the `hermes` executable itself: $HERMES_PYTHON, then the shebang of the launcher, then a python next to it. A candidate is kept only if it can import `hermes_cli.config`; None otherwise (the caller falls back to `hermes config set`). Cached per executable."""
+    if exe in PYTHONS: return PYTHONS[exe]
+    here = Path(exe).resolve().parent
+    cands = [os.environ.get('HERMES_PYTHON'), launcher_python(exe), *(str(here/n) for n in ('python.exe', 'python3', 'python'))]
+    for c in dict.fromkeys(x for x in cands if x and Path(x).is_file()):
+        r = run([c, '-c', 'import hermes_cli.config'], capture_output=True, text=True)
+        if r.returncode == 0: PYTHONS[exe] = c; return c
+    PYTHONS[exe] = None
+    return None
 
 
 def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None, py=...):
@@ -209,7 +226,7 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
 
     Fast path: one process per profile, started with Hermes's own interpreter, applies every setting with Hermes's config functions and writes the file once (atomically). If it fails, nothing was written and the settings go through one `hermes config set` each, in order. Profiles run in parallel (one file each); concurrent writers on a single file would lose updates. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written.
     """
-    py = hermes_python(exe) if py is ... else py
+    py = hermes_python(exe, run) if py is ... else py
     files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)

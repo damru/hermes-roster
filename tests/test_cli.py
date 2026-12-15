@@ -130,3 +130,15 @@ finally: h.subprocess.run = real_run
 assert ('creationflags' in seen) == (h.os.name == 'nt') and seen.get('capture_output'), seen
 print('ok quiet run')
 
+fakepy = tmp/'vpy.exe'; fakepy.write_bytes(b'x')
+win = tmp/'hermes-win.exe'; win.write_bytes(b'MZ\x90' + b'\x00'*50 + b'#!' + str(fakepy).encode() + b'PK\x03\x04zipdata')
+posix = tmp/'hermes-posix'; posix.write_text('#!' + str(fakepy) + '\nimport sys\n')
+viaenv = tmp/'hermes-env'; viaenv.write_text('#!/usr/bin/env python3\nimport sys\n')
+assert h.launcher_python(win) == str(fakepy) and h.launcher_python(posix) == str(fakepy) and h.launcher_python(viaenv) is None and h.launcher_python(tmp/'nope') is None
+h.PYTHONS.clear(); probe = []
+ok = lambda cmd, **kw: probe.append(cmd) or R()
+assert h.hermes_python(win, ok) == str(fakepy) and probe == [[str(fakepy), '-c', 'import hermes_cli.config']]
+h.PYTHONS.clear(); assert h.hermes_python(win, lambda cmd, **kw: R(code=1)) is None
+h.PYTHONS.clear(); assert h.hermes_python(viaenv, ok) is None
+print('ok hermes python')
+
