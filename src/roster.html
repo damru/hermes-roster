@@ -126,7 +126,7 @@ tr.clickable{cursor:pointer}
   #p-weights{display:none;inset:auto 0 0 0;right:0;top:auto;width:100%;max-height:88vh;border-radius:4px 4px 0 0;z-index:41}
   #p-weights.open{display:block}
   #wscrim.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40}
-  .wclose{display:inline-block;margin-left:auto}
+  .wclose{display:inline-flex;margin-left:auto;padding:6px 8px;border-color:transparent}
 }
 #savebar{position:sticky;bottom:0;margin:12px -20px -16px;padding:10px 20px 12px;border-radius:0 0 10px 10px;background:var(--surface);border-top:1px solid var(--line);z-index:2}
 #savebar p{font-size:12.5px;margin:0 0 8px}
@@ -220,7 +220,7 @@ dialog h2{margin:0}
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
-    <div class="ph"><h2>Weights</h2><button class="btn wclose" id="wclose" type="button">Close</button><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span></div>
+    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <p class="lead">Choose a profile or a slot, then move the radar points or the sliders. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <div class="ctl" style="margin-bottom:12px"><label for="wsel">Profile or slot to weight</label><select id="wsel"></select></div>
     <div class="editor">
