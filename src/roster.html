@@ -126,6 +126,8 @@ tr.clickable{cursor:pointer}
 #savebar{position:sticky;bottom:0;margin:12px -20px -16px;padding:10px 20px 12px;border-radius:0 0 10px 10px;background:var(--surface);border-top:1px solid var(--line);z-index:2}
 #savebar p{font-size:12.5px;margin:0 0 8px}
 #savebar .sbtn{display:flex;gap:8px;flex-wrap:wrap}
+#savebar .row1{flex-wrap:nowrap}
+#savebar .row1 .btn{padding-left:10px;padding-right:10px}
 #savebar .btn{min-height:44px;flex:1 1 auto}
 #savebar .split{display:flex;gap:0;align-items:stretch;flex:1 1 auto}
 #savebar .split .btn{flex:1 1 auto;border-radius:2px 0 0 2px}
@@ -241,16 +243,17 @@ dialog h2{margin:0}
     </details>
     <div id="savebar" role="group" aria-label="Weights actions">
       <p id="savest" role="status" class="muted"></p>
-      <div class="sbtn">
+      <div class="sbtn row1">
         <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
         <input type="file" id="cfgin" accept=".json,application/json" hidden>
         <button class="btn" id="wexp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
-        <button class="btn primary" id="wsave" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button>
+        
         <span class="split">
           <button class="btn" id="wcopy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
           <details class="msel" id="cpsel"><summary id="cpsum" aria-label="Copy to…" title="Copy to…"></summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
         </span>
       </div>
+      <div class="sbtn" style="margin-top:8px"><button class="btn primary" id="wsave" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
     </div>
   </section>
 
