@@ -549,10 +549,10 @@ function fillSelects(){
   if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
   const sel = $('#psel'), ws = $('#wsel');
-  sel.replaceChildren(...profs().map(p => opt(p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
+  sel.replaceChildren(...profs().map(p => opt(p, p)));
   const g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
   g1.label = 'Profiles'; g2.label = 'Auxiliary slots';
-  profs().forEach(p => g1.appendChild(opt('p:'+p, p + (pdesc(p) ? ' · ' + cut(pdesc(p), 40) : ''))));
+  profs().forEach(p => g1.appendChild(opt('p:'+p, p)));
   AUXL.forEach(a => g2.appendChild(opt('a:'+a, a)));
   if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
   ws.replaceChildren(g1, g2);
@@ -670,7 +670,7 @@ function renderEditor(light){
       const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
       const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,2)} $</div>` : '–';
       return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
-    $('#wnote').textContent = 'Profile '+id+(pdesc(id) ? ': '+cut(pdesc(id), 120) : '')+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
+    $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
     const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb ? ' · fallback '+esc(z.fb) : ''}</div>` : '–';
@@ -801,7 +801,7 @@ function renderMatrix(){
   let h = '<tr><th>Profile</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
   profs().forEach(p => {
     const r = profRes(p);
-    h += `<tr class="clickable ${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
+    h += `<tr class="clickable ${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}</td><td class="mono">${fx(lamP(p),1)}</td>`;
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
