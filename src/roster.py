@@ -11,7 +11,7 @@ Two save levels:
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
             A profile missing from data.json gets the weights of the default profile.
 """
-import argparse, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
+import argparse, io, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -216,69 +216,23 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-def _yaml_fmt(value):
-    """YAML flow scalar/collection from a Python value (JSON is a YAML subset)."""
-    return json.dumps(value, ensure_ascii=False)
+def _yaml_set(data, key, value):
+    """Set a dotted key in a ruamel round-trip document, creating intermediate
+    mappings. Returns False when the path crosses a sequence."""
+    segs = key.split('.')
+    node = data
+    for seg in segs[:-1]:
+        if seg not in node:
+            node[seg] = {}
+        if not isinstance(node[seg], dict):
+            return False
+        node = node[seg]
+    node[segs[-1]] = value
+    return True
 
 
-def _yaml_parse_block(lines, start, end, indent):
-    """Parse a block mapping at `indent` into {key: node}."""
-    entries = {}
-    i = start
-    while i < end:
-        raw = lines[i]
-        stripped = raw.strip()
-        if not stripped or stripped.startswith('#'):
-            i += 1
-            continue
-        ind = len(raw) - len(raw.lstrip(' '))
-        if ind != indent:
-            break
-        m = re.match(r'^([^:#][^:]*?):(?:[ \t]*(.*))?$', stripped)
-        if not m:
-            i += 1
-            continue
-        key = m.group(1).strip().strip('"\'')
-        rest = (m.group(2) or '').strip()
-        comment = None
-        if ' #' in rest:
-            cut = rest.index(' #')
-            comment, rest = rest[cut:], rest[:cut].rstrip()
-        if rest == '':
-            j = i + 1
-            while j < end:
-                s2 = lines[j].strip()
-                if not s2 or s2.startswith('#'):
-                    j += 1
-                    continue
-                if len(lines[j]) - len(lines[j].lstrip(' ')) <= indent:
-                    break
-                j += 1
-            child_indent = None
-            for k in range(i + 1, j):
-                s3 = lines[k].strip()
-                if not s3 or s3.startswith('#'):
-                    continue
-                child_indent = len(lines[k]) - len(lines[k].lstrip(' '))
-                break
-            is_seq = bool(re.match(r'^-\s', lines[i + 1].strip())) if j > i + 1 else False
-            node = {'key': key, 'indent': indent, 'start': i, 'end': j,
-                    'kind': 'seq' if is_seq else 'block', 'children': None,
-                    'value': None, 'comment': comment}
-            if not is_seq:
-                node['children'] = _yaml_parse_block(lines, i + 1, j, child_indent or indent + 2)
-            entries[key] = node
-            i = j
-            continue
-        entries[key] = {'key': key, 'indent': indent, 'start': i, 'end': i + 1,
-                        'kind': 'flow' if rest.startswith(('[', '{')) else 'scalar',
-                        'children': None, 'value': rest, 'comment': comment}
-        i += 1
-    return entries
-
-
-def _yaml_get(tree, key):
-    node = tree
+def _yaml_get(data, key):
+    node = data
     for seg in key.split('.'):
         if not isinstance(node, dict) or seg not in node:
             return None
@@ -286,57 +240,13 @@ def _yaml_get(tree, key):
     return node
 
 
-def _yaml_set_text(text, key, value):
-    """Set a dotted key in a YAML document in place, preserving comments and
-    formatting of every other line. Returns the new text, or None when the
-    path crosses a sequence or a mapping would be replaced by a scalar."""
-    segments = key.split('.')
-    lines = text.splitlines(keepends=True)
-    if not any(l.strip() for l in lines):
-        return f"{key}: {_yaml_fmt(value)}\n"
-
-    def parse():
-        return _yaml_parse_block(lines, 0, len(lines), 0)
-
-    def insert_at_of(node):
-        return max((c['end'] for c in node.values() if c['kind'] != 'seq'), default=len(lines))
-
-    node = parse()
-    cur_indent, cur_end = 0, len(lines)
-    for i, seg in enumerate(segments[:-1]):
-        if seg in node and node[seg]['kind'] == 'seq':
-            return None
-        if seg in node and node[seg]['kind'] == 'block':
-            child = node[seg]
-            node = child['children']
-            cur_indent, cur_end = child['indent'], child['end']
-            continue
-        lines.insert(insert_at_of(node), f"{' ' * (cur_indent + 2)}{seg}:\n")
-        root = parse()
-        n = root
-        for p in segments[:i + 1]:
-            n = n[p]
-        node = n['children']
-        cur_indent, cur_end = n['indent'], n['end']
-    last = segments[-1]
-    if last in node:
-        target = node[last]
-        if target['kind'] in ('block', 'seq') and not isinstance(value, (list, dict)):
-            return None
-        new_line = f"{' ' * target['indent']}{target['key']}: {_yaml_fmt(value)}"
-        if target['comment']:
-            new_line += target['comment']
-        lines[target['start']:target['end']] = [new_line + '\n']
-        return ''.join(lines)
-    lines.insert(insert_at_of(node), f"{' ' * (cur_indent + 2)}{last}: {_yaml_fmt(value)}\n")
-    return ''.join(lines)
-
-
 def _apply_direct(path, steps, yaml_mod):
     """Rewrite a config.yaml with the settings, in place, atomically, then
     verify the result by parsing it. False when a path is unsupported."""
     try:
-        text = path.read_text(encoding='utf-8')
+        if yaml_mod is None or not hasattr(yaml_mod, 'load'):
+            import ruamel.yaml as _ry
+            yaml_mod = _ry.YAML(typ='rt')
         norm = []
         for row in steps:
             _, key, val = row
@@ -348,13 +258,16 @@ def _apply_direct(path, steps, yaml_mod):
                 if isinstance(parsed, (list, dict)):
                     val = parsed
             norm.append((key, val))
+        data = yaml_mod.load(path.read_text(encoding='utf-8')) or {}
         for key, val in norm:
-            text = _yaml_set_text(text, key, val)
-            if text is None:
+            if not _yaml_set(data, key, val):
                 return False
-        data = yaml_mod.safe_load(text) or {}
+        buf = io.StringIO()
+        yaml_mod.dump(data, buf)
+        text = buf.getvalue()
+        check = yaml_mod.load(text) or {}
         for key, val in norm:
-            if _yaml_get(data, key) != val:
+            if _yaml_get(check, key) != val:
                 return False
         tmp = path.with_name(path.name + '.tmp')
         tmp.write_text(text, encoding='utf-8')
@@ -401,7 +314,8 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
     """
     files = []
     try:
-        import yaml as yaml_mod
+        import ruamel.yaml as _ry
+        yaml_mod = _ry.YAML(typ='rt')
     except ImportError:
         yaml_mod = None
     # One resolution pass: the profiles directory next to the default config
@@ -421,7 +335,8 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
     lock, done = threading.Lock(), [0]
     try:
-        import yaml as yaml_mod
+        import ruamel.yaml as _ry
+        yaml_mod = _ry.YAML(typ='rt')
     except ImportError:
         yaml_mod = None
     paths = {f['profile']: Path(f['path']) for f in files}
