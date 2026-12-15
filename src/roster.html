@@ -220,19 +220,16 @@ ul.tight li{margin:3px 0}
         <p style="margin:14px 0 4px"><b>Hermes profiles</b> <span class="muted" id="hpinfo"></span></p>
         <p class="muted" style="font-size:12.5px;margin:0 0 8px">The page cannot see your machine. To list the real profiles (with their description, read from <span class="mono">profile.yaml</span> or <span class="mono">SOUL.md</span>): <span class="mono">python roster.py profiles --out hermes-profiles.json</span>, then “Import a file”. A new profile starts from the weights of the default profile.</p>
         <p style="margin:14px 0 4px"><b>2 · Permanent</b> <span class="muted">(in Hermes)</span></p>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Writes the <span class="mono">model_aliases</span> (the “Aliases” list below) of each profile and, for each slot in the list, <span class="mono">auxiliary.&lt;slot&gt;</span> (model, provider and a <span class="mono">fallback_chain</span> with one fallback model) into their <span class="mono">config.yaml</span>, via the Hermes CLI, only if it is detected. The page cannot write to your machine: it prepares the command.</p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 8px">Writes the <span class="mono">model_aliases</span> (the “Aliases” list below) of each profile and, for each slot in the list, <span class="mono">auxiliary.&lt;slot&gt;</span> (model, provider and a <span class="mono">fallback_chain</span> with one fallback model) into their <span class="mono">config.yaml</span>, via the Hermes CLI, only if it is detected. “Preview changes” lists what would change; “Write to Hermes” asks for confirmation, backs up each config.yaml, then writes.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <label for="apptarget" class="muted" style="font-size:12.5px">Target</label>
           <select id="apptarget"><option value="">All profiles at once</option></select>
-          <button class="btn primary" id="apprep" type="button">Prepare the apply-to-Hermes command</button>
+          <button class="btn" id="apprep" type="button">Preview changes</button>
+          <button class="btn primary" id="appgo" type="button">Write to Hermes</button>
         </div>
         <div id="appbox" hidden style="margin-top:8px">
           <pre class="formula" id="appcmd" style="white-space:pre-wrap;margin:0"></pre>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-            <button class="btn" id="appcopy" type="button">Copy the command</button>
-            <button class="btn" id="appdl" type="button">Download the weights file</button>
-          </div>
-          <p class="muted" style="font-size:12.5px;margin:8px 0 0">Put the downloaded file next to <span class="mono">roster.py</span>. Remove <span class="mono">--dry-run</span> to write. The config.yaml files are backed up before each write; <span class="mono">web_extract</span> is ignored (no more auxiliary LLM in Hermes).</p>
+          <p class="muted" style="font-size:12.5px;margin:8px 0 0">The config.yaml files are backed up before each write.</p>
         </div>
       </div>
     </details>
@@ -844,14 +841,23 @@ $('#cfgcopy').onclick = () => { const t = $('#cfgtxt'); t.value = cfgText(); t.s
 $('#cfgdl').onclick = async () => { const d = await dlp;
   try{ if(d){ await d.save({filename:'roster-weights.json', data:cfgText()}); cfgMsg('File saved.'); return; } }catch(e){ cfgMsg('Download refused: use Copy.', true); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-$('#apprep').onclick = () => {
-  const t = $('#apptarget').value;
-  $('#appcmd').textContent = 'python roster.py update --weights roster-weights.json --apply --dry-run ' + (t ? '--profile ' + t : '--all');
+const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: $('#apptarget').value ? [$('#apptarget').value] : null, dry_run: dry});
+const showApply = r => {
+  $('#appcmd').textContent = r.rows.filter(x => x.changed).map(x => '[' + x.profile + '] ' + x.key + ': ' + (x.old ?? '(missing)') + ' -> ' + x.value).join('\n') || 'Nothing to change.';
   $('#appbox').hidden = false;
 };
-$('#appcopy').onclick = () => { const t = $('#appcmd').textContent;
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => cfgMsg('Command copied.'), () => cfgMsg('Copy refused: select the command by hand.', true)); };
-$('#appdl').onclick = () => $('#cfgdl').click();
+$('#apprep').onclick = async () => {
+  try{ const r = await applyReq(true); showApply(r); cfgMsg(r.changed + ' change(s) out of ' + r.rows.length + '.'); }
+  catch(e){ cfgMsg('Preview refused: ' + e.message, true); }
+};
+$('#appgo').onclick = async () => {
+  try{
+    const pre = await applyReq(true); showApply(pre);
+    if(!pre.changed){ cfgMsg('Nothing to change.'); return; }
+    if(!confirm('Write ' + pre.changed + ' change(s) to Hermes? Each config.yaml is backed up first.')) return;
+    const r = await applyReq(false); showApply(r); cfgMsg('Written to Hermes: ' + r.changed + ' change(s).');
+  }catch(e){ cfgMsg('Write refused: ' + e.message, true); }
+};
 $('#sbcopy').onclick = () => $('#cfgcopy').click();
 $('#sbdl').onclick = () => $('#cfgdl').click();
 $('#sbhermes').onclick = () => { const d = $('#cfgbox'); d.open = true; d.scrollIntoView({block:'start'}); $('#apptarget').focus(); };

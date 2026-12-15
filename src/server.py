@@ -20,11 +20,11 @@ class Api:
     """API routes; `handle` is pure (no socket), so it can be tested without a server.
 
     `merged(providers)` returns the providers' merged data, `hermes_info()` the detected profiles and slots,
-    `pick(v)` validates a list of providers.
+    `pick(v)` validates a list of providers, `apply(res, profiles, dry_run)` previews or writes a selection to Hermes.
     """
 
-    def __init__(self, merged, hermes_info, pick, weights_path, page_path):
-        self.merged, self.hermes_info, self.pick = merged, hermes_info, pick
+    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None):
+        self.merged, self.hermes_info, self.pick, self.apply_fn = merged, hermes_info, pick, apply
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
 
     def handle(self, method, path, body=b''):
@@ -34,14 +34,16 @@ class Api:
                 return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
             if method == 'GET' and path == '/api/state':
                 return self.reply(self.state())
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
+        except RuntimeError as e:
+            return self.reply({'error': str(e)}, 502)
         except (ValueError, TypeError, KeyError, AttributeError, OSError) as e:
             return self.reply({'error': str(e) or type(e).__name__}, 400)
 
@@ -85,6 +87,17 @@ class Api:
         with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(cfg, f, ensure_ascii=False, indent=2)
         os.replace(tmp, self.weights_path)
         return {'ok': True, 'path': str(self.weights_path)}
+
+    def apply(self, doc):
+        """Previews (default) or writes the selection of `config` to the given Hermes profiles (all detected ones when none are given). Only an explicit `dry_run: false` writes."""
+        if not self.apply_fn: raise ApiError(404, 'applying to Hermes is not available')
+        cfg = doc.get('config')
+        providers = self.pick(doc.get('providers') or (cfg or {}).get('providers') or ['nous'])
+        hp = self.clean_profiles((cfg or {}).get('hermes_profiles'))
+        profiles = doc.get('profiles') or [p['name'] for p in self.hermes_info()['profiles']] or ['default']
+        if not (isinstance(profiles, list) and all(isinstance(p, str) and PNAME.match(p) for p in profiles)): raise ValueError('profiles: invalid name')
+        res = self.engine_for(providers, hp).run_selection({**cfg, 'providers': providers})
+        return self.apply_fn(res, profiles, doc.get('dry_run') is not False)
 
     def bundle(self, st):
         """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""

@@ -35,4 +35,18 @@ assert call('POST', '/api/config', {'config': {'version': 9}})[0] == 400
 assert call('POST', '/api/save', {'config': b['config']})[0] == 200 and json.loads((tmp/'w.json').read_text(encoding='utf-8')) == b['config']
 assert call('GET', '/api/state')[1]['saved'] == b['config']
 assert call('POST', '/api/save', {'config': {'version': 2, 'delta': 99}})[0] == 400
+assert call('POST', '/api/apply', {'config': b['config']})[0] == 404
+seen = []
+def fake_apply(res, profiles, dry):
+    seen.append((sorted(res['profiles']), profiles, dry))
+    if profiles == ['boom']: raise roster.ApplyError('hermes CLI not found', 3)
+    return {'hermes': 'h', 'rows': [], 'changed': 0, 'applied': not dry}
+api2 = server.Api(roster.merged_data, lambda: {'detected': True, 'profiles': [{'name': 'default', 'description': ''}, {'name': 'ada', 'description': ''}], 'aux': []}, roster.pick_providers, tmp/'w2.json', page, fake_apply)
+def call2(body): st, ct, data = api2.handle('POST', '/api/apply', json.dumps(body).encode()); return st, json.loads(data)
+assert call2({'config': b['config']})[0] == 200 and seen[-1][1:] == (['default', 'ada'], True)
+assert call2({'config': b['config'], 'profiles': ['ada'], 'dry_run': False})[1]['applied'] and seen[-1][1:] == (['ada'], False)
+assert call2({'config': b['config'], 'dry_run': 0})[0] == 200 and seen[-1][2] is True
+assert call2({'config': b['config'], 'profiles': ['Bad Name']})[0] == 400
+assert call2({'config': b['config'], 'profiles': ['boom'], 'dry_run': False}) == (502, {'error': 'hermes CLI not found'})
+assert call2({})[0] == 400
 print('ok api')

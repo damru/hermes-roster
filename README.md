@@ -73,6 +73,6 @@ python src/roster.py serve [--port 8765] [--weights data/roster-weights.json] [-
 - Serves `roster.html` and a JSON API on `127.0.0.1` only (single thread, host and origin checked, `application/json` required on POST).
 - All computation is done by the Python engine (`engine.py`): the page contains no engine anymore, it sends the state (weights, aliases, providers) to `POST /api/bundle` and displays the result.
 - Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights), `POST /api/bundle`, `POST /api/config` (validates a weights file), `POST /api/save` (writes the weights file, this is the "live" level).
-- Hermes profiles and auxiliary slots are detected at startup; writing to Hermes stays reserved to `update --apply`.
+- Hermes profiles and auxiliary slots are detected at startup; the page's “Preview changes” / “Write to Hermes” buttons (`POST /api/apply`) do the same as `update --apply`: a preview first, then, after a confirmation, a backup of each `config.yaml` and the `hermes config set` calls. Only an explicit `dry_run: false` writes.
 - Tests without a socket: `python tests/test_api.py`.
 - Tests: `python tests/test_cli.py`, `python tests/test_api.py`, `node tests/uitest13.js` (page served, `fetch` wired to Python).
