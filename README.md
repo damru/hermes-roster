@@ -2,23 +2,33 @@
 
 # Hermes Roster
 
-**Pick the right model for every Hermes alias, profile and auxiliary slot: top quality, fair price, and the same answer every time you run it.**
+*HR for your agents. Not Human Resources, Hermes Roster. The paperwork is just as tedious, only this one does it for you.*
 
-Hermes lets you name models (`model_aliases`) and give each background task its own model (`auxiliary` slots), per profile. Choosing them by hand means comparing hundreds of models, scores and prices, then redoing it every month. Hermes Roster does it for you:
+**Pick the right model for every [Hermes](https://hermesagent.com) alias, profile and auxiliary slot: top quality, fair price, and the same answer every time you run it.**
 
-1. It reads the model catalogs of your providers (Nous, OpenRouter) and the quality scores published by [LLM Stats](https://llm-stats.com).
-2. It blends the scores into a quality figure per task, using weights you control (reasoning, coding, agents, vision, price…).
-3. It elects one incumbent per alias and per slot, and writes them into Hermes, after showing you what will change.
+Hermes lets you name models (`model_aliases`) and give each background task its own model (`auxiliary` slots), per profile. Staffing all those positions by hand means reading hundreds of résumés (scores), negotiating hundreds of salaries (prices), and starting over every month when a new candidate shows up. Hermes Roster runs the whole department:
 
-Two ways to use it, one engine: a **web page** to explore and tweak, and a **command line** to script and automate. Both run locally, nothing leaves your machine except the catalog download.
+| In a company | In Hermes Roster |
+|---|---|
+| Job board | The model catalogs of your providers (Nous, OpenRouter) |
+| Résumés | Quality scores published by [LLM Stats](https://llm-stats.com) |
+| Salary | Price per million tokens |
+| Job description | The weights you set per profile and per slot (reasoning, coding, agents, vision, economy…) |
+| Pay grades | Aliases (`small`, `medium`, `deep`, `frontier`, `free`), each with a quality floor |
+| Org chart | Your Hermes profiles and `auxiliary.<slot>` entries |
+| Hiring decision | The incumbent elected for each alias and slot |
+| Spacing between pay grades | The minimum gap δ between neighbouring aliases |
+| Signed contract | `hermes config set`, after a preview and a backup |
+
+Two ways in, one engine: a **web page** to explore and tweak, and a **command line** to script and automate. Both run on your machine; the only thing that leaves it is the catalog download.
 
 ## Highlights
 
-- **Reproducible**: same weights and same data, same selection. No hidden state.
-- **Quality versus price**: one *Economy* weight slides from "best model, whatever the price" to "cheapest that is good enough".
-- **Per profile and per slot**: each Hermes profile and each auxiliary slot (`vision`, `compression`, `title_generation`…) has its own weights.
-- **Several providers at once**: Nous and OpenRouter candidates compete together, each with its own price.
-- **Safe writes**: preview first, one backup of each `config.yaml`, then `hermes config set`.
+- **Reproducible**: same weights, same data, same selection. No favourites, no office politics.
+- **Quality versus price**: one *Economy* weight slides from "best hire, whatever the salary" to "cheapest who is good enough".
+- **Per profile and per slot**: each Hermes profile and each auxiliary slot (`vision`, `compression`, `title_generation`…) has its own job description.
+- **Several providers at once**: Nous and OpenRouter candidates compete together, each at its own price. The cheaper listing of the same model wins.
+- **Safe writes**: preview first, a backup of each `config.yaml`, then `hermes config set`. Nobody is fired without a paper trail.
 - **Headless friendly**: Python standard library only, no install step.
 
 ## Quick start
@@ -31,7 +41,7 @@ cd hermes-roster
 python src/roster.py serve
 ```
 
-Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who wins each alias, and saves your weights as you move them.
+Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias, and saves your weights as you move them.
 
 No page needed? Compute and print the selection:
 
@@ -41,7 +51,7 @@ python src/roster.py select --format hermes
 
 ## Saving to Hermes
 
-Your weights are **saved automatically** to `data/roster-weights.json` as you edit (it only touches Hermes Roster). Writing to Hermes is a separate, explicit step:
+Your weights are **saved automatically** to `data/roster-weights.json` as you edit. That file only belongs to Hermes Roster. Writing to Hermes is a separate, explicit step:
 
 1. Click **Save**.
 2. Choose the target profiles (or *All*) and read the list of changes.
@@ -56,19 +66,21 @@ A write takes about a second per setting, so it runs in the background with a pr
 | `select` | Compute and print the selection (JSON or Hermes format). Writes nothing. |
 | `update` | Write `live.json`; with `--apply`, write into Hermes. |
 | `profiles` | List detected Hermes profiles and their description. |
-| `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores. |
+| `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (the annual recruiting round, but monthly). |
 | `serve` | Serve the page and its local API. |
 
 Every file option has a default, so `python src/roster.py update` just works. Full reference: [docs/cli.md](docs/cli.md).
 
 ## How the choice is made
 
-Each model gets a quality score per task from seven axes (reasoning, preference, coding, agents and tools, vision, long context, domains), averaged with your weights. A price score is added through the eighth weight, *Economy*. Each alias is a quality band; its incumbent is the model with the best blended score of quality and price in that band, and neighbouring aliases are kept at least *δ* quality points apart. Read the formulas in [docs/method.md](docs/method.md).
+Each candidate gets a quality score per task from seven axes (reasoning, preference, coding, agents and tools, vision, long context, domains), averaged with your weights. A price score comes in through the eighth weight, *Economy*. Each alias is a pay grade (a quality band); its incumbent is the model with the best blended score of quality and price in that band, and neighbouring grades are kept at least *δ* quality points apart, so the org chart has no two identical levels. Read the formulas in [docs/method.md](docs/method.md).
 
 ## Data and credits
 
 - **Scores**: [LLM Stats](https://llm-stats.com), kept in `data/llmstats.txt`. Scores are not fetched automatically; replace the file to update them, then run `refresh`.
 - **Prices and capabilities**: the Nous and OpenRouter model catalogs, downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
+
+*Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
 
 More: [command line](docs/cli.md) · [method](docs/method.md)
