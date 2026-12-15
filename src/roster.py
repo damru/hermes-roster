@@ -184,8 +184,32 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None):
-    """Backs up each config.yaml, then runs the `hermes config set` commands: profiles in parallel (one file each), the settings of a profile in order (concurrent writes to one file would lose updates). Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
+BATCH = """
+import json, sys
+from hermes_cli import config as c
+if c.is_managed(): sys.exit('Hermes configuration is managed')
+path = c.get_config_path()
+cfg = c.require_readable_config_before_write(path)
+for key, val in json.load(sys.stdin):
+    c._exit_if_key_managed(key, 'set')
+    v = c._coerce_config_set_value(key, val)
+    c._set_nested(cfg, c._guard_section_overwrite(key, v, cfg, False), v)
+c._write_user_config(path, cfg)
+"""
+
+
+def hermes_python(exe):
+    """Interpreter of the Hermes installation (`<root>/hermes-agent/venv`), or None when it is not where the standard install puts it."""
+    venv = Path(exe).resolve().parent.parent/'hermes-agent'/'venv'
+    return next((str(c) for c in (venv/'Scripts'/'python.exe', venv/'bin'/'python') if c.is_file()), None)
+
+
+def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None, py=...):
+    """Backs up each config.yaml, then writes the settings.
+
+    Fast path: one process per profile, started with Hermes's own interpreter, applies every setting with Hermes's config functions and writes the file once (atomically). If it fails, nothing was written and the settings go through one `hermes config set` each, in order. Profiles run in parallel (one file each); concurrent writers on a single file would lose updates. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written.
+    """
+    py = hermes_python(exe) if py is ... else py
     files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
@@ -195,15 +219,29 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
+    homes = {f['profile']: str(Path(f['path']).parent) for f in files}
     lock, done = threading.Lock(), [0]
 
+    def tick(n):
+        with lock:
+            done[0] += n
+            if progress: progress(done[0], len(steps))
+
+    def batch(profile, mine):
+        if not py: return False
+        benv = {**(env or os.environ), 'HERMES_HOME': homes[profile], 'PYTHONUTF8': '1'}
+        r = run([py, '-c', BATCH], input=json.dumps([[k, v] for _, k, v in mine]), capture_output=True, text=True, env=benv)
+        if r.returncode == 0: tick(len(mine))
+        else: print(f'batch write failed for {profile}, falling back to hermes config set: {(r.stderr or r.stdout).strip()[-300:]}', file=sys.stderr)
+        return r.returncode == 0
+
     def write(profile):
-        for p, key, val in (x for x in steps if x[0] == profile):
+        mine = [x for x in steps if x[0] == profile]
+        if batch(profile, mine): return
+        for p, key, val in mine:
             r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
             if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
-            with lock:
-                done[0] += 1
-                if progress: progress(done[0], len(steps))
+            tick(1)
 
     with ThreadPoolExecutor(max_workers=max(len(profiles), 1)) as pool:
         for f in [pool.submit(write, p) for p in profiles]: f.result()

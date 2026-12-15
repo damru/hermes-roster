@@ -49,6 +49,16 @@ steps = [('default', 'a.%d' % i, 'v') for i in range(4)] + [('ada', 'b.%d' % i, 
 calls.clear(); h.apply_to_hermes('X.exe', steps, ['default', 'ada'], fake, None, lambda d, t: ticks.append((d, t)))
 assert sorted(ticks) == [(i, 8) for i in range(1, 9)], ticks
 order = [c[-2] for c in calls if 'set' in c and '-p' not in c]; assert order == ['a.%d' % i for i in range(4)], order
+batches, ticks = [], []
+def batch_run(cmd, **kw):
+    if cmd[0] == 'PY': batches.append((kw['env']['HERMES_HOME'], json.loads(kw['input']))); return R(code=batch_code[0])
+    return fake(cmd, **kw)
+batch_code = [0]
+calls.clear(); h.apply_to_hermes('X.exe', steps, ['default', 'ada'], batch_run, None, lambda d, t: ticks.append((d, t)), py='PY')
+assert len(batches) == 2 and not [c for c in calls if 'set' in c] and {tuple(k for k, _ in b) for _, b in batches} == {('a.0', 'a.1', 'a.2', 'a.3'), ('b.0', 'b.1', 'b.2', 'b.3')} and max(ticks) == (8, 8), (batches, ticks)
+batches.clear(); batch_code[0] = 1; calls.clear()
+h.apply_to_hermes('X.exe', steps, ['default'], batch_run, None, None, py='PY')
+assert len(batches) == 1 and len([c for c in calls if 'set' in c]) == 4, calls
 # 3b. --all: every detected profile
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--all'] + H); assert code == 0 and 'profiles: default, ada, newbie' in out and 'model_aliases.deep.model' in out, out
 _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None))

@@ -49,6 +49,8 @@ Two levels:
 
 Also accepts `--weights`, `--data`, `--provider`, `--delta` as in `select`.
 
+How it is written: for each profile, one process started with Hermes's own Python (`<Hermes root>/hermes-agent/venv`) applies every setting with Hermes's config functions and saves `config.yaml` once, atomically. If that fails (other install layout, Hermes version change), nothing was written and Roster falls back to one `hermes config set` per setting (about a second each). Profiles are written in parallel.
+
 What gets written, per profile:
 
 - `model_aliases.<alias>.model` and `.provider`
