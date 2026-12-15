@@ -17,12 +17,13 @@ Layout:
 - **permanent**: `update --apply` writes to Hermes via `hermes config set`, only if the hermes CLI is detected
   (PATH, `--hermes`, `HERMES_BIN`, `<HERMES_HOME>/bin`). Each `config.yaml` is backed up before writing.
   - `model_aliases.<alias>.{model,provider}` per profile; the alias list is the `aliases` section of the weights file (default: `free` + small 25, medium 40, deep 50, frontier 58; e.g. `{"free":{}, "tiny":{"floor":30}}`). A removed alias is not deleted from Hermes.
-  - `auxiliary.<slot>.{model,provider}` (`web_extract` is ignored: no longer an auxiliary LLM in Hermes)
+  - `auxiliary.<slot>.{model,provider}`
 
 ```
-python src/roster.py update --weights data/weights.example.json
-python src/roster.py update --weights data/weights.example.json --apply --dry-run --profile default --profile ada
-python src/roster.py update --weights data/weights.example.json --apply --profile ada
+# --weights defaults to data/roster-weights.json (written by the page) when it exists
+python src/roster.py update
+python src/roster.py update --apply --dry-run --profile default --profile ada
+python src/roster.py update --apply --profile ada
 python src/roster.py select --format hermes
 python src/roster.py profiles --out hermes-profiles.json   # detected Hermes profiles + description
 ```
@@ -73,6 +74,6 @@ python src/roster.py serve [--port 8765] [--weights data/roster-weights.json] [-
 - Serves `roster.html` and a JSON API on `127.0.0.1` only (single thread, host and origin checked, `application/json` required on POST).
 - All computation is done by the Python engine (`engine.py`): the page contains no engine anymore, it sends the state (weights, aliases, providers) to `POST /api/bundle` and displays the result.
 - Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights), `POST /api/bundle`, `POST /api/config` (validates a weights file), `POST /api/save` (writes the weights file, this is the "live" level).
-- Hermes profiles and auxiliary slots are detected at startup; writing to Hermes stays reserved to `update --apply`.
+- Hermes profiles and auxiliary slots are detected at startup; the page's always-visible “Save” button (also “Apply…” in the Weights section) opens a modal with the target profiles and a preview; “Write to Hermes” (`POST /api/apply`, polled via `GET /api/job/<id>`) does the same as `update --apply`: a backup of each `config.yaml` and the `hermes config set` calls. Only an explicit `dry_run: false` writes.
 - Tests without a socket: `python tests/test_api.py`.
 - Tests: `python tests/test_cli.py`, `python tests/test_api.py`, `node tests/uitest13.js` (page served, `fetch` wired to Python).

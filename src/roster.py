@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 DATA = Path(__file__).resolve().parent.parent/'data'
+WEIGHTS = DATA/'roster-weights.json'
 from engine import Engine
 import catalog
 
@@ -98,7 +99,8 @@ def merged_data(providers, explicit=None):
 
 
 def load(a, extra=(), aux=()):
-    cfg = json.loads(Path(a.weights).read_text(encoding='utf-8')) if a.weights else {'version': 1}
+    path = Path(a.weights) if a.weights else WEIGHTS
+    cfg = json.loads(path.read_text(encoding='utf-8')) if a.weights or path.is_file() else {'version': 1}
     providers = pick_providers(a.provider or cfg.get('providers') or cfg.get('provider') or ['nous'])
     data = merged_data(providers, a.data if len(providers) == 1 else None)
     if a.delta is not None: cfg['delta'] = a.delta
@@ -167,21 +169,48 @@ def hcmd(exe, profile, *args):
     return [exe] + (['-p', profile] if profile != 'default' else []) + ['config', *args]
 
 
-def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None):
-    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns an exit code."""
+class ApplyError(RuntimeError):
+    """Writing to Hermes could not start or failed; `code` is the CLI exit code."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
+
+def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress=None):
+    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
+    files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
         lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
         path = Path(lines[-1]) if lines else None
-        if not (path and path.is_file()):
-            print(f'config not found for {p}: aborting, nothing written.', file=sys.stderr); return 4
+        if not (path and path.is_file()): raise ApplyError(f'config not found for {p}: aborting, nothing written.', 4)
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
-    for p, key, val in steps:
+        files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
+    for i, (p, key, val) in enumerate(steps, 1):
         r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
-        if r.returncode:
-            print(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', file=sys.stderr); return 5
-    return 0
+        if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
+        if progress: progress(i, len(steps))
+    return files
+
+
+def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=subprocess.run, progress=None):
+    """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it through the hermes CLI.
+
+    Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only when written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
+    """
+    exe = find_hermes(hermes)
+    if not exe: raise ApplyError('hermes CLI not found (PATH, --hermes, HERMES_BIN, HERMES_HOME/bin): nothing written to Hermes.', 3)
+    steps = plan(res, profiles)
+    root = hermes_root(hermes_home)
+    cur = {p: current_values(config_file(root, p), {k for q, k, _ in steps if q == p}) for p in profiles} if root else {}
+    rows = [{'profile': p, 'key': k, 'value': v, 'old': cur.get(p, {}).get(k), 'changed': cur.get(p, {}).get(k) != v} for p, k, v in steps]
+    files = []
+    if not dry_run:
+        env = {**os.environ, 'HERMES_HOME': str(root)} if hermes_home and root else None
+        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, steps, profiles, run, env, progress)]
+    return {'hermes': exe, 'rows': rows, 'changed': sum(r['changed'] for r in rows), 'applied': not dry_run, 'files': files}
 
 
 def cmd_select(a):
@@ -196,7 +225,8 @@ def cmd_serve(a):
     here = Path(__file__).parent
     root = hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(find_hermes()), 'profiles': discover_profiles(root), 'aux': discover_aux(root)}
-    api = server.Api(merged_data, info, pick_providers, a.weights or DATA/'roster-weights.json', here/'roster.html')
+    apply = lambda res, profiles, dry_run, progress=None: apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
+    api = server.Api(merged_data, info, pick_providers, a.weights or WEIGHTS, here/'roster.html', apply)
     server.serve(api, a.port)
     return 0
 
@@ -246,24 +276,14 @@ def cmd_update(a, run=subprocess.run):
     live.write_text(json.dumps({'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'config': cfg, 'selection': res}, indent=2, ensure_ascii=False), encoding='utf-8')
     print(f'live: {live} ({len(res["customized"])} customized entity(ies), gap {res["delta"]:g})')
     if not a.apply: return 0
-    exe = find_hermes(a.hermes)
-    if not exe:
-        print('hermes CLI not found (PATH, --hermes, HERMES_BIN, HERMES_HOME/bin): nothing written to Hermes.', file=sys.stderr); return 3
-    steps = plan(res, a.profile)
-    print(f'hermes: {exe}\nprofiles: {", ".join(a.profile)} · {len(steps)} settings' + (' · dry-run' if a.dry_run else ''))
-    root = hermes_root(a.hermes_home)
-    cur = {p: current_values(config_file(root, p), {k for q, k, _ in steps if q == p}) for p in a.profile} if root else {}
-    changed = 0
-    for p, key, val in steps:
-        old = cur.get(p, {}).get(key)
-        changed += old != val
-        print(f'  [{p}] {key}: ' + (f'{val} (unchanged)' if old == val else f'{old if old is not None else "(missing)"} -> {val}'))
-    print(f'{changed} change(s) out of {len(steps)}')
-    if a.dry_run: return 0
-    env = {**os.environ, 'HERMES_HOME': str(root)} if a.hermes_home and root else None   # targets the requested root, not the installed Hermes
-    code = apply_to_hermes(exe, steps, a.profile, run, env)
-    if code == 0: print('permanent: written to Hermes.')
-    return code
+    try: r = apply_selection(res, a.profile, a.hermes_home, a.hermes, a.dry_run, run)
+    except ApplyError as e: print(e, file=sys.stderr); return e.code
+    print(f'hermes: {r["hermes"]}\nprofiles: {", ".join(a.profile)} · {len(r["rows"])} settings' + (' · dry-run' if a.dry_run else ''))
+    for x in r['rows']:
+        print(f'  [{x["profile"]}] {x["key"]}: ' + (f'{x["value"]} (unchanged)' if not x['changed'] else f'{x["old"] if x["old"] is not None else "(missing)"} -> {x["value"]}'))
+    print(f'{r["changed"]} change(s) out of {len(r["rows"])}')
+    if r['applied']: print('permanent: written to Hermes.')
+    return 0
 
 
 def main(argv=None):
@@ -271,7 +291,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name in ('select', 'update'):
         s = sub.add_parser(name)
-        s.add_argument('--weights', help='JSON file exported by the page (default: default weights)')
+        s.add_argument('--weights', help='weights file (default: data/roster-weights.json if it exists, else the default weights)')
         s.add_argument('--data', help='data file (default: data.json for nous, data-<provider>.json otherwise)')
         s.add_argument('--provider', action='append', choices=sorted(catalog.PROVIDERS) + ['all'], help='models provider, repeatable or "all": all given providers are candidates (default: providers of the weights file, else nous)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
@@ -291,7 +311,7 @@ def main(argv=None):
     rf.add_argument('--out', help='output file (default: data/data.json for nous, data/data-<provider>.json otherwise); requires --provider')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
-    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: roster-weights.json)')
+    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
