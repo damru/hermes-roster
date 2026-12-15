@@ -1,0 +1,276 @@
+"""Selection engine: weighted quality, cost, aliases, auxiliary slots."""
+import math
+
+CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
+           NOTABLE=math.sqrt(2)*2.5, TOL=1.25, PHI=0.5)
+TORD = []
+ORDER = []
+DEFAULT_ALIASES = [('small', 25), ('medium', 40), ('deep', 50), ('frontier', 58)]
+CFG_VERSION = 2
+QF = ['Sx', 'P', 'Cd', 'Ag', 'V', 'Lc', 'Dm']
+NQ = len(QF)
+ECO, SAT = NQ, NQ+1
+import re
+PNAME = re.compile(r'^[a-z0-9][a-z0-9_-]{0,63}$')
+ANAME = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
+DEFAULT_AUX = ['vision', 'compression', 'skills_hub', 'approval', 'review', 'mcp', 'title_generation', 'memory_query_rewrite', 'tts_audio_tags', 'triage_specifier',
+               'kanban_decomposer', 'profile_describer', 'goal_judge', 'curator', 'monitor', 'background_review', 'moa_reference', 'moa_aggregator']
+GENERIC_AUX = [.2, .3, .2, .3, .75, 25, 40]
+
+
+def legacy_w(w, vis):
+    """[s, p, a, eco] -> [reasoning, preference, coding, agents, vision, long context, domains, eco]; vision replaces reasoning for the vision slot."""
+    return [0, w[1], 0, w[2], w[0], 0, 0, w[3]] if vis else [w[0], w[1], 0, w[2], 0, 0, 0, w[3]]
+
+
+def r6(x): return math.floor(x*1e6 + 0.5)/1e6
+def rd4(x): return math.floor(x*1e4 + 0.5)/1e4
+
+
+class Engine:
+    def __init__(self, data):
+        self.PW, self.AUX, self.M = dict(data['prof']), data['auxspec'], [dict(m) for m in data['models']]
+        self.set_aliases(DEFAULT_ALIASES)
+
+    def set_aliases(self, pairs):
+        """Alias ladder [(id, floor)]: updates TORD/ORDER/FLOORS (module state), recomputes each model's alias and the cost P75 per alias."""
+        l = sorted(pairs, key=lambda a: a[1])
+        TORD[:] = [a[0] for a in l]; ORDER[:] = TORD[::-1]
+        CFG['FLOORS'].clear(); CFG['FLOORS'].update(l)
+        for m in self.M:
+            m['tier'] = TORD[0]
+            for a, fl in l:
+                if m['score'] >= fl: m['tier'] = a
+        self.P75 = {}
+        for t in TORD:
+            cs = sorted(self.ceff(m, .75) for m in self.M if m['tier'] == t)
+            self.P75[t] = cs[math.floor(.75*(len(cs)-1))] if cs else None
+
+    # ---- briques ----
+    @staticmethod
+    def qtask(m, w):
+        num = den = 0
+        for x, f in zip(w, QF):
+            v = m.get(f)
+            if v is not None and x > 0: num += x*v; den += x
+        return num/den if den else None
+
+    @staticmethod
+    def ceff(m, r):
+        if m['free']: return max(CFG['PHI']*(r*m['lin'] + (1-r)*m['lout']), 0.10)
+        return max(r*m['pin'] + (1-r)*m['pout'], 0.10)
+
+    @staticmethod
+    def rawc(m, r): return 0 if m['free'] else r*m['pin'] + (1-r)*m['pout']
+
+    @staticmethod
+    def ef(c): return max(0, min(1, 1 - math.log(c/0.10)/math.log(600)))
+
+    @staticmethod
+    def dominated(e, ev):
+        return any(o is not e and o['q'] >= e['q'] and o['co'] <= e['co'] and (o['q'] > e['q'] or o['co'] < e['co'])
+                   and ((o['q']-e['q']) > CFG['NOTABLE'] or e['co'] > CFG['TOL']*o['co']) for o in ev)
+
+    @staticmethod
+    def plateau(top, ev):
+        return [e for e in ev if e is not top and (top['q']-e['q']) <= CFG['NOTABLE'] and e['co'] <= CFG['TOL']*top['co']]
+
+    def evaluate(self, pool, qfn, al, r, cap=None):
+        ev = []
+        for m in pool:
+            q = qfn(m)
+            if q is None: continue
+            co, qr = self.ceff(m, r), q
+            if cap is not None: q = min(q, cap)
+            ev.append(dict(m=m, q=q, qr=qr, co=co, raw=self.rawc(m, r), S=al*(q*CFG['QS'])/100 + (1-al)*self.ef(co)))
+        if not ev: return []
+        qmax = max(e['q'] for e in ev)
+        ev = [e for e in ev if qmax - e['q'] <= CFG['DMAX']]
+        ev = [e for e in ev if not self.dominated(e, ev)]
+        ev.sort(key=lambda e: -e['S'])
+        top = ev[0]
+        tie = sorted((e for e in ev if top['S'] - e['S'] < CFG['EPS']), key=lambda e: (e['raw'], e['m']['id']))
+        if len(tie) > 1:
+            t0 = tie[0]; ev.remove(t0); ev.insert(0, t0)
+        return ev
+
+    def tier_pool(self, t, qw):
+        i, out = TORD.index(t), []
+        for m in self.M:
+            q = self.qtask(m, qw)
+            if q is None or q < CFG['FLOORS'][t] - CFG['MD']: continue
+            ci = TORD.index(m['tier'])
+            if ci == i or (ci == i+1 and self.P75[t] is not None and self.ceff(m, .75) <= self.P75[t]) or ci == i-1: out.append(m)
+        return out
+
+    @staticmethod
+    def joint(evs, sep):
+        n = len(ORDER); f = [dict() for _ in ORDER]
+        for i in range(n-1, -1, -1):
+            for k, e in enumerate(evs[ORDER[i]]):
+                if i == n-1: f[i][k] = (r6(e['S']), None); continue
+                best = None
+                for k2, (val, _) in f[i+1].items():
+                    if e['q'] - evs[ORDER[i+1]][k2]['q'] >= sep:
+                        cand = r6(val + e['S'])
+                        if best is None or cand > best[0]: best = (cand, k2)
+                if best: f[i][k] = best
+        if not f[0]: return None
+        tstar = max(v[0] for v in f[0].values())
+        suf = [0]*(n+1)
+        for i in range(n-1, -1, -1): suf[i] = suf[i+1] + max(e['S'] for e in evs[ORDER[i]])
+        sols = []
+
+        def rec(i, prev, acc, chain):
+            if i == n: sols.append(list(chain)); return
+            for e in evs[ORDER[i]]:
+                if prev and prev['q'] - e['q'] < sep: continue
+                if acc + e['S'] + suf[i+1] < tstar - CFG['EPS']: continue
+                chain.append(e); rec(i+1, e, acc + e['S'], chain); chain.pop()
+        rec(0, None, 0, [])
+        ok = [c for c in sols if sum(e['S'] for e in c) >= tstar - CFG['EPS']]
+        if not ok: return None
+
+        def dom_count(c):
+            return sum(1 for i, e in enumerate(c) if any(o is not e and o['q'] >= e['q'] and o['raw'] <= e['raw']
+                                                         and (o['q'] > e['q'] or o['raw'] < e['raw']) for o in evs[ORDER[i]]))
+        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))  # min() keeps the first of equal candidates, like the JS
+        return dict(zip(ORDER, best))
+
+    # ---- calculs ----
+    def compute_profile(self, w, sep):
+        qw, al = w[:NQ], 1 - w[ECO]
+        evs = {t: self.evaluate(self.tier_pool(t, qw), lambda m: self.qtask(m, qw), al, .75) for t in ORDER}
+        ind = {t: (evs[t][0] if evs[t] else None) for t in ORDER}
+        chosen = self.joint(evs, sep) if sep > 0 and len(ORDER) > 1 and all(evs[t] for t in ORDER) else None
+        fail = sep > 0 and len(ORDER) > 1 and not chosen
+        if chosen:
+            for t in ORDER: evs[t] = [chosen[t]] + [e for e in evs[t] if e is not chosen[t]]
+        out = {}
+        for t in ORDER:
+            top = evs[t][0] if evs[t] else None
+            if not top: out[t] = None; continue
+            i = ind[t]
+            moved = 'same' if (i is None or top['m']['name'] == i['m']['name']) else ('up' if top['q'] > i['q'] else 'down')
+            out[t] = dict(m=top['m'], q=top['q'], co=top['co'], moved=moved, ind=dict(name=i['m']['name'], q=i['q']) if i else None, sepfail=fail)
+        return out
+
+    def compute_aux(self, slot, w):
+        sp = self.spec_of(slot); r, fl, qw, al = sp[4], sp[5], w[:NQ], 1 - w[ECO]
+
+        def ok(m):
+            if m['score'] < fl: return False
+            if slot == 'vision' and not m['vision']: return False
+            if slot in ('mcp', 'skills_hub', 'kanban_decomposer') and not m['tools']: return False
+            if slot == 'compression' and m['ctx'] < 128000: return False
+            if slot in ('approval', 'mcp') and m['free']: return False
+            return True
+        ev = self.evaluate([m for m in self.M if ok(m)], lambda m: self.qtask(m, qw), al, r, w[SAT])
+        if not ev: return None
+        top = ev[0]; plat = self.plateau(top, ev)
+        fb = next((e for e in plat if e['m']['prov'] != top['m']['prov']), None) or next((e for e in ev[1:] if e['m']['prov'] != top['m']['prov']), None)
+        return dict(m=top['m'], q=top['qr'], co=top['co'], fb=fb['m']['name'] if fb else None, fb_id=fb['m']['id'] if fb else None, fb_src=fb['m'].get('src') if fb else None)
+
+    def spec_of(self, id): return self.AUX.get(id, GENERIC_AUX)
+
+    @staticmethod
+    def lam_of(al):
+        """Quality points accepted in exchange for a price doubling, for the quality share al = 1 - economy."""
+        return 100*(1-al)/(al*math.log2(600)*CFG['QS'])
+
+    # ---- poids ----
+    def add_profiles(self, names):
+        """Uncalibrated Hermes profile: gets the weights of the "default" profile."""
+        for n in names:
+            if n not in self.PW: self.PW[n] = list(self.PW['default'])
+
+    def def_w(self, k, id):
+        if k == 'p':
+            s, p, a, al = self.PW[id]; q = s+p+a
+            return legacy_w([s/q*al, p/q*al, a/q*al, 1-al], False)
+        sp = self.spec_of(id)
+        return legacy_w(sp, id == 'vision') + [sp[6]]
+
+    def config_to_custom(self, cfg):
+        if not isinstance(cfg, dict): raise ValueError('config: JSON object expected')
+        if cfg.get('version') not in (CFG_VERSION, 1): raise ValueError(f'config: version {CFG_VERSION} expected')
+        hp = cfg.get('hermes_profiles')
+        if hp is not None:
+            if not isinstance(hp, list): raise ValueError('hermes_profiles: list expected')
+            for p in hp:
+                if not (isinstance(p, dict) and isinstance(p.get('name'), str) and PNAME.match(p['name'])): raise ValueError('hermes_profiles: invalid name')
+            self.add_profiles([p['name'] for p in hp])
+        delta = 3.5 if cfg.get('delta') is None else float(cfg['delta'])
+        if not 0 <= delta <= 6: raise ValueError('delta out of range 0..6')
+        custom = {}
+        aux_list = list(DEFAULT_AUX)
+        if cfg.get('aux') is not None:
+            if not isinstance(cfg['aux'], dict): raise ValueError('aux: object expected')
+            aux_list = list(cfg['aux'])
+        for kind, section, known in (('p', cfg.get('profiles'), self.PW), ('a', cfg.get('aux'), None)):
+            for id, e in (section or {}).items():
+                if (id not in known) if kind == 'p' else not ANAME.match(id): raise ValueError(('unknown profile: ' if kind == 'p' else 'invalid slot name: ') + id)
+                w = e.get('weights') if isinstance(e, dict) else None
+                good = lambda w: isinstance(w, list) and not any(isinstance(x, bool) or not isinstance(x, (int, float)) or not x >= 0 for x in w)
+                if cfg.get('version') == 1 and good(w) and len(w) == 4: w = legacy_w(w, kind == 'a' and id == 'vision')
+                if not good(w) or len(w) != NQ+1: raise ValueError(f'{id}: weights = {NQ+1} numbers >= 0')
+                s = sum(w)
+                if s <= 0: raise ValueError(f'{id}: weights sum to zero')
+                if w[ECO]/s > 0.95 or (s-w[ECO])/s < 0.05: raise ValueError(f'{id}: economy weight out of range 0..0.95')
+                n = [x/s for x in w]
+                if kind == 'a':
+                    sat = self.spec_of(id)[6] if e.get('sat') is None else float(e['sat'])
+                    if not 25 <= sat <= 60: raise ValueError(f'{id}: sat out of range 25..60')
+                    n.append(sat)
+                d = self.def_w(kind, id)
+                if any(abs(x-y) > 0.0005 for x, y in zip(n, d)): custom[f'{kind}:{id}'] = n
+        alias_list, has_free = list(DEFAULT_ALIASES), True
+        if cfg.get('aliases') is not None:
+            if not isinstance(cfg['aliases'], dict): raise ValueError('aliases: object expected')
+            has_free, alias_list = 'free' in cfg['aliases'], []
+            for id, e in cfg['aliases'].items():
+                if not ANAME.match(id): raise ValueError(f'invalid alias: {id}')
+                if id == 'free': continue
+                fl = e.get('floor') if isinstance(e, dict) else None
+                if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not 0 <= fl <= 100: raise ValueError(f'{id}: floor = number 0..100')
+                if any(f == fl for _, f in alias_list): raise ValueError(f'{id}: floor already taken')
+                alias_list.append((id, fl))
+        return custom, delta, aux_list, alias_list, has_free
+
+    def custom_to_config(self, custom, delta, hp, aux_list, aliases):
+        """Canonical weights file (version 2) built from the custom weights; the full list of slots and aliases is written out."""
+        alias_list, has_free = aliases
+        c = dict(version=CFG_VERSION, delta=float(delta), aliases={}, profiles={}, aux={})
+        if has_free: c['aliases']['free'] = {}
+        for a, fl in sorted(alias_list, key=lambda x: x[1]): c['aliases'][a] = {'floor': fl}
+        if hp: c['hermes_profiles'] = hp
+        for key in sorted(custom):
+            k, id = key.split(':', 1)
+            if k == 'p': c['profiles'][id] = {'weights': [rd4(x) for x in custom[key][:NQ+1]]}
+        for id in aux_list:
+            w = custom.get('a:'+id) or self.def_w('a', id)
+            c['aux'][id] = {'weights': [rd4(x) for x in w[:NQ+1]], 'sat': round(w[SAT])}
+        return c
+
+    def best_free(self, w):
+        best = None
+        for m in self.M:
+            if not m['free']: continue
+            q = self.qtask(m, w[:NQ])
+            if q is not None and (best is None or q > best[1]): best = (m, q)
+        return dict(id=best[0]['id'], src=best[0].get('src'), name=best[0]['name'], free=True, q=rd4(best[1]), cost=rd4(self.ceff(best[0], .75))) if best else None
+
+    def run_selection(self, cfg):
+        custom, delta, aux_list, alias_list, has_free = self.config_to_custom(cfg or {'version': CFG_VERSION})
+        self.set_aliases(alias_list)
+        W = lambda k, id: custom.get(f'{k}:{id}') or self.def_w(k, id)
+        card = lambda e: dict(id=e['m']['id'], src=e['m'].get('src'), name=e['m']['name'], free=bool(e['m']['free']), q=rd4(e['q']), cost=rd4(e['co']))
+        out = dict(delta=delta, aliases=(['free'] if has_free else []) + list(TORD), profiles={}, auxiliary={}, customized=list(custom))
+        for id in self.PW:
+            r = self.compute_profile(W('p', id), delta)
+            out['profiles'][id] = {t: (dict(card(r[t]), moved=r[t]['moved']) if r[t] else None) for t in ORDER}
+            if has_free: out['profiles'][id]['free'] = self.best_free(W('p', id))
+        for id in aux_list:
+            r = self.compute_aux(id, W('a', id))
+            out['auxiliary'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src']) if r else None
+        return out

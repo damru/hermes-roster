@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""roster: incumbents per profile/alias and per auxiliary slot, from data.json + a weights file.
+
+Two save levels:
+  live        (default) `update` writes live.json (weights + selection). Temporary, does not touch Hermes.
+  permanent   `update --apply` also writes to Hermes via `hermes config set`, only if the hermes CLI
+              is detected: auxiliary.<slot>.{provider,model} and model_aliases.<alias>.{provider,model}.
+
+  select    computes and prints (json | hermes), writes nothing.
+  refresh   rebuilds data-<provider>.json (Nous or OpenRouter catalog + LLM-Stats scores)
+  profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
+            A profile missing from data.json gets the weights of the default profile.
+"""
+import argparse, json, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+DATA = Path(__file__).resolve().parent.parent/'data'
+from engine import Engine
+import catalog
+
+SKIP_SLOTS = {'web_extract'}                 # no longer an auxiliary LLM in Hermes (hermes_cli/config_defaults.py)
+
+
+def find_hermes(explicit=None):
+    cands = [explicit, os.environ.get('HERMES_BIN'), shutil.which('hermes')]
+    homes = [os.environ.get('HERMES_HOME'), os.environ.get('LOCALAPPDATA') and Path(os.environ['LOCALAPPDATA'])/'hermes', Path.home()/'.hermes']
+    for h in filter(None, homes):
+        for n in ('hermes.exe', 'hermes'): cands.append(Path(h)/'bin'/n)
+    for c in filter(None, cands):
+        if Path(c).is_file(): return str(c)
+    return None
+
+
+def hermes_root(explicit=None):
+    """Hermes root: --hermes-home, HERMES_HOME, %LOCALAPPDATA%/hermes, ~/.hermes (the one with a config.yaml first)."""
+    homes = [Path(h) for h in (explicit, os.environ.get('HERMES_HOME'),
+             os.environ.get('LOCALAPPDATA') and Path(os.environ['LOCALAPPDATA'])/'hermes', Path.home()/'.hermes') if h]
+    return next((h for h in homes if (h/'config.yaml').is_file()), next((h for h in homes if h.is_dir()), None))
+
+
+def describe(d):
+    """Profile description: `description:` from profile.yaml, else the first paragraph of SOUL.md (200 chars max)."""
+    y = d/'profile.yaml'
+    if y.is_file():
+        m = re.search(r'^description:[ \t]*(.*(?:\n[ \t]+\S.*)*)', y.read_text(encoding='utf-8', errors='replace'), re.M)   # + continuation lines
+        txt = re.sub(r'^[>|][+-]?\s*', '', ' '.join(m.group(1).split())).strip('"\'') if m else ''
+        if txt: return txt[:200]
+    soul = d/'SOUL.md'
+    if soul.is_file():
+        for para in re.split(r'\n\s*\n', soul.read_text(encoding='utf-8', errors='replace')):
+            para = ' '.join(l for l in para.splitlines() if not l.lstrip().startswith('#')).strip()
+            if para: return para[:200]
+    return ''
+
+
+def discover_profiles(root):
+    if not root: return []
+    out = [{'name': 'default', 'description': describe(root)}] if root.is_dir() else []
+    pdir = root/'profiles'
+    for d in sorted(pdir.iterdir()) if pdir.is_dir() else []:
+        if d.is_dir() and re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', d.name): out.append({'name': d.name, 'description': describe(d)})
+    return out
+
+
+def discover_aux(root):
+    """`auxiliary.<slot>` keys of the default profile's config.yaml (file order). Read-only."""
+    f = root and Path(root)/'config.yaml'
+    if not (f and f.is_file()): return []
+    out, inside = [], False
+    for line in f.read_text(encoding='utf-8', errors='replace').splitlines():
+        if re.match(r'^\S', line) and not line.startswith('#'): inside = line.startswith('auxiliary:')
+        m = inside and re.match(r'^  ([a-z][a-z0-9_]{0,63}):', line)
+        if m and m.group(1) not in out: out.append(m.group(1))
+    return out
+
+
+def pick_providers(v):
+    """'nous', ['nous', 'openrouter'] or 'all' -> list of known providers, without duplicates, in catalog order."""
+    v = [v] if isinstance(v, str) else list(v)
+    if 'all' in v: return list(catalog.PROVIDERS)
+    bad = [k for k in v if k not in catalog.PROVIDERS]
+    if bad or not v: raise ValueError('unknown provider: ' + ', '.join(bad or ['(empty list)']))
+    return [k for k in catalog.PROVIDERS if k in v]
+
+
+def hermes_provider(r):
+    return catalog.PROVIDERS[r['src']]['hermes']
+
+
+def data_path(provider, explicit=None):
+    return Path(explicit) if explicit else DATA/('data.json' if provider == 'nous' else f'data-{provider}.json')
+
+
+def merged_data(providers, explicit=None):
+    """Merged data of the given providers (each model carries its provider in `src`)."""
+    return catalog.merge([(k, json.loads(data_path(k, explicit).read_text(encoding='utf-8'))) for k in providers])
+
+
+def load(a, extra=(), aux=()):
+    cfg = json.loads(Path(a.weights).read_text(encoding='utf-8')) if a.weights else {'version': 1}
+    providers = pick_providers(a.provider or cfg.get('providers') or cfg.get('provider') or ['nous'])
+    data = merged_data(providers, a.data if len(providers) == 1 else None)
+    if a.delta is not None: cfg['delta'] = a.delta
+    eng = Engine(data)
+    eng.add_profiles(extra)
+    if aux and cfg.get('aux') is None:
+        cfg['aux'] = {k: {'weights': eng.def_w('a', k)[:8], 'sat': eng.def_w('a', k)[8]} for k in aux}
+    cfg.pop('provider', None)
+    cfg['providers'] = providers
+    return cfg, eng.run_selection(cfg)
+
+
+def fragment(res):
+    out = [f"# generated by roster.py, minimum gap {res['delta']:g}", 'auxiliary:']
+    for slot, r in res['auxiliary'].items():
+        if slot not in SKIP_SLOTS and r:
+            out += [f'  {slot}:', f'    provider: {hermes_provider(r)}', f"    model: {r['id']}"]
+            if r.get('fallback_id'): out += ['    fallback_chain:', f"      - provider: {catalog.PROVIDERS[r['fallback_src']]['hermes']}", f"        model: {r['fallback_id']}"]
+    for p, t in res['profiles'].items():
+        out += ['', f'# profile {p}', 'model_aliases:']
+        for tier in res['aliases']:
+            if t.get(tier): out += [f'  {tier}:', f'    model: {t[tier]["id"]}', f'    provider: {hermes_provider(t[tier])}']
+    return '\n'.join(out)
+
+
+def chain(r):
+    """JSON value of fallback_chain (a list read as YAML by `hermes config set`)."""
+    return json.dumps([{'provider': catalog.PROVIDERS[r['fallback_src']]['hermes'], 'model': r['fallback_id']}])
+
+
+def plan(res, profiles):
+    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots. Aliases removed from the config are not deleted from Hermes."""
+    out = []
+    for p in profiles:
+        if p not in res['profiles']: raise ValueError(f'unknown profile: {p}')
+        for tier in res['aliases']:
+            r = res['profiles'][p].get(tier)
+            if r: out += [(p, f'model_aliases.{tier}.model', r['id']), (p, f'model_aliases.{tier}.provider', hermes_provider(r))]
+        for slot, r in res['auxiliary'].items():
+            if r and slot not in SKIP_SLOTS:
+                out += [(p, f'auxiliary.{slot}.model', r['id']), (p, f'auxiliary.{slot}.provider', hermes_provider(r))]
+                if r.get('fallback_id'): out.append((p, f'auxiliary.{slot}.fallback_chain', chain(r)))
+    return out
+
+
+def config_file(root, profile):
+    return (root if profile == 'default' else root/'profiles'/profile)/'config.yaml'
+
+
+def current_values(path, keys):
+    """Current values (dotted keys, 3 levels max) read from a config.yaml, without a YAML dependency. Read-only."""
+    if not path.is_file(): return {}
+    stack, out = [], {}
+    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+        m = re.match(r'^(\s*)([A-Za-z0-9_.-]+):[ \t]*(.*?)\s*$', line)
+        if not m or m.group(3).startswith('#'): continue
+        ind = len(m.group(1)); stack = [(i, k) for i, k in stack if i < ind]
+        v = m.group(3).split(' #')[0].strip().strip('"\'')
+        key = '.'.join([k for _, k in stack] + [m.group(2)])
+        if v == '': stack.append((ind, m.group(2)))
+        elif key in keys: out[key] = v
+    return out
+
+
+def hcmd(exe, profile, *args):
+    return [exe] + (['-p', profile] if profile != 'default' else []) + ['config', *args]
+
+
+def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None):
+    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns an exit code."""
+    for p in profiles:
+        r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
+        lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
+        path = Path(lines[-1]) if lines else None
+        if not (path and path.is_file()):
+            print(f'config not found for {p}: aborting, nothing written.', file=sys.stderr); return 4
+        bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
+        shutil.copy2(path, bak); print(f'backup: {bak}')
+    for p, key, val in steps:
+        r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
+        if r.returncode:
+            print(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', file=sys.stderr); return 5
+    return 0
+
+
+def cmd_select(a):
+    _, res = load(a)
+    print(json.dumps(res, indent=2, ensure_ascii=False) if a.format == 'json' else fragment(res))
+    return 0
+
+
+def cmd_serve(a):
+    """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
+    import server
+    here = Path(__file__).parent
+    root = hermes_root(a.hermes_home)
+    info = lambda: {'detected': bool(find_hermes()), 'profiles': discover_profiles(root), 'aux': discover_aux(root)}
+    api = server.Api(merged_data, info, pick_providers, a.weights or DATA/'roster-weights.json', here/'roster.html')
+    server.serve(api, a.port)
+    return 0
+
+
+def refresh_provider(a, provider, base):
+    """Rebuilds data-<provider>.json from the provider catalog (API or --catalog-file) and the LLM-Stats scores."""
+    p = catalog.PROVIDERS[provider]
+    if a.catalog_file: cat = json.loads(Path(a.catalog_file).read_text(encoding='utf-8'))
+    else:
+        key = os.environ.get(p['key_env'])
+        print(f"GET {p['url']} " + ('with key' if key else f"without key ({p['key_env']} not set)"))
+        cat = catalog.fetch(provider, key)
+    d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'), base['prof'], base['auxspec'])
+    out = data_path(provider, a.out)
+    out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
+    print(f"{out}: {d['n_scored']} models scored out of {d['n_nous']} entries ({', '.join(f'{k} {v}' for k, v in d['log'].items())})")
+
+
+def cmd_refresh(a):
+    """Refreshes the given provider, or every known provider when --provider is omitted. A failing provider does not stop the others; exit code 1 if any failed."""
+    if not a.provider and (a.catalog_file or a.out):
+        print('--catalog-file and --out need --provider', file=sys.stderr); return 2
+    base = json.loads(data_path('nous').read_text(encoding='utf-8'))
+    failed = []
+    for provider in ([a.provider] if a.provider else sorted(catalog.PROVIDERS)):
+        try: refresh_provider(a, provider, base)
+        except Exception as e: failed.append(provider); print(f'{provider}: refresh failed: {e}', file=sys.stderr)
+    return 1 if failed else 0
+
+
+def cmd_profiles(a):
+    found = discover_profiles(hermes_root(a.hermes_home))
+    if not found: print('no Hermes profile detected (--hermes-home?)', file=sys.stderr); return 3
+    txt = json.dumps({'version': 1, 'hermes_profiles': found, 'hermes_aux': discover_aux(hermes_root(a.hermes_home))}, indent=2, ensure_ascii=False)
+    if a.out: Path(a.out).write_text(txt, encoding='utf-8'); print(f'{len(found)} profile(s) -> {a.out}')
+    else: print(txt)
+    return 0
+
+
+def cmd_update(a, run=subprocess.run):
+    found = discover_profiles(hermes_root(a.hermes_home))
+    if a.all and not found: print('--all: no Hermes profile detected (--hermes-home?)', file=sys.stderr); return 3
+    if a.all: a.profile = [p['name'] for p in found]
+    cfg, res = load(a, [p['name'] for p in found] + a.profile, discover_aux(hermes_root(a.hermes_home)))
+    if found: cfg['hermes_profiles'] = found
+    live = Path(a.live_file)
+    live.write_text(json.dumps({'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'config': cfg, 'selection': res}, indent=2, ensure_ascii=False), encoding='utf-8')
+    print(f'live: {live} ({len(res["customized"])} customized entity(ies), gap {res["delta"]:g})')
+    if not a.apply: return 0
+    exe = find_hermes(a.hermes)
+    if not exe:
+        print('hermes CLI not found (PATH, --hermes, HERMES_BIN, HERMES_HOME/bin): nothing written to Hermes.', file=sys.stderr); return 3
+    steps = plan(res, a.profile)
+    print(f'hermes: {exe}\nprofiles: {", ".join(a.profile)} · {len(steps)} settings' + (' · dry-run' if a.dry_run else ''))
+    root = hermes_root(a.hermes_home)
+    cur = {p: current_values(config_file(root, p), {k for q, k, _ in steps if q == p}) for p in a.profile} if root else {}
+    changed = 0
+    for p, key, val in steps:
+        old = cur.get(p, {}).get(key)
+        changed += old != val
+        print(f'  [{p}] {key}: ' + (f'{val} (unchanged)' if old == val else f'{old if old is not None else "(missing)"} -> {val}'))
+    print(f'{changed} change(s) out of {len(steps)}')
+    if a.dry_run: return 0
+    env = {**os.environ, 'HERMES_HOME': str(root)} if a.hermes_home and root else None   # targets the requested root, not the installed Hermes
+    code = apply_to_hermes(exe, steps, a.profile, run, env)
+    if code == 0: print('permanent: written to Hermes.')
+    return code
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    for name in ('select', 'update'):
+        s = sub.add_parser(name)
+        s.add_argument('--weights', help='JSON file exported by the page (default: default weights)')
+        s.add_argument('--data', help='data file (default: data.json for nous, data-<provider>.json otherwise)')
+        s.add_argument('--provider', action='append', choices=sorted(catalog.PROVIDERS) + ['all'], help='models provider, repeatable or "all": all given providers are candidates (default: providers of the weights file, else nous)')
+        s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
+        if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
+        else:
+            s.add_argument('--live-file', default=str(DATA/'live.json'))
+            s.add_argument('--apply', action='store_true', help='permanent save into Hermes (if the CLI is detected)')
+            s.add_argument('--dry-run', action='store_true', help='with --apply: print without writing to Hermes')
+            s.add_argument('--profile', action='append', help='target Hermes profile (repeatable, default: default)')
+            s.add_argument('--all', action='store_true', help='all profiles at once')
+            s.add_argument('--hermes', help='path to the hermes CLI')
+            s.add_argument('--hermes-home', help='Hermes root (default: detected)')
+    rf = sub.add_parser('refresh', help='rebuild the catalog of one provider, or of all providers when --provider is omitted')
+    rf.add_argument('--provider', choices=sorted(catalog.PROVIDERS), help='provider to refresh (default: all providers)')
+    rf.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='LLM-Stats scores (name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health)')
+    rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires --provider')
+    rf.add_argument('--out', help='output file (default: data/data.json for nous, data/data-<provider>.json otherwise); requires --provider')
+    sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
+    sv.add_argument('--port', type=int, default=8765)
+    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: roster-weights.json)')
+    sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
+    pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
+    a = ap.parse_args(argv)
+    if a.cmd == 'update': a.profile = a.profile or ['default']
+    try:
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve}[a.cmd](a)
+    except (ValueError, OSError, json.JSONDecodeError) as e:
+        print(f'error: {e}', file=sys.stderr); return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
