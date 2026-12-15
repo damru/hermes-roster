@@ -395,7 +395,7 @@ def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None
 
     def write(profile):
         mine = [x for x in steps if x[0] == profile]
-        if yaml_mod and _apply_direct(paths[profile], mine, yaml_mod):
+        if _apply_direct(paths[profile], mine, None):
             tick(len(mine))
             return
         print(f'direct write unsupported for {profile}, falling back to hermes config set', file=sys.stderr)
