@@ -216,18 +216,141 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-BATCH = """
-import json, sys
-from hermes_cli import config as c
-if c.is_managed(): sys.exit('Hermes configuration is managed')
-path = c.get_config_path()
-cfg = c.require_readable_config_before_write(path)
-for key, val in json.load(sys.stdin):
-    c._exit_if_key_managed(key, 'set')
-    v = c._coerce_config_set_value(key, val)
-    c._set_nested(cfg, c._guard_section_overwrite(key, v, cfg, False), v)
-c._write_user_config(path, cfg)
-"""
+def _yaml_fmt(value):
+    """YAML flow scalar/collection from a Python value (JSON is a YAML subset)."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _yaml_parse_block(lines, start, end, indent):
+    """Parse a block mapping at `indent` into {key: node}."""
+    entries = {}
+    i = start
+    while i < end:
+        raw = lines[i]
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('#'):
+            i += 1
+            continue
+        ind = len(raw) - len(raw.lstrip(' '))
+        if ind != indent:
+            break
+        m = re.match(r'^([^:#][^:]*?):(?:[ \t]*(.*))?$', stripped)
+        if not m:
+            i += 1
+            continue
+        key = m.group(1).strip().strip('"\'')
+        rest = (m.group(2) or '').strip()
+        comment = None
+        if ' #' in rest:
+            cut = rest.index(' #')
+            comment, rest = rest[cut:], rest[:cut].rstrip()
+        if rest == '':
+            j = i + 1
+            while j < end:
+                s2 = lines[j].strip()
+                if not s2 or s2.startswith('#'):
+                    j += 1
+                    continue
+                if len(lines[j]) - len(lines[j].lstrip(' ')) <= indent:
+                    break
+                j += 1
+            child_indent = None
+            for k in range(i + 1, j):
+                s3 = lines[k].strip()
+                if not s3 or s3.startswith('#'):
+                    continue
+                child_indent = len(lines[k]) - len(lines[k].lstrip(' '))
+                break
+            is_seq = bool(re.match(r'^-\s', lines[i + 1].strip())) if j > i + 1 else False
+            node = {'key': key, 'indent': indent, 'start': i, 'end': j,
+                    'kind': 'seq' if is_seq else 'block', 'children': None,
+                    'value': None, 'comment': comment}
+            if not is_seq:
+                node['children'] = _yaml_parse_block(lines, i + 1, j, child_indent or indent + 2)
+            entries[key] = node
+            i = j
+            continue
+        entries[key] = {'key': key, 'indent': indent, 'start': i, 'end': i + 1,
+                        'kind': 'flow' if rest.startswith(('[', '{')) else 'scalar',
+                        'children': None, 'value': rest, 'comment': comment}
+        i += 1
+    return entries
+
+
+def _yaml_get(tree, key):
+    node = tree
+    for seg in key.split('.'):
+        if not isinstance(node, dict) or seg not in node:
+            return None
+        node = node[seg]
+    return node
+
+
+def _yaml_set_text(text, key, value):
+    """Set a dotted key in a YAML document in place, preserving comments and
+    formatting of every other line. Returns the new text, or None when the
+    path crosses a sequence or a mapping would be replaced by a scalar."""
+    segments = key.split('.')
+    lines = text.splitlines(keepends=True)
+    if not any(l.strip() for l in lines):
+        return f"{key}: {_yaml_fmt(value)}\n"
+
+    def parse():
+        return _yaml_parse_block(lines, 0, len(lines), 0)
+
+    def insert_at_of(node):
+        return max((c['end'] for c in node.values() if c['kind'] != 'seq'), default=len(lines))
+
+    node = parse()
+    cur_indent, cur_end = 0, len(lines)
+    for i, seg in enumerate(segments[:-1]):
+        if seg in node and node[seg]['kind'] == 'seq':
+            return None
+        if seg in node and node[seg]['kind'] == 'block':
+            child = node[seg]
+            node = child['children']
+            cur_indent, cur_end = child['indent'], child['end']
+            continue
+        lines.insert(insert_at_of(node), f"{' ' * (cur_indent + 2)}{seg}:\n")
+        root = parse()
+        n = root
+        for p in segments[:i + 1]:
+            n = n[p]
+        node = n['children']
+        cur_indent, cur_end = n['indent'], n['end']
+    last = segments[-1]
+    if last in node:
+        target = node[last]
+        if target['kind'] in ('block', 'seq') and not isinstance(value, (list, dict)):
+            return None
+        new_line = f"{' ' * target['indent']}{target['key']}: {_yaml_fmt(value)}"
+        if target['comment']:
+            new_line += target['comment']
+        lines[target['start']:target['end']] = [new_line + '\n']
+        return ''.join(lines)
+    lines.insert(insert_at_of(node), f"{' ' * (cur_indent + 2)}{last}: {_yaml_fmt(value)}\n")
+    return ''.join(lines)
+
+
+def _apply_direct(path, steps, yaml_mod):
+    """Rewrite a config.yaml with the settings, in place, atomically, then
+    verify the result by parsing it. False when a path is unsupported."""
+    try:
+        text = path.read_text(encoding='utf-8')
+        for key, val in steps:
+            text = _yaml_set_text(text, key, val)
+            if text is None:
+                return False
+        data = yaml_mod.safe_load(text) or {}
+        for key, val in steps:
+            if _yaml_get(data, key) != val:
+                return False
+        tmp = path.with_name(path.name + '.tmp')
+        tmp.write_text(text, encoding='utf-8')
+        os.replace(tmp, path)
+        return True
+    except Exception:
+        return False
 
 
 PYTHONS = {}
@@ -253,42 +376,58 @@ def hermes_python(exe, run=run_quiet):
     return None
 
 
-def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None, py=...):
+def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None):
     """Backs up each config.yaml, then writes the settings.
 
-    Fast path: one process per profile, started with Hermes's own interpreter, applies every setting with Hermes's config functions and writes the file once (atomically). If it fails, nothing was written and the settings go through one `hermes config set` each, in order. Profiles run in parallel (one file each); concurrent writers on a single file would lose updates. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written.
+    Fast path: every setting of a profile is written directly into its
+    config.yaml (line-preserving edit, atomic replace, verified by re-parsing),
+    so a write costs one process per profile instead of one `hermes config set`
+    per setting. When a path crosses a sequence or a mapping would be replaced
+    by a scalar, that profile falls back to one `hermes config set` per setting.
+    Profiles run in parallel (one file each); concurrent writers on a single
+    file would lose updates. Returns [{profile, path, backup}]; raises
+    ApplyError. `progress(done, total)` is called as settings are written.
     """
-    py = hermes_python(exe, run) if py is ... else py
     files = []
+    try:
+        import yaml as yaml_mod
+    except ImportError:
+        yaml_mod = None
+    # One resolution pass: the profiles directory next to the default config
+    # (HERMES_HOME or ~/.hermes); a profile missing there falls back to the CLI.
+    bases = [b for b in (os.environ.get('HERMES_HOME'), str(Path.home() / '.hermes')) if b]
+    base = next((Path(b) / 'profiles' for b in bases
+                 if all((Path(b) / 'profiles' / f'{p}/config.yaml').is_file() for p in profiles)), None)
     for p in profiles:
-        r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
-        lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
-        path = Path(lines[-1]) if lines else None
+        path = (base / p / 'config.yaml') if base else None
+        if not (path and path.is_file()):
+            r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
+            lines = r.stdout.strip().splitlines() if r.returncode == 0 else []
+            path = Path(lines[-1]) if lines else None
         if not (path and path.is_file()): raise ApplyError(f'config not found for {p}: aborting, nothing written.', 4)
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
-    homes = {f['profile']: str(Path(f['path']).parent) for f in files}
     lock, done = threading.Lock(), [0]
+    try:
+        import yaml as yaml_mod
+    except ImportError:
+        yaml_mod = None
+    paths = {f['profile']: Path(f['path']) for f in files}
 
     def tick(n):
         with lock:
             done[0] += n
             if progress: progress(done[0], len(steps))
 
-    def batch(profile, mine):
-        if not py: return False
-        benv = {**(env or os.environ), 'HERMES_HOME': homes[profile], 'PYTHONUTF8': '1'}
-        r = run([py, '-c', BATCH], input=json.dumps([[k, v] for _, k, v in mine]), capture_output=True, text=True, env=benv)
-        if r.returncode == 0: tick(len(mine))
-        else: print(f'batch write failed for {profile}, falling back to hermes config set: {(r.stderr or r.stdout).strip()[-300:]}', file=sys.stderr)
-        return r.returncode == 0
-
     def write(profile):
         mine = [x for x in steps if x[0] == profile]
-        if batch(profile, mine): return
+        if yaml_mod and _apply_direct(paths[profile], mine, yaml_mod):
+            tick(len(mine))
+            return
+        print(f'direct write unsupported for {profile}, falling back to hermes config set', file=sys.stderr)
         for p, key, val in mine:
-            r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
+            r = run(hcmd(exe, p, 'set', key, val if isinstance(val, str) else json.dumps(val)), capture_output=True, text=True, env=env)
             if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
             tick(1)
 
@@ -379,7 +518,7 @@ def cmd_serve(a):
     info = lambda: {'detected': bool(find_hermes()), 'profiles': discover_profiles(root), 'aux': discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
     api = server.Api(merged_data, info, pick_providers, a.weights or WEIGHTS, here/'roster.html', apply)
-    server.serve(api, a.port)
+    server.serve(api, a.port, a.host, a.lan)
     return 0
 
 
@@ -489,6 +628,8 @@ def main(argv=None):
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
+    sv.add_argument('--host', default='127.0.0.1', help='interface to bind (default: 127.0.0.1)')
+    sv.add_argument('--lan', action='store_true', help='listen on all interfaces, allowing this machine addresses')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
     rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')
