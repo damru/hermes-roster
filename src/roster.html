@@ -40,7 +40,7 @@ h1{font:200 clamp(44px,8vw,88px)/1 var(--head);letter-spacing:-.5px;margin:0 0 1
 h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink);text-wrap:balance}
 .sub{color:var(--muted);margin:0 0 18px;max-width:70ch;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 12px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
+.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
 .ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
 .seg{display:inline-flex;border-radius:2px;overflow:hidden;background:var(--on-bg-soft);padding:2px;gap:2px}
 .seg button{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border:0;border-radius:2px;background:transparent;color:var(--on-bg);cursor:pointer}
@@ -88,6 +88,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .tile.warn .big{color:var(--free)}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+#p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
 .help::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
