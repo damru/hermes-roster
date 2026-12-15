@@ -44,6 +44,11 @@ calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
 sets = [c for c in calls if c[-4:-3] == ['set'] or 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*5+3*18, (len(sets), calls[:3])
 assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
+ticks = []
+steps = [('default', 'a.%d' % i, 'v') for i in range(4)] + [('ada', 'b.%d' % i, 'v') for i in range(4)]
+calls.clear(); h.apply_to_hermes('X.exe', steps, ['default', 'ada'], fake, None, lambda d, t: ticks.append((d, t)))
+assert sorted(ticks) == [(i, 8) for i in range(1, 9)], ticks
+order = [c[-2] for c in calls if 'set' in c and '-p' not in c]; assert order == ['a.%d' % i for i in range(4)], order
 # 3b. --all: every detected profile
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--all'] + H); assert code == 0 and 'profiles: default, ada, newbie' in out and 'model_aliases.deep.model' in out, out
 _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None))

@@ -11,7 +11,8 @@ Two save levels:
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
             A profile missing from data.json gets the weights of the default profile.
 """
-import argparse, json, os, re, shutil, subprocess, sys, time
+import argparse, json, os, re, shutil, subprocess, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -178,7 +179,7 @@ class ApplyError(RuntimeError):
 
 
 def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress=None):
-    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
+    """Backs up each config.yaml, then runs the `hermes config set` commands: profiles in parallel (one file each), the settings of a profile in order (concurrent writes to one file would lose updates). Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
     files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
@@ -188,10 +189,18 @@ def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
-    for i, (p, key, val) in enumerate(steps, 1):
-        r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
-        if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
-        if progress: progress(i, len(steps))
+    lock, done = threading.Lock(), [0]
+
+    def write(profile):
+        for p, key, val in (x for x in steps if x[0] == profile):
+            r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
+            if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
+            with lock:
+                done[0] += 1
+                if progress: progress(done[0], len(steps))
+
+    with ThreadPoolExecutor(max_workers=max(len(profiles), 1)) as pool:
+        for f in [pool.submit(write, p) for p in profiles]: f.result()
     return files
 
 
