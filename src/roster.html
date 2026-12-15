@@ -142,10 +142,8 @@ tr.clickable{cursor:pointer}
 #savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
 .ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
+.controls #save{background:var(--paper);color:#14143a;border-color:var(--paper);font-weight:700}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
-#savefab{position:fixed;top:12px;right:16px;z-index:40}
-#savefab .btn{background:var(--paper);color:#14143a;border-color:var(--paper);box-shadow:0 4px 16px rgba(0,0,0,.45);min-height:40px;font-weight:700}
-@media (min-width:1260px){#savefab{right:412px}}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
@@ -204,7 +202,6 @@ dialog h2{margin:0}
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
-  <div id="savefab"><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   <header class="hero"><h1>Hermes Roster</h1>
   <p class="sub" id="herosub"></p></header>
 
@@ -216,6 +213,7 @@ dialog h2{margin:0}
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
     <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
+    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   </div>
 
   <div class="tiles" id="tiles"></div>
