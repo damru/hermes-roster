@@ -166,6 +166,12 @@ def current_values(path, keys):
     return out
 
 
+def run_quiet(cmd, **kw):
+    """subprocess.run that never opens a console window on Windows: a background server has no console, so every hermes.exe call would otherwise pop one."""
+    if os.name == 'nt': kw['creationflags'] = kw.get('creationflags', 0) | subprocess.CREATE_NO_WINDOW
+    return subprocess.run(cmd, **kw)
+
+
 def hcmd(exe, profile, *args):
     return [exe] + (['-p', profile] if profile != 'default' else []) + ['config', *args]
 
@@ -178,7 +184,7 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress=None):
+def apply_to_hermes(exe, steps, profiles, run=run_quiet, env=None, progress=None):
     """Backs up each config.yaml, then runs the `hermes config set` commands: profiles in parallel (one file each), the settings of a profile in order (concurrent writes to one file would lose updates). Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
     files = []
     for p in profiles:
@@ -204,7 +210,7 @@ def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress
     return files
 
 
-def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=subprocess.run, progress=None):
+def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=run_quiet, progress=None):
     """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it through the hermes CLI.
 
     Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only when written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
@@ -317,7 +323,7 @@ def cmd_profiles(a):
     return 0
 
 
-def cmd_update(a, run=subprocess.run):
+def cmd_update(a, run=run_quiet):
     found = discover_profiles(hermes_root(a.hermes_home))
     if a.all and not found: print('--all: no Hermes profile detected (--hermes-home?)', file=sys.stderr); return 3
     if a.all: a.profile = [p['name'] for p in found]

@@ -112,3 +112,11 @@ assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port
 assert h.cmd_stop(None) == 0
 h.PIDFILE, h.LOGFILE = pf, lf
 print('ok background')
+
+seen = {}
+real_run, h.subprocess.run = h.subprocess.run, lambda cmd, **kw: seen.update(kw) or R()
+try: h.run_quiet(['x'], capture_output=True)
+finally: h.subprocess.run = real_run
+assert ('creationflags' in seen) == (h.os.name == 'nt') and seen.get('capture_output'), seen
+print('ok quiet run')
+
