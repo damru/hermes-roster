@@ -992,7 +992,7 @@ function paint(light){
   renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
-  $('#herosub').textContent = 'The best model for every alias, profile and slot: top quality, fair price. Move the weights and watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, data of ' + snapDate() + '.';
+  $('#herosub').textContent = 'HR for your AI agents: we hire the best model for every alias, profile and slot, at a fair salary. Move the weights, watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, data of ' + snapDate() + '.';
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
