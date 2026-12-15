@@ -56,11 +56,11 @@ class Api:
             if method == 'GET' and path.startswith('/api/job/'):
                 if path[9:] not in self.jobs: raise ApiError(404, 'unknown job')
                 return self.reply(self.jobs[path[9:]])
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': remove_remove}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -226,3 +226,13 @@ def serve(api, port, host='127.0.0.1', lan=False):
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass
     finally: httpd.server_close()
+
+
+def remove_remove(doc):
+    import subprocess, sys
+    from pathlib import Path
+    cmd = [sys.executable, str(Path(__file__).resolve().parent / 'roster.py'), 'remove', doc.get('type', 'alias'), str(doc.get('name', ''))]
+    for p in (doc.get('profiles') or []): cmd += ['--profile', str(p)]
+    if doc.get('all'): cmd.append('--all')
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(Path(__file__).resolve().parent))
+    return {'ok': r.returncode == 0, 'out': (r.stdout or '') + (r.stderr or '')}

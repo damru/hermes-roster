@@ -95,6 +95,11 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 #alfloor{width:110px !important;flex:0 0 auto}
 #aladd button{flex:0 0 auto}
 #almsg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60}
+.modal.show{display:flex}
+.modal-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px 20px;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.modal-card p{margin:0 0 14px}
+.modal-row{display:flex;gap:8px;justify-content:flex-end}
 #p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
@@ -475,6 +480,7 @@ dialog h2{margin:0}
   Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.</p>
 </div>
 
+<div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
 <script>
 const NQ = 7, ECO = 7, SAT = 8;
 const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
@@ -838,7 +844,10 @@ function renderAux(){
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
   tb.querySelectorAll('tr[data-a]').forEach(r => r.onclick = () => { EDIT = {k:'a', id:r.dataset.a}; renderAll(); if(narrow()) wOpen(true); });
-  tb.querySelectorAll('.auxdel').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.d;
+  tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
+    const yes = await askRemove('the auxiliary slot ' + id);
+    if(yes){ const ok = await removeFromConfig('aux', id);
+      $('#auxmsg').textContent = ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).'; }
     AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
 }
@@ -852,13 +861,18 @@ $('#auxadd').onsubmit = e => {
 };
 
 /* ---------------- aliases ---------------- */
+function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done(true); $('#delno').onclick = () => done(false); }); }
+async function removeFromConfig(kind, id){ const r = await api('POST', '/api/remove', {type: kind, name: id, all: true}); return r.ok; }
 function renderAlias(){
   const cnt = t => M.filter(m => m.tier === t).length;
   let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Models</th><th></th></tr>';
   if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
   ORDER.forEach(t => { h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">${cnt(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
   const tb = $('#alt'); tb.innerHTML = h;
-  tb.querySelectorAll('.aldel').forEach(b => b.onclick = () => { const id = b.dataset.d;
+  tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
+    const yes = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
+    if(yes){ const ok = await removeFromConfig('alias', id);
+      $('#almsg').textContent = ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).'; }
     if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id);
     $('#almsg').textContent = ''; aliasChanged(); });
   tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
