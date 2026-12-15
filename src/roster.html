@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Mona+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* plan: design system taken from hermesagent.com (computed CSS): electric blue #0000f2 background, #f2f2f2 text, light grey #f2f2f2 panels with near-square corners, very thin Oswald headings, spaced uppercase labels, rectangular buttons (white on blue, blue on grey); dark mode = navy #19192f. Alias = ordinal blue ramp; free = coral.
+/* plan: electric blue #0000f2 background, light grey panels with near-square corners, thin Oswald headings, spaced uppercase labels, rectangular buttons; dark mode = navy #19192f. Alias = ordinal blue ramp; free = coral.
    layout: controls pinned at the top, summary, weight editor (radar), reading cards, method collapsed at the bottom. */
 :root{
   --bg:#0000f2; --paper:#f2f2f2; --surface:#f2f2f2; --ink:#14143a; --head-ink:#000091; --muted:#5a5a80; --line:#cdcde8; --line-strong:#a6a6d8; --soft:#e3e3f4; --idle:#ececf8;
@@ -69,8 +69,7 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .btn{padding-top:0;padding-bottom:0}
 .controls .msel summary{display:flex;align-items:center;justify-content:space-between}
 .controls .msel summary::after{float:none}
-.controls .vdesc{align-self:flex-end;min-height:40px;display:flex;align-items:center}
-.controls .vdesc,.controls .muted{color:var(--on-bg-muted)}
+.controls .muted{color:var(--on-bg-muted)}
 .controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
 .btn:hover{background:var(--soft)}
@@ -78,7 +77,6 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .btn.primary:hover{background:var(--accent);filter:brightness(.93)}
 .btn[disabled]{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visible,input:focus-visible,th[tabindex]:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-.vdesc{font-size:12.5px;color:var(--muted);align-self:center;max-width:44ch}
 .tiles{display:flex;flex-wrap:nowrap;gap:10px;margin-bottom:14px}
 .tiles .tile{flex:1 1 0;min-width:0}
 .tiles .tile{padding:8px 12px}
@@ -88,9 +86,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .tile .note{font-size:12px;color:var(--muted);margin-top:2px}
 .tile.warn .big{color:var(--free)}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
-.ph{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
-.help{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
+.help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
 .help::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
 .help:hover::after,.help:focus::after{display:block}
 .scroll{overflow-x:auto}
@@ -128,7 +126,7 @@ tr.clickable{cursor:pointer}
   #p-weights{display:none;inset:auto 0 0 0;right:0;top:auto;width:100%;max-height:88vh;border-radius:4px 4px 0 0;z-index:41}
   #p-weights.open{display:block}
   #wscrim.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40}
-  .wclose{display:inline-block;margin-left:auto}
+  .wclose{display:inline-flex;margin-left:auto;padding:6px 8px;border-color:transparent}
 }
 #savebar{position:sticky;bottom:0;margin:12px -20px -16px;padding:10px 20px 12px;border-radius:0 0 10px 10px;background:var(--surface);border-top:1px solid var(--line);z-index:2}
 #savebar p{font-size:12.5px;margin:0 0 8px}
@@ -144,10 +142,8 @@ tr.clickable{cursor:pointer}
 #savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
 .ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
+.controls #save{background:var(--paper);color:#14143a;border-color:var(--paper);font-weight:700}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
-#savefab{position:fixed;top:12px;right:16px;z-index:40}
-#savefab .btn{background:var(--paper);color:#14143a;border-color:var(--paper);box-shadow:0 4px 16px rgba(0,0,0,.45);min-height:40px;font-weight:700}
-@media (min-width:1260px){#savefab{right:412px}}
 .radar-wrap{touch-action:none}
 #radar{width:100%;height:auto;display:block;overflow:visible;touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
@@ -179,7 +175,8 @@ details .body{padding:8px 0 4px;color:var(--ink)}
 th[data-k]{cursor:pointer}
 ul.tight{margin:6px 0;padding-left:20px}
 ul.tight li{margin:3px 0}
-.foot{font-size:12.5px;color:var(--head-ink);margin-top:24px;padding:18px 22px;background:var(--paper);border-radius:2px}
+.foot{font-size:12.5px;color:var(--on-bg-muted);margin-top:24px;padding:0}
+.foot a{color:var(--on-bg)}
 dialog{background:var(--paper);color:#14143a;border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{margin:0}
@@ -205,7 +202,6 @@ dialog h2{margin:0}
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
-  <div id="savefab"><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   <header class="hero"><h1>Hermes Roster</h1>
   <p class="sub" id="herosub"></p></header>
 
@@ -217,13 +213,14 @@ dialog h2{margin:0}
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
     <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
+    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   </div>
 
   <div class="tiles" id="tiles"></div>
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
-    <div class="ph"><h2>Weights</h2><button class="btn wclose" id="wclose" type="button">Close</button><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span></div>
+    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <p class="lead">Choose a profile or a slot, then move the radar points or the sliders. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <div class="ctl" style="margin-bottom:12px"><label for="wsel">Profile or slot to weight</label><select id="wsel"></select></div>
     <div class="editor">
@@ -306,8 +303,8 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-method">
-    <div class="ph"><h2>Method and data</h2></div>
-    <p class="lead">To check a figure or redo the calculation.</p>
+    <details id="methbox"><summary><h2 style="display:inline;margin:0">Method and data</h2> <span class="muted">· to check a figure or redo the calculation</span></summary>
+    <div class="body">
 
     <details>
       <summary>Benchmarks and sources, weight by weight</summary>
@@ -326,8 +323,8 @@ dialog h2{margin:0}
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
-        <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool. Example observed: the LLM-Stats Terminal-Bench leaderboard compiles 25 models and several versions (2.0, 2.1, 3.0, 4.0, 4.1). The Reasoning page lists 496 benchmarks and 433 models (viewed on 15 December 2026). The extract used does not say which benchmarks exactly make up each index, nor whether Terminal-Bench counts in the Agents index.</p>
-        <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Snapshot of 15 December 2026, 90 models from the overall leaderboard.</p>
+        <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool. The extract used does not say which benchmarks exactly make up each index, nor whether Terminal-Bench counts in the Agents index.</p>
+        <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Data snapshot: <span class="snapdate"></span>.</p>
         <p><b>Limitations.</b> Math, Search, Long Ctx, Finance, Legal and Health are missing for many models; Finance, Legal and Health are often almost identical for a given model, which may indicate a shared value (not verified). Scores published by the labs themselves depend on their evaluation choices (LLM Stats labels them). No validation on the real tasks of your profiles.</p>
         <p><b>Price, capabilities, context.</b> <span id="srcprice2"></span></p>
         <p class="muted" style="font-size:12.5px">Sources: <a href="https://llm-stats.com" target="_blank" rel="noopener">llm-stats.com</a> · <a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">score methodology</a> · <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a> · <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></p>
@@ -404,6 +401,7 @@ dialog h2{margin:0}
         </ul>
       </div>
     </details>
+    </div></details>
   </section>
 
   <dialog id="appdlg" aria-labelledby="appdlgt">
@@ -420,7 +418,9 @@ dialog h2{margin:0}
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
-  <p class="foot">Prices in dollars per million tokens, taken from the portal on 14 December 2026. Scores: LLM-Stats, same date. Style inspired by the public site hermesagent.com, taken from its CSS (no affiliation).</p>
+  <p class="foot">Prices in dollars per million tokens, from the provider catalogs.<br>
+  Data snapshot: <span class="snapdate"></span>.<br>
+  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.</p>
 </div>
 
 <script>
@@ -964,12 +964,14 @@ async function refresh(){
   inflight = false;
   if(dirty){ dirty = false; refresh(); }
 }
+const snapDate = () => SNAP.meta.fetched_at || 'unknown date (run refresh)';
 function paint(light){
   saveState();
   renderCopyTargets();
   renderStore();
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
-  $('#herosub').textContent = 'Who is the incumbent of each alias for each profile, and what a different weighting changes. Snapshot of 15 December 2026, ' + SNAP.meta.n_scored + ' scored models out of the ' + SNAP.meta.n_nous + ' entries of the ' + provLabel() + ' catalogs. Calculations done by the Python CLI (roster serve).';
+  $('#herosub').textContent = 'The best model for every alias, profile and slot: top quality, fair price. Move the weights and watch the winners change. ' + SNAP.meta.n_scored + ' scored models from ' + provLabel() + ' catalogs, data of ' + snapDate() + '.';
+  document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }

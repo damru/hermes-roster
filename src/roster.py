@@ -240,6 +240,7 @@ def refresh_provider(a, provider, base):
         print(f"GET {p['url']} " + ('with key' if key else f"without key ({p['key_env']} not set)"))
         cat = catalog.fetch(provider, key)
     d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'), base['prof'], base['auxspec'])
+    d['fetched_at'] = time.strftime('%Y-%m-%d')
     out = data_path(provider, a.out)
     out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
     print(f"{out}: {d['n_scored']} models scored out of {d['n_nous']} entries ({', '.join(f'{k} {v}' for k, v in d['log'].items())})")
