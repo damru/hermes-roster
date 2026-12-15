@@ -891,7 +891,14 @@ $('#appgo').onclick = async () => {
     if(!pre.changed){ cfgMsg('Nothing to change.'); toast('Nothing to change: Hermes already matches.'); return; }
     if(!confirm('Write ' + pre.changed + ' change(s) to Hermes? Each config.yaml is backed up first.')) return;
     btn.disabled = true; cfgMsg('Writing to Hermes…');
-    const r = await applyReq(false);
+    const id = (await applyReq(false)).job; let job, r;
+    for(;;){
+      await new Promise(ok => setTimeout(ok, 700));
+      job = await api('GET', '/api/job/' + id);
+      if(job.status === 'running'){ cfgMsg('Writing to Hermes… ' + job.done + '/' + job.total); continue; }
+      if(job.status === 'failed') throw new Error(job.error);
+      r = job.result; break;
+    }
     const done = r.files.filter(f => f.changes);
     cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
     done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));

@@ -1,7 +1,10 @@
 """Local HTTP API for roster: the Python engine computes, the page only displays (`roster serve`)."""
 import json
 import os
+import sys
 import tempfile
+import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -20,12 +23,13 @@ class Api:
     """API routes; `handle` is pure (no socket), so it can be tested without a server.
 
     `merged(providers)` returns the providers' merged data, `hermes_info()` the detected profiles and slots,
-    `pick(v)` validates a list of providers, `apply(res, profiles, dry_run)` previews or writes a selection to Hermes.
+    `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
     """
 
     def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None):
         self.merged, self.hermes_info, self.pick, self.apply_fn = merged, hermes_info, pick, apply
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
+        self.jobs = {}
 
     def handle(self, method, path, body=b''):
         """(status, content-type, bytes) for a request; any validation error becomes a JSON 400."""
@@ -34,6 +38,9 @@ class Api:
                 return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
             if method == 'GET' and path == '/api/state':
                 return self.reply(self.state())
+            if method == 'GET' and path.startswith('/api/job/'):
+                if path[9:] not in self.jobs: raise ApiError(404, 'unknown job')
+                return self.reply(self.jobs[path[9:]])
             if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
@@ -97,7 +104,20 @@ class Api:
         profiles = doc.get('profiles') or [p['name'] for p in self.hermes_info()['profiles']] or ['default']
         if not (isinstance(profiles, list) and all(isinstance(p, str) and PNAME.match(p) for p in profiles)): raise ValueError('profiles: invalid name')
         res = self.engine_for(providers, hp).run_selection({**cfg, 'providers': providers})
-        return self.apply_fn(res, profiles, doc.get('dry_run') is not False)
+        if doc.get('dry_run') is not False: return self.apply_fn(res, profiles, True)
+        return self.start_job(res, profiles)
+
+    def start_job(self, res, profiles):
+        """Writes to Hermes in a background thread so the server keeps answering; returns {'job': id}. One write at a time."""
+        if any(j['status'] == 'running' for j in self.jobs.values()): raise ApiError(409, 'a write to Hermes is already running')
+        job, jid = {'status': 'running', 'done': 0, 'total': 0}, uuid.uuid4().hex
+        self.jobs[jid] = job
+
+        def run():
+            try: job.update(result=self.apply_fn(res, profiles, False, lambda done, total: job.update(done=done, total=total)), status='done')
+            except Exception as e: job.update(error=str(e) or type(e).__name__, status='failed')
+        threading.Thread(target=run, daemon=True).start()
+        return {'job': jid}
 
     def bundle(self, st):
         """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
@@ -144,6 +164,13 @@ class Api:
         return out
 
 
+class QuietServer(HTTPServer):
+    """HTTPServer that does not print a traceback when the browser drops a connection."""
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
+
+
 def make_handler(api):
     class Handler(BaseHTTPRequestHandler):
         def allowed(self):
@@ -176,7 +203,7 @@ def make_handler(api):
 def serve(api, port):
     """Listens on 127.0.0.1 only, single thread (the engine shares the alias ladder state)."""
     api.hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
-    httpd = HTTPServer(('127.0.0.1', port), make_handler(api))
+    httpd = QuietServer(('127.0.0.1', port), make_handler(api))
     print(f'roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass

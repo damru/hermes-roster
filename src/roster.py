@@ -177,8 +177,8 @@ class ApplyError(RuntimeError):
         self.code = code
 
 
-def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None):
-    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns [{profile, path, backup}]; raises ApplyError."""
+def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None, progress=None):
+    """Backs up each config.yaml, then runs the `hermes config set` commands. Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called after each setting."""
     files = []
     for p in profiles:
         r = run(hcmd(exe, p, 'path'), capture_output=True, text=True, env=env)
@@ -188,13 +188,14 @@ def apply_to_hermes(exe, steps, profiles, run=subprocess.run, env=None):
         bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
         shutil.copy2(path, bak); print(f'backup: {bak}')
         files.append({'profile': p, 'path': str(path), 'backup': str(bak)})
-    for p, key, val in steps:
+    for i, (p, key, val) in enumerate(steps, 1):
         r = run(hcmd(exe, p, 'set', key, val), capture_output=True, text=True, env=env)
         if r.returncode: raise ApplyError(f'failed [{p}] {key}: {(r.stderr or r.stdout).strip()[-300:]}', 5)
+        if progress: progress(i, len(steps))
     return files
 
 
-def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=subprocess.run):
+def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=subprocess.run, progress=None):
     """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it through the hermes CLI.
 
     Returns {'hermes', 'rows': [{profile, key, value, old, changed}], 'changed', 'applied', 'files': [{profile, path, backup, changes}]} (files only when written). Raises ApplyError when the hermes CLI is missing or a write fails, ValueError for an unknown profile.
@@ -208,7 +209,7 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
     files = []
     if not dry_run:
         env = {**os.environ, 'HERMES_HOME': str(root)} if hermes_home and root else None
-        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, steps, profiles, run, env)]
+        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, steps, profiles, run, env, progress)]
     return {'hermes': exe, 'rows': rows, 'changed': sum(r['changed'] for r in rows), 'applied': not dry_run, 'files': files}
 
 
@@ -224,7 +225,7 @@ def cmd_serve(a):
     here = Path(__file__).parent
     root = hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(find_hermes()), 'profiles': discover_profiles(root), 'aux': discover_aux(root)}
-    apply = lambda res, profiles, dry_run: apply_selection(res, profiles, a.hermes_home, None, dry_run)
+    apply = lambda res, profiles, dry_run, progress=None: apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
     api = server.Api(merged_data, info, pick_providers, a.weights or WEIGHTS, here/'roster.html', apply)
     server.serve(api, a.port)
     return 0
