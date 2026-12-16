@@ -72,6 +72,10 @@ api4 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [],
 for bad in ({}, {'providers': []}, {'providers': ['nope']}, {'providers': 'nous'}): assert api4.handle('POST', '/api/refresh', json.dumps(bad).encode())[0] == 400, bad
 st, ct, data = api4.handle('POST', '/api/refresh', json.dumps({'providers': ['nous']}).encode()); r = json.loads(data)
 assert st == 200 and r['ok'] and r['out'] == 'done' and refreshed == [['nous']] and r['provider_info']['nous']['ready'] and not r['provider_info']['anthropic']['ready'], r
+assert call('POST', '/api/refresh-scores', {})[0] == 404
+api5 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w5.json', page, None, None, None, lambda: 'scores done')
+st, ct, data = api5.handle('POST', '/api/refresh-scores', b'{}'); r = json.loads(data)
+assert st == 200 and r['ok'] and r['out'] == 'scores done' and 'provider_info' in r, r
 removed = []
 api3 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w3.json', page, None, lambda doc: removed.append(doc) or {'ok': True, 'out': ''})
 st, ct, data = api3.handle('POST', '/api/remove', json.dumps({'type': 'alias', 'name': 'x', 'all': True}).encode()); assert st == 200 and json.loads(data)['ok'] and removed == [{'type': 'alias', 'name': 'x', 'all': True}]

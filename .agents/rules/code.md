@@ -12,7 +12,7 @@ paths: "src/**/*.py,tests/**/*.py"
 - Keep the module boundaries of `AGENTS.md`: `server.py` and `engine.py` never import `roster.py`
 - One source per constant: the cost floor and ceiling live in `engine.py` (`COST_FLOOR`, `COST_CEIL`) and reach the page through `GET /api/state`; never copy them
 - Effective cost has one formula: `Engine.ceff`; the catalog reuses it
-- Nothing under `data/` is committed except `weights.example.json`; `data-<provider>.json` (one per provider, same pattern for every new provider) comes from `roster refresh`, never edited by hand
+- Nothing under `data/` is committed except `weights.example.json` and `llmstats.json` (rewritten by `roster refresh-scores`, by hand or by the daily workflow); `data-<provider>.json` (one per provider, same pattern for every new provider) comes from `roster refresh`, never edited by hand
 - Tests never read `data/`: they build their data from `tests/fixtures/` with `tests/support.py`
 - Profile and slot calibrations (`PROFILE_SPECS`, `AUX_SPECS`) live in `engine.py`, not in the data files
 - A new route, option or exit code is documented in `docs/cli.md` in the same change
