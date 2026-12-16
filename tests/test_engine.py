@@ -1,4 +1,4 @@
-"""Fallback choice of the auxiliary slots: a free incumbent gets a paid fallback and a paid one a free fallback when one exists."""
+"""Fallback choice of the auxiliary slots: twins (same model, same prices, other provider) first, then a model of the opposite kind from another publisher."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
@@ -18,4 +18,17 @@ for slot, r in res['auxiliary'].items():
     flipped += top['free'] != fb['free']
     if top['free']: assert not fb['free'], (slot, r['id'], r['fallback_id'])
 assert checked and flipped, (checked, flipped)
+
+d = store.merged_data(['nous', 'openrouter'])
+inc = res['auxiliary']['vision']; base = next(m for m in d['models'] if m['id'] == inc['id'] and m['src'] == inc['src'])
+clone = lambda **k: {**base, **k}
+twin, promo, other_kind, same_src = clone(src='twin-a'), clone(src='twin-b', pin=base['pin'] + 0.5, ceff=base['ceff'] + 0.4), clone(src='twin-c', free=not base['free']), clone(id='alt-id')
+e2 = Engine({**d, 'models': d['models'] + [twin, promo, same_src]})
+e3 = Engine({**d, 'models': d['models'] + [twin, other_kind]})
+assert [t['src'] for t in e3.twins(next(m for m in e3.M if m['id'] == base['id'] and m['src'] == base['src'])) if t['src'].startswith('twin')] == ['twin-a']
+tw = e2.twins(next(m for m in e2.M if m['id'] == base['id'] and m['src'] == base['src']))
+assert [(t['src'], t['free']) for t in tw if t['src'].startswith('twin')] == [('twin-a', base['free'])], tw
+assert all(t['src'] != base['src'] for t in tw)
+r2 = e2.run_selection({'version': 2})['auxiliary']['vision']
+assert r2['name'] == inc['name'] and r2['chain'][0]['src'] == 'twin-a' and r2['chain'][-1]['id'] == r2['fallback_id'] and all(c['src'] != 'twin-b' for c in r2['chain']), r2
 print('ok engine')

@@ -42,7 +42,7 @@ For a profile, the incumbents of all aliases are chosen **together** to maximise
 
 ## Auxiliary slots
 
-Each slot has its own weights and a **sufficient quality** `sat`: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins. Each slot also gets a **fallback**, from another publisher: a paid model when the incumbent is free and a free one when it is paid, so a quota or credit limit on one side does not leave the slot without a model. When no model of the opposite kind is eligible (for example `approval` and `mcp` never use free models), it is an equivalent model from another publisher. The `sat` defaults are hand-picked, not measured.
+Each slot has its own weights and a **sufficient quality** `sat`: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins. Each slot gets a **fallback chain**. First come the **twins** of the incumbent: the same model (free and paid are kept apart) at the other enabled providers, only when their prices are exactly the same (a promotion or any other price difference makes it another offer, not a fallback). Then a **fallback** from another publisher: a paid model when the incumbent is free and a free one when it is paid, so a quota or credit limit on one side does not leave the slot without a model. When no model of the opposite kind is eligible (for example `approval` and `mcp` never use free models), it is an equivalent model from another publisher. The `sat` defaults are hand-picked, not measured.
 
 ## Equivalence
 

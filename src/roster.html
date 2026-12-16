@@ -143,7 +143,7 @@ tr.clickable{cursor:pointer}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:8px 0 0}
 #scatter{position:relative}
-#scatter svg{display:block;width:100%;height:auto;overflow:visible}
+#scatter svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
 #scatter text{font-family:var(--font);fill:var(--muted);font-size:11px}
 #scatter .pk{fill:var(--ink);font-size:12px;font-weight:600}
 .tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.55;font-family:var(--font);display:none;z-index:10;width:max-content;max-width:260px}
@@ -201,7 +201,7 @@ tr.clickable{cursor:pointer}
 #savebar .wrow .btn:disabled{opacity:.4}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 .radar-wrap{}
-#radar{width:100%;height:auto;display:block;overflow:visible}
+#radar{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
 #radar .hd{touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
 #radar .gl{fill:none;stroke:var(--line)}
@@ -430,7 +430,7 @@ dialog h2{margin:0}
         <p><b>Minimum gap between aliases.</b> The four incumbents of a profile are chosen together: the sum of their S scores is maximised under the constraint Q(upper alias) − Q(lower alias) ≥ δ for each pair of neighbouring aliases. If two incumbents are too close, the solution that maximises the sum moves one up or the other down. Among solutions within 0.01 of the maximum, the one with the fewest dominated incumbents is kept, then the largest sum of S, then the lowest actual cost. Solved exactly by dynamic programming on the chain frontier, deep, medium, small; if no combination satisfies δ, the independent choices are kept.</p>
         <p><b>Sufficient quality (auxiliary slots).</b> Each slot has a Q_suff level. The quality used in the calculation is min(Q, Q_suff): beyond Q_suff, a better model gains nothing, so the cheaper one wins. The displayed Q stays the real Q. Default values, picked by hand and not measured: 40 (≈ small) for title_generation, tts_audio_tags, profile_describer, monitor, web_extract, compression, triage_specifier, curator; 48 (≈ middle of medium) for vision, skills_hub, approval, mcp, kanban_decomposer, which require more reliability. Adjustable per slot in the editor.</p>
         <p><b>Dominance with tolerance.</b> A rules out B only if A is at least as good and as cheap, and the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise A and B are equivalent.</p>
-        <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback is an equivalent model from another publisher when one exists.</p>
+        <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback chain starts with the same model at the other providers when they ask the very same prices (a different price, such as a promotion, makes it another offer), then an equivalent model from another publisher when one exists.</p>
         <p><b>Free.</b> Effective cost = the $<span class="k-floor"></span> floor, whatever the list price of a paid twin.</p>
         <p><b>Aliases.</b> An alias is a quality band: a floor on the LLM-Stats score; a model takes the alias with the highest floor it reaches (the lowest alias takes everything below). By default: frontier from 58, deep from 50 to 57, medium from 40 to 49, small below 40, plus <span class="mono">free</span> (best free model). An alias T also accepts a model from the alias above whose cost does not exceed the 75th percentile of alias T, and a model from the alias below whose Q stays within 3 points of the floor.</p>
       </div>
@@ -529,6 +529,7 @@ const api = async (method, path, body) => {
   const j = await r.json(); if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
 };
 const lab = t => t[0].toUpperCase() + t.slice(1);
+const fbText = t => esc([...(t.twins || []).map(m => 'same model at ' + (PROVN[m.src] || m.src)), t.fb].filter(Boolean).join(' → '));
 let ALIASL = [], HASFREE = true;
 const aliasDefault = () => HASFREE && JSON.stringify(ALIASL.slice().sort((a,b) => a.floor-b.floor)) === JSON.stringify(DEFAULT_ALIASES);
 function syncLadder(){ const l = ALIASL.slice().sort((a,b) => a.floor-b.floor); TORD.length = 0; ORDER.length = 0; Object.keys(FLOORS).forEach(k => delete FLOORS[k]); l.forEach(a => { TORD.push(a.id); FLOORS[a.id] = a.floor; }); for(let i = l.length-1; i >= 0; i--) ORDER.push(l[i].id); }
@@ -564,7 +565,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fx = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function chips(m){ let h=PROVS.length > 1 ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
+function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
 const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,0,0,.3] : [.2,.3,0,.2,0,0,0,.3,40]);
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
@@ -705,7 +706,7 @@ function renderEditor(light){
   $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
-    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb ? ' · fallback '+esc(z.fb) : ''}</div>` : '–';
+    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb || (z.twins || []).length ? ' · fallback '+fbText(z) : ''}</div>` : '–';
     h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
@@ -717,6 +718,22 @@ function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
   renderAll(fromSlider !== undefined);
 }
+let pinching = false;
+function bindPinch(svg, apply){
+  const P = new Map(); let d0 = 0;
+  const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
+  svg.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse') return; P.set(e.pointerId, [e.clientX, e.clientY]); pinching = P.size === 2; d0 = pinching ? dist() : 0; });
+  svg.addEventListener('pointermove', e => {
+    if(!P.has(e.pointerId)) return;
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    if(P.size !== 2) return;
+    const d = dist(), [a, b] = [...P.values()];
+    if(d0 && d) apply(d0/d, (a[0]+b[0])/2, (a[1]+b[1])/2);
+    d0 = d;
+  });
+  const end = e => { P.delete(e.pointerId); pinching = P.size === 2; d0 = 0; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+}
 (function bindRadarZoom(){
   const svg = $('#radar'), W = 440, H = 380;
   let v = [0, 0, W, H];
@@ -727,11 +744,12 @@ function applyW(w, fromSlider){
   $('#rzout').onclick = () => zoom(1/.7);
   $('#rzreset').onclick = reset;
   svg.addEventListener('dblclick', e => { if(!e.target.closest('.hd')) reset(); });
+  bindPinch(svg, (f, x, y) => { const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(f, p.x, p.y); });
   svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(e.deltaY < 0 ? .8 : 1.25, p.x, p.y); }, {passive:false});
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0 || e.target.closest('.hd') || v[2] >= W) return;
     const s = v.slice(), k = s[2]/svg.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY;
-    const move = ev => set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
+    const move = ev => pinching ? up() : set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
@@ -816,10 +834,11 @@ function bindZoom(el, W, H, m){
   const svg = el.querySelector('svg');
   svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [cx, cy] = frac(e); zoomBy(e.deltaY < 0 ? .8 : 1.25, cx, cy); }, {passive:false});
   svg.addEventListener('dblclick', zreset);
+  bindPinch(svg, (f, x, y) => { const [cx, cy] = frac({clientX: x, clientY: y}); zoomBy(f, cx, cy); });
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0) return;
     const s = Object.assign({}, ZV), [ax, ay] = frac(e), lx0 = Math.log(s.X0), lx1 = Math.log(s.X1);
-    const move = ev => { const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
+    const move = ev => { if(pinching) return up(); const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
@@ -851,7 +870,7 @@ function renderAux(){
     const t = auxRes(k), w = getW('a',k), lam = lamA(k);
     h += `<tr class="clickable ${EDIT.k==='a' && EDIT.id===k ? 'sel' : ''}" data-a="${k}"><td><b>${esc(k)}</b>${isCustom('a',k) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
       <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
-      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? fx(t.co,2)+' $' : '–'}</td><td class="muted">${t && t.fb ? esc(t.fb) : '–'}</td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? fx(t.co,2)+' $' : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
@@ -916,7 +935,7 @@ function renderMethod(){
   const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
   $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
   $('#nousnote').hidden = !PROVS.includes('nous');
-  $('#modsum').textContent = 'The ' + SNAP.meta.n_scored + ' scored models';
+  $('#modsum').textContent = 'The ' + new Set(M.map(m => m.name + '|' + m.free + '|' + m.pin + '|' + m.pout)).size + ' scored models';
   $('#noscore').textContent = (L['no score'] || 0) + ' entries (' + provLabel() + ") have no score (models too recent or missing from the LLM-Stats extract): they cannot be incumbents.";
   $('#funnel').innerHTML = seg.map(s=>`<span style="width:${s[1]/tot*100}%;background:${s[2]}" title="${s[0]} : ${s[1]}"></span>`).join('');
   $('#funnelleg').innerHTML = seg.map(s=>`<span><span class="dot" style="background:${s[2]}"></span>${s[0]} <span class="mono">${s[1]}</span></span>`).join('');
@@ -924,10 +943,15 @@ function renderMethod(){
 let sortK='score', sortD=-1, q='';
 function renderModels(){
   const cols = [['name','Model'],['prov','Publisher'],['tier','Alias'],['score','Score'],['pin','Input $'],['pout','Output $'],['ceff','Eff. cost $'],['tools','Tools'],['vision','Vision'],['ctx','Context']];
-  let rows = M.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  const by = new Map();
+  M.forEach(m => { const k = m.name + '|' + m.free + '|' + m.pin.toFixed(6) + '|' + m.pout.toFixed(6), g = by.get(k); if(!g) by.set(k, [m]); else g.push(m); });
+  let rows = [...by.values()].map(g => { g.sort((a, b) => a.ceff - b.ceff || (a.id < b.id ? -1 : 1)); return {...g[0], others: g.slice(1)}; });
+  const offers = {}; rows.forEach(m => { const k = m.name + '|' + m.free; offers[k] = (offers[k] || 0) + 1; });
+  rows = rows.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  const also = m => m.others.length ? '<div class="muted" style="font-size:11.5px">also at ' + m.others.map(o => esc(PROVN[o.src] || o.src)).join(' · ') + '</div>' : '';
   rows.sort((a,b) => { const x=a[sortK], y=b[sortK]; return (typeof x==='string'? x.localeCompare(y) : (x>y)-(x<y)) * sortD; });
   $('#mtab').innerHTML = '<tr>' + cols.map(c=>`<th data-k="${c[0]}" tabindex="0" aria-sort="${c[0]===sortK?(sortD<0?'descending':'ascending'):'none'}">${c[1]}${c[0]===sortK?(sortD<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>' +
-   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
+   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m, offers[m.name + '|' + m.free] < 2)}${also(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
   $('#mtab').querySelectorAll('th[data-k]').forEach(th => { const go=()=>{ const k=th.dataset.k; if(sortK===k) sortD*=-1; else {sortK=k; sortD=(k==='name'||k==='prov'||k==='tier')?1:-1;} renderModels(); }; th.onclick=go; th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}; });
 }
 $('#msearch').addEventListener('input', e => { q = e.target.value.toLowerCase(); renderModels(); });
@@ -1072,7 +1096,7 @@ async function refresh(){
     const b = await api('POST', '/api/bundle', {providers:PROVS, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
     if(!b.models){ b.models = SNAP.models; }
     SNAP = b; M = b.models; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
-    const hyd = x => { if(x) x.m = M[x.mi]; };
+    const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
     Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd);
     if(b.edit.default && b.edit.default.mi !== undefined) hyd(b.edit.default); else Object.values(b.edit.default || {}).forEach(hyd);
     paint(light);

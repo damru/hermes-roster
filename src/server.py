@@ -165,7 +165,7 @@ class Api:
                     for t, x in r.items()}
 
         def aux(r):
-            return r and {'mi': pos[id(r['m'])], 'q': r['q'], 'co': r['co'], 'fb': r['fb']}
+            return r and {'mi': pos[id(r['m'])], 'q': r['q'], 'co': r['co'], 'fb': r['fb'], 'tw': [pos[id(t)] for t in r['twins']]}
         data = self.merged(self.pick(providers))
         edit = st.get('edit') or {'k': 'p', 'id': 'default'}
         ek, eid = edit['k'], edit['id']
