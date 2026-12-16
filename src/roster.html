@@ -230,9 +230,10 @@ details .body{padding:8px 0 4px;color:var(--ink)}
 .funnel span{display:block;height:100%}
 .search{font:inherit;font-size:13px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);margin:6px 0;width:min(100%,260px)}
 th[data-k]{cursor:pointer}
-.screfresh{font:inherit;color:var(--muted);background:none;border:0;padding:0 2px;cursor:pointer;opacity:.45}
-.screfresh:hover,.screfresh:focus-visible{opacity:1;color:var(--ink)}
-.screfresh[disabled]{cursor:progress;opacity:.3}
+.footact{margin:14px 0 0}
+.footact .btn{color:var(--on-bg);background:transparent;border-color:var(--on-bg-line)}
+.footact .btn:hover:not([disabled]),.footact .btn:focus-visible{border-color:var(--on-bg);background:rgba(255,255,255,.12)}
+#screfresh[disabled]{cursor:progress;opacity:.6}
 ul.tight{margin:6px 0;padding-left:20px}
 ul.tight li{margin:3px 0}
 .foot{font-size:12.5px;color:var(--on-bg-muted);margin-top:24px;padding:0}
@@ -277,6 +278,7 @@ dialog h2{margin:0}
 <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h12v12H9z M5 15H3V3h12v2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
   <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
@@ -507,8 +509,9 @@ dialog h2{margin:0}
   <div id="toasts" aria-live="polite"></div>
   <p class="foot">Prices in dollars per million tokens, from the provider catalogs.<br>
   Data snapshot: <span class="snapdate"></span>.<br>
-  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution <button type="button" id="screfresh" class="screfresh" title="Refresh the scores from the LLM Stats API (key in the .env file), then rebuild the data" aria-label="Refresh the LLM Stats scores">↻</button>.<br>
+  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.<br>
   Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
+  <p class="footact"><button type="button" class="btn tert" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh LLM Stats scores</span></button></p>
 </div>
 
 <div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
@@ -997,9 +1000,9 @@ $('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => 
 $('#mexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
 $('#screfresh').onclick = async e => {
-  const b = e.currentTarget; b.disabled = true; toast('Refreshing the LLM Stats scores…');
+  const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Refreshing the LLM Stats scores…');
   try{ PINFO = (await api('POST', '/api/refresh-scores', {})).provider_info; toast('Scores refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
-  b.disabled = false;
+  b.disabled = false; t.textContent = label;
 };
 const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
