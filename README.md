@@ -54,7 +54,7 @@ uv run roster select --format hermes
 
 ## Saving to Hermes
 
-Your weights are **saved automatically** to `data/roster-weights.json` as you edit. That file only belongs to Hermes Roster. Writing to Hermes is a separate, explicit step:
+Your weights are **saved automatically** to `.roster/roster-weights.json` in the Hermes root (`data/roster-weights.json` when no Hermes root is found) as you edit. That file only belongs to Hermes Roster. Writing to Hermes is a separate, explicit step:
 
 1. Click **Save**.
 2. Choose the target profiles (or *All*) and read the list of changes.

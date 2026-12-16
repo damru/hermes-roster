@@ -47,7 +47,7 @@ def find_hermes(explicit=None):
 
 def hermes_root(explicit=None):
     """Hermes root: --hermes-home, HERMES_HOME, %LOCALAPPDATA%/hermes, ~/.hermes (the one with a config.yaml first)."""
-    homes = [Path(h) for h in (explicit, os.environ.get('HERMES_HOME'),
+    homes = [Path(h).expanduser() for h in (explicit, os.environ.get('HERMES_HOME'),
              os.environ.get('LOCALAPPDATA') and Path(os.environ['LOCALAPPDATA'])/'hermes', Path.home()/'.hermes') if h]
     return next((h for h in homes if (h/'config.yaml').is_file()), next((h for h in homes if h.is_dir()), None))
 

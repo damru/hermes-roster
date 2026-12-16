@@ -4,3 +4,4 @@ __pycache__/
 .serena/
 data/*
 !data/weights.example.json
+.roster/

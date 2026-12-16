@@ -1,5 +1,5 @@
 """CLI and Hermes tests without touching a real Hermes: simulated execution (fake run), temporary config files, dry-run."""
-import argparse, importlib.util, io, json, re, sys, tempfile, contextlib
+import argparse, os, importlib.util, io, json, re, sys, tempfile, contextlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
@@ -11,7 +11,14 @@ HAVE_RUAMEL = importlib.util.find_spec('ruamel') is not None
 real_yaml_rt = H.yaml_rt
 def no_ruamel(): raise ImportError('ruamel.yaml')
 tmp = Path(tempfile.mkdtemp()); h.WEIGHTS = tmp/'absent-weights.json'; cfgp = tmp/'config.yaml'; CFG0 = 'model: {default: x}\n'; cfgp.write_text(CFG0)
+real_root = H.hermes_root
+os.environ['HOME'] = os.environ['USERPROFILE'] = str(tmp)
+(tmp/'hh').mkdir(); (tmp/'hh'/'config.yaml').write_text(CFG0)
+assert real_root('~/hh') == tmp/'hh', real_root('~/hh')
 H.hermes_root = lambda explicit=None: Path(explicit) if explicit else None
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == tmp/'hh'/'.roster'/'roster-weights.json'
+assert h.weights_file(argparse.Namespace(weights='x.json', hermes_home=str(tmp/'hh'))) == Path('x.json')
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=None)) == h.WEIGHTS
 calls = []
 class R:
     def __init__(s, out='', code=0): s.stdout, s.stderr, s.returncode = out, '', code

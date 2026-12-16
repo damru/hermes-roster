@@ -13,6 +13,7 @@ WEIGHTS = DATA/'roster-weights.json'
 def atomic_json(path, obj):
     """Writes `obj` as JSON to `path` through a temporary file in the same folder, so a reader never sees a half-written file."""
     path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix='.tmp')
     with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(obj, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path)
