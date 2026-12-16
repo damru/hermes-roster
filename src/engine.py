@@ -164,10 +164,14 @@ class Engine:
             if slot == 'compression' and m['ctx'] < 128000: return False
             if slot in ('approval', 'mcp') and m['free']: return False
             return True
-        ev = self.evaluate([m for m in self.M if ok(m)], lambda m: self.qtask(m, qw), al, r, w[SAT])
+        pool = [m for m in self.M if ok(m)]
+        score = lambda ms: self.evaluate(ms, lambda m: self.qtask(m, qw), al, r, w[SAT])
+        ev = score(pool)
         if not ev: return None
         top = ev[0]; plat = self.plateau(top, ev)
-        fb = next((e for e in plat if e['m']['prov'] != top['m']['prov']), None) or next((e for e in ev[1:] if e['m']['prov'] != top['m']['prov']), None)
+        flipped = score([m for m in pool if m['free'] != top['m']['free'] and m['prov'] != top['m']['prov']])
+        other = lambda e: e['m']['prov'] != top['m']['prov']
+        fb = (flipped[0] if flipped else None) or next((e for e in plat if other(e)), None) or next((e for e in ev[1:] if other(e)), None)
         return dict(m=top['m'], q=top['qr'], co=top['co'], fb=fb['m']['name'] if fb else None, fb_id=fb['m']['id'] if fb else None, fb_src=fb['m'].get('src') if fb else None)
 
     def spec_of(self, id): return self.AUX.get(id, GENERIC_AUX)
