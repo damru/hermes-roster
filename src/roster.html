@@ -833,7 +833,7 @@ function renderAux(){
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
-  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="slot key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"></td><td colspan="6"><button class="btn" id="auxaddbtn" type="button">Add</button> <span id="auxmsg" class="muted" style="font-size:12.5px"></span></td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
   $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
     if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
