@@ -2,11 +2,11 @@
 import json, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
-import roster, server
+import hermes, server, store
 
 tmp = Path(tempfile.mkdtemp())
 page = tmp/'page.html'; page.write_text('<html>ok</html>', encoding='utf-8')
-api = server.Api(roster.merged_data, lambda: {'detected': False, 'profiles': [{'name': 'default', 'description': ''}], 'aux': []}, roster.pick_providers, tmp/'w.json', page)
+api = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [{'name': 'default', 'description': ''}], 'aux': []}, store.pick_providers, tmp/'w.json', page)
 
 
 def call(method, path, body=None):
@@ -18,7 +18,7 @@ ALIASES = {'list': [{'id': 'small', 'floor': 25}, {'id': 'big', 'floor': 50}], '
 BASE = {'providers': ['nous'], 'delta': 3.5, 'aliases': ALIASES, 'custom': {}, 'aux': ['vision'], 'edit': {'k': 'p', 'id': 'default'}, 'pr': 'default'}
 assert call('GET', '/') == (200, '<html>ok</html>')
 assert call('GET', '/nope')[0] == 404
-st, s = call('GET', '/api/state'); assert st == 200 and s['saved'] is None and s['providers'] == ['nous', 'openrouter']
+st, s = call('GET', '/api/state'); assert st == 200 and s['saved'] is None and s['providers'] == ['nous', 'openrouter'] and s['constants'] == {'cost_floor': 0.1, 'cost_ceil': 60.0}
 st, b = call('POST', '/api/bundle', BASE)
 assert st == 200 and b['order'] == ['small', 'big'] and set(b['profiles']['ada']) == {'small', 'big'} and list(b['aux']) == ['vision'], b.get('error')
 assert len(b['qpr']) == len(b['models']) and 'free' not in b['config']['aliases'] and b['edit']['lam_default'] > 0
@@ -39,9 +39,9 @@ assert call('POST', '/api/apply', {'config': b['config']})[0] == 404
 seen = []
 def fake_apply(res, profiles, dry, progress=None):
     seen.append((sorted(res['profiles']), profiles, dry))
-    if profiles == ['boom']: raise roster.ApplyError('hermes CLI not found', 3)
+    if profiles == ['boom']: raise hermes.ApplyError('hermes CLI not found', 3)
     return {'hermes': 'h', 'rows': [], 'changed': 0, 'applied': not dry}
-api2 = server.Api(roster.merged_data, lambda: {'detected': True, 'profiles': [{'name': 'default', 'description': ''}, {'name': 'ada', 'description': ''}], 'aux': []}, roster.pick_providers, tmp/'w2.json', page, fake_apply)
+api2 = server.Api(store.merged_data, lambda: {'detected': True, 'profiles': [{'name': 'default', 'description': ''}, {'name': 'ada', 'description': ''}], 'aux': []}, store.pick_providers, tmp/'w2.json', page, fake_apply)
 def call2(body): st, ct, data = api2.handle('POST', '/api/apply', json.dumps(body).encode()); return st, json.loads(data)
 assert call2({'config': b['config']})[0] == 200 and seen[-1][1:] == (['default', 'ada'], True)
 st, j = call2({'config': b['config'], 'profiles': ['ada'], 'dry_run': False}); assert st == 200 and 'job' in j
@@ -64,4 +64,9 @@ assert js['status'] == 'failed' and js['error'] == 'hermes CLI not found', js
 assert json.loads((tmp/'w2.saved.json').read_text(encoding='utf-8')) == b['config']
 assert json.loads(api.handle('GET', '/api/state')[2])['applied'] is None
 assert call2({})[0] == 400
+assert call('POST', '/api/remove', {'type': 'alias', 'name': 'x'})[0] == 404
+removed = []
+api3 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w3.json', page, None, lambda doc: removed.append(doc) or {'ok': True, 'out': ''})
+st, ct, data = api3.handle('POST', '/api/remove', json.dumps({'type': 'alias', 'name': 'x', 'all': True}).encode()); assert st == 200 and json.loads(data)['ok'] and removed == [{'type': 'alias', 'name': 'x', 'all': True}]
+assert api3.handle('GET', '/api/snapshot')[0] == 200 and not json.loads(api3.handle('GET', '/api/snapshot')[2])['ok']
 print('ok api')

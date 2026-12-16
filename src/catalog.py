@@ -2,12 +2,12 @@
 import json, math, re, statistics as st, urllib.request
 from collections import defaultdict
 
+from engine import Engine
+
 PROVIDERS = {
     'nous': dict(url='https://inference-api.nousresearch.com/v1/models', key_env='NOUS_API_KEY', hermes='nous'),
     'openrouter': dict(url='https://openrouter.ai/api/v1/models?limit=500', key_env='OPENROUTER_API_KEY', hermes='openrouter'),
 }
-CREF_LO, CREF_HI = 0.10, 60.0
-TIERS = ['small', 'medium', 'deep', 'frontier']
 NOUS_LIST = {'upstage/solar-mini-4-5': (0.10, 0.40), 'tencent/hy4': (0.83, 2.50), 'upstage/solar-pro-4-contributor': (0.30, 1.20),
              'google/gemini-3.7-flash': (1.50, 7.50), 'upstage/solar-pro4': (0.30, 1.20)}
 ALIASES = {'amazonergo': 'ergo10'}
@@ -52,7 +52,7 @@ def tier_of(q): return 'frontier' if q >= 58 else 'deep' if q >= 50 else 'medium
 
 
 def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
-    """Kept models (prices, capabilities, quality axes, alias) + p75 per alias, in the data.json format."""
+    """Kept models (prices, capabilities, quality axes, alias), in the data.json format."""
     rows = read_scores(scores_text)
     LIST = list_prices if list_prices is not None else (NOUS_LIST if provider == 'nous' else {})
     data = catalog['data']; log = defaultdict(list); cands = {}
@@ -77,32 +77,18 @@ def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
         cands[ck] = rec
     for c in cands.values():
         c['tier'] = tier_of(c['r']['score'])
-    ceff = lambda c: CREF_LO if c['free'] else max(.75*c['pin']+.25*c['pout'], CREF_LO)
     n = lambda v: None if v is None else round(v, 6)
     models = [dict(id=c['id'], name=c['name'], prov=c['prov'], tier=c['tier'], score=c['r']['score'], Sx=n(c['r']['S']), P=n(c['r']['P']),
                    Cd=n(c['r']['C']), Ag=n(c['r']['Ag']), V=n(c['r']['V']), Lc=n(c['r']['Lc']), Dm=n(c['r']['Dm']), pin=round(c['pin'], 6), pout=round(c['pout'], 6),
-                   ceff=round(ceff(c), 4), free=c['free'], promo=c['promo'], tools=c['tools'], vision=c['vision'], ctx=c['ctx']) for c in cands.values()]
-    p75 = {}
-    for t in TIERS:
-        cs = sorted(ceff(c) for c in cands.values() if c['tier'] == t)
-        p75[t] = cs[int(0.75*(len(cs)-1))] if cs else None
-    return dict(models=models, n_nous=len(data), n_scored=len(models), log={k: len(v) for k, v in log.items()}, prof=prof, auxspec=auxspec, p75=p75, provider=provider)
-
-
-def ceff(m, r=.75):
-    """Effective cost of a data.json model (same formula as engine.py)."""
-    return CREF_LO if m['free'] else max(r*m['pin']+(1-r)*m['pout'], CREF_LO)
+                   ceff=round(Engine.ceff(c, .75), 4), free=c['free'], promo=c['promo'], tools=c['tools'], vision=c['vision'], ctx=c['ctx']) for c in cands.values()]
+    return dict(models=models, n_nous=len(data), n_scored=len(models), log={k: len(v) for k, v in log.items()}, prof=prof, auxspec=auxspec, provider=provider)
 
 
 def merge(parts):
-    """[(provider, data)] -> a single data set: each model carries `src`, p75 recomputed over the whole set."""
+    """[(provider, data)] -> a single data set: each model carries `src`."""
     models, log, n = [], defaultdict(int), 0
     for k, d in parts:
         models += [{**m, 'src': k} for m in d['models']]
         n += d['n_nous']
         for l, v in d['log'].items(): log[l] += v
-    p75 = {}
-    for t in TIERS:
-        cs = sorted(ceff(m) for m in models if m['tier'] == t)
-        p75[t] = cs[int(.75*(len(cs)-1))] if cs else None
-    return {**parts[0][1], 'models': models, 'p75': p75, 'log': dict(log), 'n_nous': n, 'n_scored': len(models), 'fetched_at': max((d.get('fetched_at') or '' for _, d in parts), default='') or None}
+    return {**parts[0][1], 'models': models, 'log': dict(log), 'n_nous': n, 'n_scored': len(models), 'fetched_at': max((d.get('fetched_at') or '' for _, d in parts), default='') or None}

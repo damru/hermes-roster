@@ -18,7 +18,7 @@ Hermes lets you name models (`model_aliases`) and give each background task its 
 | Org chart | Your Hermes profiles and `auxiliary.<slot>` entries |
 | Hiring decision | The incumbent elected for each alias and slot |
 | Spacing between pay grades | The minimum gap δ between neighbouring aliases |
-| Signed contract | `hermes config set`, after a preview and a backup |
+| Signed contract | A direct edit of `config.yaml` (or `hermes config set`), after a preview and a backup |
 
 Two ways in, one engine: a **web page** to explore and tweak, and a **command line** to script and automate. Both run on your machine; the only thing that leaves it is the catalog download.
 
@@ -28,8 +28,8 @@ Two ways in, one engine: a **web page** to explore and tweak, and a **command li
 - **Quality versus price**: one *Economy* weight slides from "best hire, whatever the salary" to "cheapest who is good enough".
 - **Per profile and per slot**: each Hermes profile and each auxiliary slot (`vision`, `compression`, `title_generation`…) has its own job description.
 - **Several providers at once**: Nous and OpenRouter candidates compete together, each at its own price. The cheaper listing of the same model wins.
-- **Safe writes**: preview first, a backup of each `config.yaml`, then `hermes config set`. Nobody is fired without a paper trail.
-- **Headless friendly**: Python standard library only, no install step.
+- **Safe writes**: preview first, a backup of each `config.yaml`, then only the settings that changed are written. Nobody is fired without a paper trail.
+- **Headless friendly**: Python standard library only to compute and serve. Writing into Hermes is fast with `ruamel.yaml` (`pip install ruamel.yaml`); without it, Roster falls back to one `hermes config set` per setting.
 
 ## Quick start
 

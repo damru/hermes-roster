@@ -1,30 +1,15 @@
 """Local HTTP API for roster: the Python engine computes, the page only displays (`roster serve`)."""
 import json
-import os
 import sys
-import tempfile
 import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from engine import DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, Engine
+from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, Engine
+from store import atomic_json, snapshot_path
 
 MAX_BODY = 1 << 20
-
-
-def atomic_json(path, obj):
-    """Writes `obj` as JSON to `path` through a temporary file in the same folder, so a reader never sees a half-written file."""
-    path = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix='.tmp')
-    with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(obj, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
-
-
-def snapshot_path(weights_path):
-    """File holding the weights used by the last write to Hermes, next to the weights file (roster-weights.json -> roster-weights.saved.json)."""
-    p = Path(weights_path)
-    return p.with_name(p.stem + '.saved.json')
 
 
 class ApiError(Exception):
@@ -37,11 +22,11 @@ class Api:
     """API routes; `handle` is pure (no socket), so it can be tested without a server.
 
     `merged(providers)` returns the providers' merged data, `hermes_info()` the detected profiles and slots,
-    `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
+    `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes, `remove(doc)` removes an alias or slot from the Hermes configs. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
     """
 
-    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None):
-        self.merged, self.hermes_info, self.pick, self.apply_fn = merged, hermes_info, pick, apply
+    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None):
+        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn = merged, hermes_info, pick, apply, remove
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
@@ -57,13 +42,13 @@ class Api:
                 if path[9:] not in self.jobs: raise ApiError(404, 'unknown job')
                 return self.reply(self.jobs[path[9:]])
             if method == 'GET' and path == '/api/snapshot':
-                if self.snapshot.is_file(): return self.reply({'ok': True, 'cfg': json.loads(self.snapshot.read_text())})
-                return self.reply({'ok': False, 'out': 'no saved snapshot yet'})
+                cfg = self.applied()
+                return self.reply({'ok': True, 'cfg': cfg} if cfg else {'ok': False, 'out': 'no saved snapshot yet'})
             if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': remove_remove}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -79,9 +64,18 @@ class Api:
     def saved(self):
         return json.loads(self.weights_path.read_text(encoding='utf-8')) if self.weights_path.is_file() else None
 
+    def applied(self):
+        """Weights used by the last write to Hermes, or None."""
+        return json.loads(self.snapshot.read_text(encoding='utf-8')) if self.snapshot.is_file() else None
+
+    def remove(self, doc):
+        if not self.remove_fn: raise ApiError(404, 'removing from Hermes is not available')
+        return self.remove_fn(doc)
+
     def state(self):
-        hermes = self.hermes_info()
-        return {'providers': self.pick('all'), 'hermes': hermes, 'saved': self.saved(), 'applied': json.loads(self.snapshot.read_text(encoding='utf-8')) if self.snapshot.is_file() else None, 'weights_file': self.weights_path.name,
+        """What the page needs before any computation: providers, Hermes detection, saved weights, defaults and the cost constants of the economy formula."""
+        return {'providers': self.pick('all'), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
+                'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
 
     @staticmethod
@@ -229,23 +223,3 @@ def serve(api, port, host='127.0.0.1', lan=False):
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass
     finally: httpd.server_close()
-
-
-def remove_remove(doc):
-    import subprocess, sys
-    from pathlib import Path
-    cmd = [sys.executable, str(Path(__file__).resolve().parent / 'roster.py'), 'remove', doc.get('type', 'alias'), str(doc.get('name', ''))]
-    for p in (doc.get('profiles') or []): cmd += ['--profile', str(p)]
-    if doc.get('all'): cmd.append('--all')
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(Path(__file__).resolve().parent))
-    return {'ok': r.returncode == 0, 'out': (r.stdout or '') + (r.stderr or '')}
-
-
-def snapshot_get(doc):
-    import json
-    from pathlib import Path
-    import server as S
-    w = Path(__file__).resolve().parent / 'data' / 'roster-weights.json'
-    p = S.snapshot_path(w)
-    if not p.is_file(): return {'ok': False, 'out': 'no saved snapshot yet'}
-    return {'ok': True, 'cfg': json.loads(p.read_text())}
