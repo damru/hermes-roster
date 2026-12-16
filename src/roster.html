@@ -90,7 +90,8 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wsub{font-size:13px;color:var(--ink);font-weight:400;margin:0 0 12px;padding:8px 12px;background:var(--soft);border-left:3px solid var(--head-ink)}
 .wsub:empty{display:none}
-.wid{font-family:var(--head);font-size:20px;font-weight:300;color:var(--head-ink);margin:0 0 8px}
+.wid{font-family:var(--head);font-size:22px;font-weight:400;color:var(--head-ink);margin:0 0 8px}
+.wid small{font-family:var(--body,inherit);font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:6px}
 #p-weights .lead{font-size:12.5px;color:var(--muted);font-style:italic}
 #aladd{flex-wrap:nowrap}
 #aladd input{flex:0 1 auto;min-width:0}
@@ -669,7 +670,7 @@ function renderEditor(light){
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
   }
   $('#wres').innerHTML = h;
-  $('#wtitle').textContent = (k === 'p' ? 'Profile ' : 'Auxiliary slot ') + id;
+  $('#wtitle').innerHTML = `<small>${k === 'p' ? 'Profile' : 'Auxiliary slot'}</small> ${esc(id)}`;
 }
 function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
