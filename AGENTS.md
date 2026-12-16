@@ -9,6 +9,7 @@
 
 - `src/engine.py`: selection maths, no I/O
 - `src/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
+  - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/cli.md`)
 - `src/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
 - `src/store.py`: data files, weights file, saved snapshot
 - `src/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)

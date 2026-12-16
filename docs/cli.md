@@ -153,6 +153,7 @@ Each provider is an adapter in `src/providers.py` (interface: `Provider`):
 - `fetch(key, timeout)`: default is a GET of `url` with an optional bearer key; override it for another protocol.
 - Catalogs shaped like OpenAI-style `/v1/models` subclass `OpenAIStyle` and only set the attributes.
 - Register the instance in `PROVIDERS`; the CLI, `refresh` and the page pick it up with no other change.
+- Source order: prefer the provider's own catalog (a direct adapter, like Nous and OpenRouter) and use models.dev only when the provider has no catalog of its own, or as a fallback. On OpenRouter, the direct catalog had 8 more scored models than models.dev and 9 different effective prices on the dec 2026 check; Nous is not in models.dev at all. models.dev is community-maintained, so it can lag or differ.
 
 ## Exit codes
 
