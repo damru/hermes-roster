@@ -143,7 +143,7 @@ tr.clickable{cursor:pointer}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:8px 0 0}
 #scatter{position:relative}
-#scatter svg{display:block;width:100%;height:auto;overflow:visible}
+#scatter svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
 #scatter text{font-family:var(--font);fill:var(--muted);font-size:11px}
 #scatter .pk{fill:var(--ink);font-size:12px;font-weight:600}
 .tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.55;font-family:var(--font);display:none;z-index:10;width:max-content;max-width:260px}
@@ -201,7 +201,7 @@ tr.clickable{cursor:pointer}
 #savebar .wrow .btn:disabled{opacity:.4}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 .radar-wrap{}
-#radar{width:100%;height:auto;display:block;overflow:visible}
+#radar{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
 #radar .hd{touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
 #radar .gl{fill:none;stroke:var(--line)}
@@ -718,6 +718,22 @@ function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
   renderAll(fromSlider !== undefined);
 }
+let pinching = false;
+function bindPinch(svg, apply){
+  const P = new Map(); let d0 = 0;
+  const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
+  svg.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse') return; P.set(e.pointerId, [e.clientX, e.clientY]); pinching = P.size === 2; d0 = pinching ? dist() : 0; });
+  svg.addEventListener('pointermove', e => {
+    if(!P.has(e.pointerId)) return;
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    if(P.size !== 2) return;
+    const d = dist(), [a, b] = [...P.values()];
+    if(d0 && d) apply(d0/d, (a[0]+b[0])/2, (a[1]+b[1])/2);
+    d0 = d;
+  });
+  const end = e => { P.delete(e.pointerId); pinching = P.size === 2; d0 = 0; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+}
 (function bindRadarZoom(){
   const svg = $('#radar'), W = 440, H = 380;
   let v = [0, 0, W, H];
@@ -728,11 +744,12 @@ function applyW(w, fromSlider){
   $('#rzout').onclick = () => zoom(1/.7);
   $('#rzreset').onclick = reset;
   svg.addEventListener('dblclick', e => { if(!e.target.closest('.hd')) reset(); });
+  bindPinch(svg, (f, x, y) => { const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(f, p.x, p.y); });
   svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(e.deltaY < 0 ? .8 : 1.25, p.x, p.y); }, {passive:false});
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0 || e.target.closest('.hd') || v[2] >= W) return;
     const s = v.slice(), k = s[2]/svg.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY;
-    const move = ev => set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
+    const move = ev => pinching ? up() : set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
@@ -817,10 +834,11 @@ function bindZoom(el, W, H, m){
   const svg = el.querySelector('svg');
   svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [cx, cy] = frac(e); zoomBy(e.deltaY < 0 ? .8 : 1.25, cx, cy); }, {passive:false});
   svg.addEventListener('dblclick', zreset);
+  bindPinch(svg, (f, x, y) => { const [cx, cy] = frac({clientX: x, clientY: y}); zoomBy(f, cx, cy); });
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0) return;
     const s = Object.assign({}, ZV), [ax, ay] = frac(e), lx0 = Math.log(s.X0), lx1 = Math.log(s.X1);
-    const move = ev => { const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
+    const move = ev => { if(pinching) return up(); const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
