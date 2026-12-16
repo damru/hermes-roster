@@ -9,6 +9,7 @@
 
 - `src/engine.py`: selection maths, no I/O
 - `src/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
+  - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/cli.md`)
 - `src/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
 - `src/store.py`: data files, weights file, saved snapshot
 - `src/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
@@ -17,6 +18,27 @@
 - `src/roster.html`: the whole page, one file, no build step
 - `docs/`: `cli.md`, `method.md`; `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
 - `data/`: only `weights.example.json` is versioned; everything else is generated or provided (see `.agents/rules/code.md`)
+
+## Setup and run
+
+- Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/cli.md`
+- Scores file `data/llmstats.txt` is provided by the user, never fetched: ask where it is, do not invent it
+- API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
+- Do not start `serve` yourself unless asked: the user runs it
+- `update --apply` writes into Hermes: only on the user's explicit go-ahead, preview with `--dry-run` first (`.agents/rules/hermes-safety.md`)
+- `revert` restores weights only, not the Hermes config
+
+## Keep the data fresh
+
+- Prices and catalogs move; data files age
+- When the user has no recurring refresh, suggest one once, do not create it unasked
+- Command to schedule: `uv run roster refresh` (run from the repo root; exit code 1 if a provider failed)
+- Interval: daily is enough, weekly at least
+- `refresh` rewrites `data/` only: it never touches the Hermes config, so it is safe unattended
+- To apply the new data to Hermes, a human still runs `roster update --apply` after reviewing
+- Ways to schedule: Windows Task Scheduler, `cron` on Linux/macOS, or a scheduled task of the agent tool in use
+- Example crontab: `0 6 * * * cd /path/to/hermes-roster && uv run roster refresh`
+- The scores file does not refresh itself: renew `data/llmstats.txt` by hand when LLM Stats changes
 
 ## Verify
 
