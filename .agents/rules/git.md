@@ -1,3 +1,7 @@
+---
+description: Commit, branch and push conventions
+---
+
 # Git
 
 - Conventional Commits: `<type>(<scope>): <subject>`, imperative, lower case, 72 characters at most

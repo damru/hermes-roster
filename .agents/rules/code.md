@@ -1,3 +1,8 @@
+---
+description: Python style, module boundaries and single sources of truth
+paths: "src/**/*.py,tests/**/*.py"
+---
+
 # Code
 
 - Python standard library first; `ruamel.yaml` is the only dependency

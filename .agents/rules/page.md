@@ -1,3 +1,8 @@
+---
+description: The single-file web page: themes, text and what stays in Python
+paths: "src/roster.html,tests/uitest13.js"
+---
+
 # Web page
 
 - One file, `src/roster.html`; no build step, no framework

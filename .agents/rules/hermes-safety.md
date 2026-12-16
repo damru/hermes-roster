@@ -1,3 +1,8 @@
+---
+description: What may touch a real Hermes install, and how tests must avoid it
+paths: "src/hermes.py,src/roster.py,tests/**/*.py"
+---
+
 # Hermes safety
 
 - Tests and experiments never write to the real Hermes install (`%LOCALAPPDATA%\hermes`, `~/.hermes`)

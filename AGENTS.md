@@ -29,7 +29,7 @@ node tests/uitest13.js
 
 ## Rules
 
-Details in `.agents/rules/`:
+Details in `.agents/rules/`; each file has a `description` and, when it applies to some files only, a `paths` list of globs (no `paths`: always applies):
 
 - `code.md`: style, comments, module boundaries, single sources of truth
 - `hermes-safety.md`: what may touch a real Hermes install
