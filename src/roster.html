@@ -341,14 +341,12 @@ dialog h2{margin:0}
     <div class="ph"><h2>Aliases</h2><span class="help" tabindex="0" data-tip="Each alias is a Hermes model_aliases key. Its floor is the minimum LLM-Stats score of the band. The free alias has no floor: it is the profile's best free model.">?</span></div>
     <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. Add or remove rows; the floor decides which models enter the alias. At least one alias with a floor must remain.</p>
     <div class="scroll"><table id="alt"></table></div>
-    <div class="muted" style="font-size:13px;margin-bottom:6px">Add an alias</div>
   </section>
 
   <section class="panel" id="p-aux">
     <div class="ph"><h2>Auxiliary slots</h2><span class="help" tabindex="0" data-tip="λ = quality points one accepts to pay for a doubling of the price, computed from the task's “economy” weight: 100·w / ((1−w)·9.23·1.67). Under each task: reasoning · human preference · agents · economy. Click a row to open it in the weight editor.">?</span></div>
     <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected by the CLI (`profiles` file), otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
     <div class="scroll"><table id="auxt"></table></div>
-    <div class="muted" style="font-size:13px;margin-bottom:6px">Add a slot</div>
   </section>
 
   <section class="panel" id="p-method">
@@ -868,7 +866,7 @@ function renderAlias(){
   let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Models</th><th></th></tr>';
   if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
   ORDER.forEach(t => { h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">${cnt(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
-  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"></td><td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:84px"></td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>';
+  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>';
   const tb = $('#alt'); tb.innerHTML = h;
   $('#aladdbtn').onclick = () => { const id = $('#alnew').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor2').value, msg = $('#almsg');
     if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
