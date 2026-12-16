@@ -18,6 +18,38 @@
 - `docs/`: `cli.md`, `method.md`; `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
 - `data/`: only `weights.example.json` is versioned; everything else is generated or provided (see `.agents/rules/code.md`)
 
+## Setup
+
+- Install `uv` (https://docs.astral.sh/uv/); first `uv run` installs Python and `ruamel.yaml`
+- Without `uv`: `python -m pip install ruamel.yaml`, then `python src/roster.py <command>`
+- Scores file `data/llmstats.txt` (13 columns, see `docs/method.md`): provided by the user, never fetched; ask where it is, do not invent it
+- `uv run roster refresh` once after cloning: builds `data/data-<provider>.json` (not versioned)
+- Providers refreshed: those found in the Hermes config, else all; `--providers a,b,c` to choose; `--hermes-home DIR` for another Hermes root
+- API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) are read from the environment; never ask for them, never type them
+- Hermes root: `--hermes-home`, else the detected install; weights file: `<hermes root>/.roster/roster-weights.json`
+
+## Run
+
+- Web page: `uv run roster serve [--hermes-home DIR]`, then open the printed URL (single-threaded: a refresh from the page blocks it)
+- Pick without writing: `uv run roster select --format hermes`
+- Preview a write: `uv run roster update --apply --dry-run --profile NAME`
+- Write to Hermes: `uv run roster update --apply --profile NAME`; only on the user's explicit go-ahead (see `.agents/rules/hermes-safety.md`)
+- Back to the weights of the last write: `uv run roster revert` (weights only, not the Hermes config)
+- Do not start `serve` yourself unless asked: the user runs it
+- All commands and options: `docs/cli.md`
+
+## Keep the data fresh
+
+- Prices and catalogs move; data files age
+- When the user has no recurring refresh, suggest one once, do not create it unasked
+- Command to schedule: `uv run roster refresh` (run from the repo root; exit code 1 if a provider failed)
+- Interval: daily is enough, weekly at least
+- `refresh` rewrites `data/` only: it never touches the Hermes config, so it is safe unattended
+- To apply the new data to Hermes, a human still runs `roster update --apply` after reviewing
+- Ways to schedule: Windows Task Scheduler, `cron` on Linux/macOS, or a scheduled task of the agent tool in use
+- Example crontab: `0 6 * * * cd /path/to/hermes-roster && uv run roster refresh`
+- The scores file does not refresh itself: renew `data/llmstats.txt` by hand when LLM Stats changes
+
 ## Verify
 
 ```bash
