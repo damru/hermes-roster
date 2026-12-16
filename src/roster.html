@@ -64,9 +64,7 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .row3 select,.controls .row3 .msel,.controls .row3 .msel summary{width:100%;min-width:0;box-sizing:border-box}
 .controls .row3 .msel summary,.controls .row3 select{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .controls .row3 .ctl label,.controls .row3 .ctl .lab{white-space:nowrap}
-@media (min-width:761px){.controls .row3{flex:0 1 auto}.controls .row3 .ctl{flex:0 1 auto}.controls .row3 .msel summary{min-width:0}}
-@media (min-width:1025px) and (max-width:1599px){.more .menu .bt{display:none}.more .menu .ic{margin-right:0}}
-@media (min-width:1025px){.controls{gap:10px 12px}.controls .ctl{min-width:0}.more,.more .menu{min-width:0;gap:8px}.more .menu .btn{padding:0 12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}.controls #save{padding:0 14px}}
+@media (min-width:761px){.controls .row3{flex:0 1 auto}.controls .row3 .ctl{flex:0 1 auto}.controls .row3 .msel summary{min-width:200px}}
 .controls .seg,.controls select,.controls .msel summary,.controls .btn{height:40px}
 .controls .seg button{height:100%;padding-top:0;padding-bottom:0}
 .controls .btn{padding-top:0;padding-bottom:0}
@@ -76,18 +74,16 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .more .menu{display:flex;gap:10px;align-items:center}
 .more .menu hr,.more .morebtn{display:none}
 .more .menu .danger{color:var(--on-bg)}
-@media (max-width:1024px){
-  .more .morebtn{display:inline-flex;width:40px;justify-content:center;padding:0}
-  .more .morebtn .ic{margin:0;fill:currentColor;stroke:none}
-  .more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
-  .more.open .menu{display:flex}
-  .more .menu hr{display:block;border:0;border-top:1px solid var(--line);margin:4px 0}
-  .more .menu .btn{justify-content:flex-start;height:auto;border:0;background:none;color:var(--ink);padding:9px 10px;text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:400}
-  .more .menu .btn:hover:not(:disabled),.more .menu .btn:focus-visible{background:var(--soft)}
-  .more .menu .btn:disabled{opacity:.45}
-  .more .menu .danger{color:var(--free)}
-  .more .menu .btn{text-decoration:none}
-}
+.more .morebtn{display:inline-flex;width:40px;justify-content:center;padding:0}
+.more .morebtn .ic{margin:0;fill:currentColor;stroke:none}
+.more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
+.more.open .menu{display:flex}
+.more .menu hr{display:block;border:0;border-top:1px solid var(--line);margin:4px 0}
+.more .menu .btn{justify-content:flex-start;height:auto;border:0;background:none;color:var(--ink);padding:9px 10px;text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:400}
+.more .menu .btn:hover:not(:disabled),.more .menu .btn:focus-visible{background:var(--soft)}
+.more .menu .btn:disabled{opacity:.45}
+.more .menu .danger{color:var(--free)}
+.more .menu .btn{text-decoration:none}
 .controls .muted{color:var(--on-bg-muted)}
 .controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
@@ -256,10 +252,8 @@ dialog h2{margin:0}
   .controls #save{padding:0 10px}
   .controls #save .ic{margin-right:0}
 }
-@media (max-width:1024px){
-  .controls{gap:6px}
-  .controls .ctl:not(.row3 .ctl){flex:0 0 auto}
-}
+.controls{gap:6px 10px}
+.controls .ctl:not(.row3 .ctl){flex:0 0 auto}
 @media (max-width:760px){
   .controls .row3{flex:1 1 0;gap:6px}
   .controls .row3 .msel summary{min-width:0}
