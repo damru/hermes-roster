@@ -999,7 +999,7 @@ $('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => 
 $('#mexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
 $('#screfresh').onclick = async e => {
-  const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Refreshing the LLM Stats scores…');
+  const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Refreshing the LLM Stats scores (about 2 minutes)…');
   try{ PINFO = (await api('POST', '/api/refresh-scores', {})).provider_info; toast('Scores refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
   b.disabled = false; t.textContent = label;
 };

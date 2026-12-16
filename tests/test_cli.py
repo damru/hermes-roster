@@ -209,23 +209,31 @@ assert rv() == 0 and json.loads(wf.read_text()) == {'version': 2, 'profiles': {'
 print('ok revert')
 
 import llmstats
-cats = llmstats.pick_categories(['general', 'code', 'math', 'reasoning', 'agents', 'long_context', 'vision', 'other'])
-assert cats == {'score': 'general', 'reas': 'reasoning', 'code': 'code', 'agents': 'agents', 'math': 'math', 'vision': 'vision', 'longctx': 'long_context'}, cats
-rank = {'general': [('Alpha', 60.5), ('Beta', 50)], 'code': [('Alpha', 55), ('Delta', 30)], 'math': [], 'reasoning': [], 'agents': [], 'long_context': [], 'vision': []}
+cats = llmstats.pick_categories(['general', 'code', 'math', 'reasoning', 'agents', 'long_context', 'vision', 'tool_calling', 'healthcare', 'writing', 'other'])
+assert cats == {'score': 'general', 'reas': 'reasoning', 'code': 'code', 'agents': 'agents', 'math': 'math', 'writing': 'writing', 'vision': 'vision', 'tools': 'tool_calling', 'longctx': 'long_context', 'health': 'healthcare'}, cats
+HIST = {'alpha': {'general': 60.5, 'code': 55, 'search': 9}, 'beta': {'general': 50}, 'delta': {'code': 30}, 'gamma': {'general': 41.5}}
 asked = []
 def fake_get(path, key, **q):
     asked.append((path, key, q))
-    if path == '/benchmarks': return {'benchmarks': [{'categories': list(rank)}]}
-    return {'models': [{'model_name': n, 'score': v * 100 + 7, 'conservative_rating': v} for n, v in rank[q['category']]]}
+    if path == '/account': return {'usage': {'remaining': 100}}
+    if path == '/rankings': return {'models': [{'model_name': 'Alpha', 'model_id': 'alpha', 'score': 129.8, 'conservative_rating': 60.5}, {'model_name': 'Beta', 'model_id': 'beta', 'score': 0.7, 'conservative_rating': 50}]}
+    if path == '/models': return {'models': [{'id': 'gamma', 'name': 'Gamma'}, {'id': 'delta', 'name': 'Delta'}], 'next_cursor': None} if q.get('cursor') else {'models': [{'id': 'alpha', 'name': 'Alpha'}], 'next_cursor': 'c2'}
+    mid = path.split('/')[2]
+    return {'points': [{'date': '2026-12-14', 'category_id': c, 'payload': {'conservative_rating': 1}} for c in HIST[mid]] + [{'date': '2026-12-15', 'category_id': c, 'payload': {'conservative_rating': v}} for c, v in HIST[mid].items()]}
 old_get, llmstats.get = llmstats.get, fake_get
 try:
-    old_text = 'name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health\nAlpha|1|2|3|4|5|6|7|8|9|10|11|12|13\nGamma|40|||||||||||||\n'
+    old_text = 'name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health\nAlpha|1|2|3|4|5|6|7|8|9|10|11|12|13\nGamma|40|||||||||||||\nOnlyOld|33||||||||||||\n'
     text, log = llmstats.refresh_scores('k', old_text)
     lines = text.splitlines()
-    assert lines[0] == llmstats.HEADER and lines[1] == 'Alpha|60.5|2|55|4|5|6|7|8|9|10|11|12|13' and lines[2] == 'Beta|50||||||||||||' and lines[3].startswith('Gamma|40|') and len(lines) == 4, lines
-    assert 'no category for search' in log and all(a[1] == 'k' for a in asked) and ('/rankings', 'k', {'category': 'general', 'limit': 50}) in asked, (log, asked)
+    assert lines[0] == llmstats.HEADER and lines[1] == 'Alpha|60.5|2|55|4|5|9|7|8|9|10|11|12|13' and lines[2] == 'Beta|50||||||||||||' and lines[3].startswith('Gamma|41.5|') and lines[4].startswith('OnlyOld|33|') and len(lines) == 5, lines
+    assert 'not found in the API' in log and 'OnlyOld' in log, log
+    assert ('/models/gamma/history', 'k', {'kind': 'ranking', 'from': asked[-1][2]['from']}) in asked and sum(a[0] == '/models' for a in asked) == 2 and all(a[1] == 'k' for a in asked), asked
     try: llmstats.refresh_scores(None, ''); raise SystemExit('no key accepted')
     except RuntimeError as e: assert 'LLMSTATS_API_KEY' in str(e)
+    llmstats.get = lambda path, key, **q: {'usage': {'remaining': 2}} if path == '/account' else fake_get(path, key, **q)
+    try: llmstats.refresh_scores('k', old_text); raise SystemExit('quota ignored')
+    except RuntimeError as e: assert 'quota' in str(e), e
+    llmstats.get = fake_get
     sf = tmp/'llmstats.txt'; sf.write_text(old_text, encoding='utf-8')
     os.environ['LLMSTATS_API_KEY'] = 'k'
     assert h.main(['refresh-scores', '--scores', str(sf)]) == 0 and sf.read_text(encoding='utf-8') == text and sf.with_name('llmstats.txt.bak').read_text(encoding='utf-8') == old_text
