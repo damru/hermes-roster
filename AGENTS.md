@@ -18,13 +18,13 @@
 - `src/server.py`: HTTP API, never imports the CLI
 - `src/roster.html`: the whole page, one file, no build step
 - `docs/`: `cli.md`, `method.md`; `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
-- `data/`: only `weights.example.json` and `llmstats.txt` are versioned; everything else is generated or provided (see `.agents/rules/code.md`)
-- `.github/workflows/refresh-scores.yml`: daily `refresh-scores`, commits `data/llmstats.txt` when it changed (secret `LLMSTATS_API_KEY`)
+- `data/`: only `weights.example.json` and `llmstats.json` are versioned; everything else is generated or provided (see `.agents/rules/code.md`)
+- `.github/workflows/refresh-scores.yml`: daily `refresh-scores`, commits `data/llmstats.json` when it changed (secret `LLMSTATS_API_KEY`)
 
 ## Setup and run
 
 - Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/cli.md`
-- Scores file `data/llmstats.txt`: provided by the user, or rewritten by `roster refresh-scores` from the LLM Stats API; never invent it
+- Scores file `data/llmstats.json`: provided by the user, or rewritten by `roster refresh-scores` from the LLM Stats API; never invent it
 - LLM Stats key: `LLMSTATS_API_KEY` in the `.env` file at the repository root, filled by the user; never read, print or ask for its value
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
@@ -33,15 +33,16 @@
 
 ## Keep the data fresh
 
-- Prices and catalogs move; data files age
-- When the user has no recurring refresh, suggest one once, do not create it unasked
-- Command to schedule: `uv run roster refresh` (run from the repo root; exit code 1 if a provider failed)
+- The LLM Stats scores (`data/llmstats.json`) are refreshed daily by the GitHub Actions workflow and committed: a `git pull` brings them
+- Prices and catalogs (`data/data-<provider>.json`, not versioned) are rebuilt on the machine by `uv run roster refresh`
+- After installing the repo, suggest once a scheduled update to the user, do not create it unasked
+- Command to schedule, from the repo root: `git pull --ff-only && uv run roster refresh`
 - Interval: daily is enough, weekly at least
-- `refresh` rewrites `data/` only: it never touches the Hermes config, so it is safe unattended
+- It never touches the Hermes config, so it is safe unattended; `refresh` exits with 1 if a provider failed
+- `git pull --ff-only` stops on local changes or a diverged branch instead of merging: look at it, do not force it
 - To apply the new data to Hermes, a human still runs `roster update --apply` after reviewing
-- Ways to schedule: Windows Task Scheduler, `cron` on Linux/macOS, or a scheduled task of the agent tool in use
-- Example crontab: `0 6 * * * cd /path/to/hermes-roster && uv run roster refresh`
-- The scores file does not refresh itself: renew `data/llmstats.txt` by hand when LLM Stats changes
+- Ways to schedule: `cron` on Linux/macOS (`0 6 * * * cd /path/to/hermes-roster && git pull --ff-only && uv run roster refresh`), Windows Task Scheduler, or a scheduled task of the agent tool in use
+- Without the workflow (a fork, a repo without the secret), `uv run roster refresh-scores` rewrites the scores by hand: key `LLMSTATS_API_KEY` in `.env`, about 100 API calls
 
 ## Verify
 
