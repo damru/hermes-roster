@@ -40,7 +40,7 @@ h1{font:200 clamp(44px,8vw,88px)/1 var(--head);letter-spacing:-.5px;margin:0 0 1
 h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink);text-wrap:balance}
 .sub{color:var(--muted);margin:0 0 18px;max-width:70ch;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
+.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:nowrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
 .ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
 .seg{display:inline-flex;border-radius:2px;overflow:hidden;background:var(--on-bg-soft);padding:2px;gap:2px}
 .seg button{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border:0;border-radius:2px;background:transparent;color:var(--on-bg);cursor:pointer}
@@ -74,7 +74,7 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .more .menu{display:flex;gap:10px;align-items:center}
 .more .menu hr,.more .morebtn{display:none}
 .more .menu .danger{color:var(--on-bg)}
-@media (max-width:760px){
+@media (max-width:1179px),(min-width:1260px) and (max-width:1591px){
   .more .morebtn{display:inline-flex;width:40px;justify-content:center;padding:0}
   .more .morebtn .ic{margin:0;fill:currentColor;stroke:none}
   .more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
@@ -254,12 +254,14 @@ dialog h2{margin:0}
   .controls #save{padding:0 10px}
   .controls #save .ic{margin-right:0}
 }
+@media (max-width:1179px),(min-width:1260px) and (max-width:1591px){
+  .controls{gap:6px}
+  .controls .ctl:not(.row3 .ctl){flex:0 0 auto}
+}
 @media (max-width:760px){
-  .controls{flex-wrap:nowrap;gap:6px;align-items:flex-end}
   .controls .row3{flex:1 1 0;gap:6px}
   .controls .row3 .msel summary{min-width:0}
   .controls .ctl label .help{display:none}
-  .controls .ctl:not(.row3 .ctl){flex:0 0 auto}
 }
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
