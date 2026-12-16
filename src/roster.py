@@ -67,7 +67,7 @@ def fragment(res):
     for slot, r in res['auxiliary'].items():
         if slot not in hermes.SKIP_SLOTS and r:
             out += [f'  {slot}:', f'    provider: {hermes.hermes_provider(r)}', f"    model: {r['id']}"]
-            if r.get('fallback_id'): out += ['    fallback_chain:', f"      - provider: {catalog.PROVIDERS[r['fallback_src']].hermes}", f"        model: {r['fallback_id']}"]
+            if r.get('chain'): out += ['    fallback_chain:'] + [l for c in r['chain'] for l in (f"      - provider: {catalog.PROVIDERS[c['src']].hermes}", f"        model: {c['id']}")]
     for p, t in res['profiles'].items():
         out += ['', f'# profile {p}', 'model_aliases:']
         for tier in res['aliases']:

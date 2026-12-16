@@ -54,7 +54,7 @@ How it is written: the current values are read from each `config.yaml`, and only
 What gets written, per profile:
 
 - `model_aliases.<alias>.model` and `.provider`
-- `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (one fallback model from another vendor, with its provider; free incumbent: paid fallback, paid incumbent: free fallback when one is eligible)
+- `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (the same model at the other enabled providers when they ask the very same prices, then one fallback model from another vendor, with its provider; free incumbent: paid fallback, paid incumbent: free fallback when one is eligible)
 
 A removed alias is not deleted from Hermes by `update`; use `remove`. A profile Hermes Roster has no weights for starts from the default profile's weights.
 

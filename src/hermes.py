@@ -107,8 +107,8 @@ def discover_aux(root):
 
 
 def chain(r):
-    """JSON value of fallback_chain (a list read as YAML by `hermes config set`)."""
-    return json.dumps([{'provider': catalog.PROVIDERS[r['fallback_src']].hermes, 'model': r['fallback_id']}])
+    """JSON value of fallback_chain (a list read as YAML by `hermes config set`): the same model at other providers first, then the fallback model."""
+    return json.dumps([{'provider': catalog.PROVIDERS[c['src']].hermes, 'model': c['id']} for c in r['chain']])
 
 
 def plan(res, profiles):
@@ -122,7 +122,7 @@ def plan(res, profiles):
         for slot, r in res['auxiliary'].items():
             if r and slot not in SKIP_SLOTS:
                 out += [(p, f'auxiliary.{slot}.model', r['id']), (p, f'auxiliary.{slot}.provider', hermes_provider(r))]
-                if r.get('fallback_id'): out.append((p, f'auxiliary.{slot}.fallback_chain', chain(r)))
+                if r.get('chain'): out.append((p, f'auxiliary.{slot}.fallback_chain', chain(r)))
     return out
 
 

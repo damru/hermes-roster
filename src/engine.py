@@ -1,5 +1,6 @@
 """Selection engine: weighted quality, cost, aliases, auxiliary slots."""
 import math
+from collections import defaultdict
 
 CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
            NOTABLE=math.sqrt(2)*2.5, TOL=1.25)
@@ -61,6 +62,8 @@ def rd4(x): return math.floor(x*1e4 + 0.5)/1e4
 class Engine:
     def __init__(self, data):
         self.PW, self.AUX, self.M = {k: list(v) for k, v in PROFILE_SPECS.items()}, AUX_SPECS, [dict(m) for m in data['models']]
+        self.by_offer = defaultdict(list)
+        for m in self.M: self.by_offer[(m['name'], m['free'])].append(m)
         self.set_aliases(DEFAULT_ALIASES)
 
     def set_aliases(self, pairs):
@@ -202,7 +205,12 @@ class Engine:
         flipped = score([m for m in pool if m['free'] != top['m']['free'] and m['prov'] != top['m']['prov']])
         other = lambda e: e['m']['prov'] != top['m']['prov']
         fb = (flipped[0] if flipped else None) or next((e for e in plat if other(e)), None) or next((e for e in ev[1:] if other(e)), None)
-        return dict(m=top['m'], q=top['qr'], co=top['co'], fb=fb['m']['name'] if fb else None, fb_id=fb['m']['id'] if fb else None, fb_src=fb['m'].get('src') if fb else None)
+        return dict(m=top['m'], q=top['qr'], co=top['co'], twins=[t for t in self.twins(top['m']) if ok(t)], fb=fb['m']['name'] if fb else None, fb_id=fb['m']['id'] if fb else None, fb_src=fb['m'].get('src') if fb else None)
+
+    def twins(self, m):
+        """The same model (same name, free or paid) at another provider for the very same prices, in data order. A different price (promotion, tier) makes it another offer, not a twin."""
+        price = lambda x: (round(x['pin'], 6), round(x['pout'], 6))
+        return [t for t in self.by_offer[(m['name'], m['free'])] if t is not m and t.get('src') != m.get('src') and price(t) == price(m)]
 
     def spec_of(self, id): return self.AUX.get(id, GENERIC_AUX)
 
@@ -304,5 +312,6 @@ class Engine:
             if has_free: out['profiles'][id]['free'] = self.best_free(W('p', id))
         for id in aux_list:
             r = self.compute_aux(id, W('a', id))
-            out['auxiliary'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src']) if r else None
+            out['auxiliary'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src'],
+                chain=[dict(id=t['id'], src=t.get('src'), name=t['name']) for t in r['twins']] + ([dict(id=r['fb_id'], src=r['fb_src'], name=r['fb'])] if r['fb_id'] else [])) if r else None
         return out
