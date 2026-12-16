@@ -1,6 +1,6 @@
 # Command line
 
-```powershell
+```bash
 python src/roster.py <command> [options]
 ```
 
@@ -8,7 +8,7 @@ Python 3, standard library only. `ruamel.yaml` is optional: it makes writes into
 
 ## select: compute and print
 
-```powershell
+```bash
 python src/roster.py select                    # JSON
 python src/roster.py select --format hermes    # config.yaml-style snippet
 ```
@@ -25,7 +25,7 @@ Writes nothing.
 
 ## update: save, and optionally write to Hermes
 
-```powershell
+```bash
 python src/roster.py update                                        # writes live.json only
 python src/roster.py update --apply --dry-run --profile default    # preview
 python src/roster.py update --apply --profile default --profile ada
@@ -60,7 +60,7 @@ A removed alias is not deleted from Hermes by `update`; use `remove`. A profile 
 
 ## revert: undo weight changes
 
-```powershell
+```bash
 python src/roster.py revert                              # everything
 python src/roster.py revert --profile ada --slot vision  # only these
 ```
@@ -69,7 +69,7 @@ Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) rec
 
 ## remove: delete an alias or a slot from Hermes
 
-```powershell
+```bash
 python src/roster.py remove alias tiny --all
 python src/roster.py remove aux monitor --profile ada
 ```
@@ -78,7 +78,7 @@ Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the 
 
 ## profiles: detect Hermes profiles
 
-```powershell
+```bash
 python src/roster.py profiles --out hermes-profiles.json
 ```
 
@@ -86,7 +86,7 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 
 ## refresh: rebuild the model data
 
-```powershell
+```bash
 python src/roster.py refresh                      # every provider
 python src/roster.py refresh --provider openrouter
 ```
@@ -100,7 +100,7 @@ Rebuilds `data/data*.json` from the provider catalog and `data/llmstats.txt`, an
 
 `refresh` does not rewrite your Hermes config. To go from new data to Hermes:
 
-```powershell
+```bash
 python src/roster.py refresh
 python src/roster.py update --apply --all --dry-run   # check
 python src/roster.py update --apply --all
@@ -108,7 +108,7 @@ python src/roster.py update --apply --all
 
 ## serve and stop: the web page
 
-```powershell
+```bash
 python src/roster.py serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
 python src/roster.py stop
 ```

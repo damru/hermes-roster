@@ -35,7 +35,7 @@ Two ways in, one engine: a **web page** to explore and tweak, and a **command li
 
 You need Python 3 and, to write into Hermes, the `hermes` CLI.
 
-```powershell
+```bash
 git clone https://github.com/damru/hermes-roster
 cd hermes-roster
 python src/roster.py serve
@@ -45,7 +45,7 @@ Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, sho
 
 No page needed? Compute and print the selection:
 
-```powershell
+```bash
 python src/roster.py select --format hermes
 ```
 

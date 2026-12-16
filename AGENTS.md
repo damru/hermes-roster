@@ -17,7 +17,7 @@
 
 ## Verify
 
-```powershell
+```bash
 python tests/test_cli.py
 python tests/test_api.py
 python tests/test_engine.py
