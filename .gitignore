@@ -8,3 +8,5 @@ data/_t.json
 data/serve.json
 data/serve.log
 data/*.saved.json
+.venv/
+*.egg-info/

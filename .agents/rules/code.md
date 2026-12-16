@@ -5,7 +5,7 @@ paths: "src/**/*.py,tests/**/*.py"
 
 # Code
 
-- Python standard library first; `ruamel.yaml` is the only dependency
+- Python standard library first; `ruamel.yaml` is the only dependency, declared once in `pyproject.toml`
 - No comment inside a function or block; docstrings only, on modules, classes and functions
 - Update a docstring in the same change as the behaviour it describes
 - Delete dead code, never comment it out

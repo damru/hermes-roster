@@ -1,16 +1,16 @@
 # Command line
 
 ```bash
-python src/roster.py <command> [options]
+uv run roster <command> [options]
 ```
 
-Python 3, standard library only. `ruamel.yaml` is optional: it makes writes into Hermes fast and lets the preview show the current values (see `update`). File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
+Run from a clone of the repository: `uv run` creates the environment and installs `ruamel.yaml` on the first call. Plain Python works too: `python -m pip install ruamel.yaml`, then use `python src/roster.py <command>` wherever this page says `uv run roster <command>`. Without `ruamel.yaml` everything runs, but writes into Hermes use one `hermes config set` per setting and the preview cannot show the current values (see `update`). File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
 
 ## select: compute and print
 
 ```bash
-python src/roster.py select                    # JSON
-python src/roster.py select --format hermes    # config.yaml-style snippet
+uv run roster select                    # JSON
+uv run roster select --format hermes    # config.yaml-style snippet
 ```
 
 Writes nothing.
@@ -26,10 +26,10 @@ Writes nothing.
 ## update: save, and optionally write to Hermes
 
 ```bash
-python src/roster.py update                                        # writes live.json only
-python src/roster.py update --apply --dry-run --profile default    # preview
-python src/roster.py update --apply --profile default --profile ada
-python src/roster.py update --apply --all                          # every detected profile
+uv run roster update                                        # writes live.json only
+uv run roster update --apply --dry-run --profile default    # preview
+uv run roster update --apply --profile default --profile ada
+uv run roster update --apply --all                          # every detected profile
 ```
 
 Two levels:
@@ -61,8 +61,8 @@ A removed alias is not deleted from Hermes by `update`; use `remove`. A profile 
 ## revert: undo weight changes
 
 ```bash
-python src/roster.py revert                              # everything
-python src/roster.py revert --profile ada --slot vision  # only these
+uv run roster revert                              # everything
+uv run roster revert --profile ada --slot vision  # only these
 ```
 
 Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `data/roster-weights.saved.json`. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
@@ -70,8 +70,8 @@ Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) rec
 ## remove: delete an alias or a slot from Hermes
 
 ```bash
-python src/roster.py remove alias tiny --all
-python src/roster.py remove aux monitor --profile ada
+uv run roster remove alias tiny --all
+uv run roster remove aux monitor --profile ada
 ```
 
 Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page calls the same code when you delete an alias or slot and confirm.
@@ -79,7 +79,7 @@ Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the 
 ## profiles: detect Hermes profiles
 
 ```bash
-python src/roster.py profiles --out hermes-profiles.json
+uv run roster profiles --out hermes-profiles.json
 ```
 
 Reads `<Hermes root>/profiles/*` and the default profile. Description = `description:` in `profile.yaml`, else the first paragraph of `SOUL.md`. Import the file in the page (**Import**) to make its profile list Hermes's.
@@ -87,8 +87,8 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 ## refresh: rebuild the model data
 
 ```bash
-python src/roster.py refresh                      # every provider
-python src/roster.py refresh --provider openrouter
+uv run roster refresh                      # every provider
+uv run roster refresh --provider openrouter
 ```
 
 Rebuilds `data/data*.json` from the provider catalog and `data/llmstats.txt`, and stamps the date shown by the page.
@@ -101,16 +101,16 @@ Rebuilds `data/data*.json` from the provider catalog and `data/llmstats.txt`, an
 `refresh` does not rewrite your Hermes config. To go from new data to Hermes:
 
 ```bash
-python src/roster.py refresh
-python src/roster.py update --apply --all --dry-run   # check
-python src/roster.py update --apply --all
+uv run roster refresh
+uv run roster update --apply --all --dry-run   # check
+uv run roster update --apply --all
 ```
 
 ## serve and stop: the web page
 
 ```bash
-python src/roster.py serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
-python src/roster.py stop
+uv run roster serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
+uv run roster stop
 ```
 
 - `--background` starts the server detached and returns at once. Output goes to `data/serve.log`; the pid and port to `data/serve.json`. If one is already running, nothing new starts.

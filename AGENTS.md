@@ -1,7 +1,8 @@
 # Hermes Roster
 
 - Picks the best model per Hermes profile, alias and auxiliary slot: quality (LLM Stats scores) against price (Nous and OpenRouter catalogs)
-- Python 3 standard library, plus `ruamel.yaml` (see `requirements.txt`) to write into Hermes quickly
+- Python 3.10+; one dependency, `ruamel.yaml`, declared in `pyproject.toml`, to write into Hermes quickly
+- Run with `uv run roster <command>` (the `roster` script of `pyproject.toml`); plain Python also works: `python src/roster.py <command>` after `python -m pip install ruamel.yaml`
 - One engine, two front ends: the CLI (`src/roster.py`) and the web app (`src/server.py` + `src/roster.html`)
 
 ## Layout
@@ -18,14 +19,14 @@
 ## Verify
 
 ```bash
-python tests/test_cli.py
-python tests/test_api.py
-python tests/test_engine.py
+uv run tests/test_cli.py
+uv run tests/test_api.py
+uv run tests/test_engine.py
 node tests/uitest13.js
 ```
 
 - All four must pass before a commit
-- Without `ruamel.yaml`, the direct-write tests are skipped with a message: install it to run them
+- `uv run` installs `ruamel.yaml`; with plain `python`, the direct-write tests are skipped with a message when it is missing
 
 ## Rules
 

@@ -6,7 +6,7 @@ description: Rebuild data/data.json and data/data-openrouter.json from the provi
 # Refresh data
 
 - Scores come from `data/llmstats.txt` (13 columns, edited by hand, not fetched)
-- Catalogs: `python src/roster.py refresh` downloads both providers
+- Catalogs: `uv run roster refresh` downloads both providers
   - Keys are read from `NOUS_API_KEY` and `OPENROUTER_API_KEY`; never ask for them
   - Offline: `--provider nous --catalog-file data/nous.json`, same for `openrouter`
 - Read the log line of each provider: models scored out of entries, `no score`, merged variants
