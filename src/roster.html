@@ -917,7 +917,7 @@ function renderMethod(){
   const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
   $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
   $('#nousnote').hidden = !PROVS.includes('nous');
-  $('#modsum').textContent = 'The ' + new Set(M.map(m => m.name + '|' + m.free)).size + ' scored models';
+  $('#modsum').textContent = 'The ' + new Set(M.map(m => m.name + '|' + m.free + '|' + m.pin + '|' + m.pout)).size + ' scored models';
   $('#noscore').textContent = (L['no score'] || 0) + ' entries (' + provLabel() + ") have no score (models too recent or missing from the LLM-Stats extract): they cannot be incumbents.";
   $('#funnel').innerHTML = seg.map(s=>`<span style="width:${s[1]/tot*100}%;background:${s[2]}" title="${s[0]} : ${s[1]}"></span>`).join('');
   $('#funnelleg').innerHTML = seg.map(s=>`<span><span class="dot" style="background:${s[2]}"></span>${s[0]} <span class="mono">${s[1]}</span></span>`).join('');
@@ -926,12 +926,14 @@ let sortK='score', sortD=-1, q='';
 function renderModels(){
   const cols = [['name','Model'],['prov','Publisher'],['tier','Alias'],['score','Score'],['pin','Input $'],['pout','Output $'],['ceff','Eff. cost $'],['tools','Tools'],['vision','Vision'],['ctx','Context']];
   const by = new Map();
-  M.forEach(m => { const k = m.name + '|' + m.free, g = by.get(k); if(!g) by.set(k, [m]); else g.push(m); });
-  let rows = [...by.values()].map(g => { g.sort((a, b) => a.ceff - b.ceff || (a.id < b.id ? -1 : 1)); return {...g[0], others: g.slice(1)}; }).filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
-  const also = m => m.others.length ? '<div class="muted" style="font-size:11.5px">also at ' + m.others.map(o => esc(PROVN[o.src] || o.src) + (Math.abs(o.ceff - m.ceff) > 1e-9 ? ' (' + fx(o.ceff, 3) + ' $)' : '')).join(' · ') + '</div>' : '';
+  M.forEach(m => { const k = m.name + '|' + m.free + '|' + m.pin.toFixed(6) + '|' + m.pout.toFixed(6), g = by.get(k); if(!g) by.set(k, [m]); else g.push(m); });
+  let rows = [...by.values()].map(g => { g.sort((a, b) => a.ceff - b.ceff || (a.id < b.id ? -1 : 1)); return {...g[0], others: g.slice(1)}; });
+  const offers = {}; rows.forEach(m => { const k = m.name + '|' + m.free; offers[k] = (offers[k] || 0) + 1; });
+  rows = rows.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  const also = m => m.others.length ? '<div class="muted" style="font-size:11.5px">also at ' + m.others.map(o => esc(PROVN[o.src] || o.src)).join(' · ') + '</div>' : '';
   rows.sort((a,b) => { const x=a[sortK], y=b[sortK]; return (typeof x==='string'? x.localeCompare(y) : (x>y)-(x<y)) * sortD; });
   $('#mtab').innerHTML = '<tr>' + cols.map(c=>`<th data-k="${c[0]}" tabindex="0" aria-sort="${c[0]===sortK?(sortD<0?'descending':'ascending'):'none'}">${c[1]}${c[0]===sortK?(sortD<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>' +
-   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m, true)}${also(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
+   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m, offers[m.name + '|' + m.free] < 2)}${also(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
   $('#mtab').querySelectorAll('th[data-k]').forEach(th => { const go=()=>{ const k=th.dataset.k; if(sortK===k) sortD*=-1; else {sortK=k; sortD=(k==='name'||k==='prov'||k==='tier')?1:-1;} renderModels(); }; th.onclick=go; th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}; });
 }
 $('#msearch').addEventListener('input', e => { q = e.target.value.toLowerCase(); renderModels(); });
