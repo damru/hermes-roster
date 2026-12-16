@@ -70,16 +70,22 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .btn{padding-top:0;padding-bottom:0}
 .controls .msel summary{display:flex;align-items:center;justify-content:space-between}
 .controls .msel summary::after{float:none}
-.msel.more summary{min-width:0;width:40px;padding:0;justify-content:center}
-.msel.more summary::after{content:none}
-.msel.more summary .ic{margin:0;fill:currentColor;stroke:none}
-.msel.more .menu{left:auto;right:0;min-width:210px;padding:4px}
-.menu button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:9px 10px;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
-.menu button:hover:not(:disabled),.menu button:focus-visible{background:var(--soft)}
-.menu button:disabled{opacity:.45;cursor:default}
-.menu button .ic{margin:0;fill:none;stroke:currentColor}
-.menu button.danger{color:var(--free)}
-.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.more{position:relative;display:flex;gap:10px;align-items:center}
+.more .menu{display:flex;gap:10px;align-items:center}
+.more .menu hr,.more .morebtn{display:none}
+.more .menu .danger{color:var(--on-bg)}
+@media (max-width:760px){
+  .more .morebtn{display:inline-flex;width:40px;justify-content:center;padding:0}
+  .more .morebtn .ic{margin:0;fill:currentColor;stroke:none}
+  .more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
+  .more.open .menu{display:flex}
+  .more .menu hr{display:block;border:0;border-top:1px solid var(--line);margin:4px 0}
+  .more .menu .btn{justify-content:flex-start;height:auto;border:0;background:none;color:var(--ink);padding:9px 10px;text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:400}
+  .more .menu .btn:hover:not(:disabled),.more .menu .btn:focus-visible{background:var(--soft)}
+  .more .menu .btn:disabled{opacity:.45}
+  .more .menu .danger{color:var(--free)}
+  .more .menu .btn{text-decoration:none}
+}
 .controls .muted{color:var(--on-bg-muted)}
 .controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
@@ -300,14 +306,14 @@ dialog h2{margin:0}
       <select id="sepsel" aria-label="Minimum gap between aliases"></select></div>
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
     </div>
-    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><details class="msel more" id="moresel"><summary aria-label="More actions" title="More actions" aria-haspopup="menu"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></summary>
+    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><div class="more" id="moresel"><button class="btn morebtn" id="moretog" type="button" aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
       <div class="menu" id="moremenu" role="menu" aria-label="More actions">
-        <button type="button" role="menuitem" id="mimp"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
-        <button type="button" role="menuitem" id="mexp"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
+        <button class="btn" type="button" role="menuitem" id="mimp"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
+        <button class="btn" type="button" role="menuitem" id="mexp"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
         <hr>
-        <button type="button" role="menuitem" id="resetsaved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert all to saved</button>
-        <button type="button" role="menuitem" id="resetall" class="danger"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Reset all weights</button>
-      </div></details><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
+        <button class="btn tert" type="button" role="menuitem" id="resetsaved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert all to saved</button>
+        <button class="btn danger" type="button" role="menuitem" id="resetall"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Reset all weights</button>
+      </div></div><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
     <div class="ctl"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
   </div>
 
@@ -1030,7 +1036,11 @@ function renderCopyTargets(){
   $('#cpmenu').replaceChildren(h, ...rows, go);
 }
 $('#mimp').onclick = () => $('#cfgin').click();
-$('#moremenu').onclick = e => { if(e.target.closest('button')) $('#moresel').open = false; };
+const moreBox = $('#moresel'), moreSet = o => { moreBox.classList.toggle('open', o); $('#moretog').setAttribute('aria-expanded', o); };
+$('#moretog').onclick = () => moreSet(!moreBox.classList.contains('open'));
+$('#moremenu').onclick = e => { if(e.target.closest('button')) moreSet(false); };
+document.addEventListener('click', e => { if(!moreBox.contains(e.target)) moreSet(false); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && moreBox.classList.contains('open')){ moreSet(false); $('#moretog').focus(); } });
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
 document.addEventListener('pointerover', e => placeTip(e.target.closest && e.target.closest('.help')));
 document.addEventListener('focusin', e => placeTip(e.target.closest && e.target.closest('.help')));
