@@ -133,16 +133,23 @@ first = next(iter(h.catalog.read_scores(Path(SCORES).read_text(encoding='utf-8')
 built = h.catalog.build('flat', [{'n': first, 'in': 1.0, 'out': 2.0}, {'n': 'unscored-model-zzz', 'in': 1.0, 'out': 2.0}], Path(SCORES).read_text(encoding='utf-8'))
 assert [m['name'] for m in built['models']] == [first] and built['models'][0]['pin'] == 1.0 and built['log'] == {'no score': 1} and built['n_nous'] == 2, built
 del providers.PROVIDERS['flat']
+md = lambda name, cost, **k: dict(name=name, cost=cost, tool_call=True, modalities={'input': ['text', 'image'], 'output': ['text']}, limit={'context': 5000}, **k)
+raw_md = {'models': {'m-1': md(first + ' (latest)', {'input': 3, 'output': 15}), 'm-2': md(first, {'input': 1, 'output': 2}, status='deprecated'),
+                    'm-3-free': md(first + ' Free', {'input': 0, 'output': 0}), 'm-4': md(first, {'input': 0, 'output': 0}), 'm-5': md(first, {'input': 1, 'output': 2}, type='speech')}}
+ents = {e['id']: e for e in providers.PROVIDERS['anthropic'].entries(raw_md)}
+assert {k: v['skip'] for k, v in ents.items()} == {'m-1': None, 'm-2': 'deprecated', 'm-3-free': None, 'm-4': 'unpriced', 'm-5': 'not a text model'}, ents
+assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-free']['name'] == first and ents['m-1']['prov'] == 'anthropic' and ents['m-1']['vision']
+assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
 fetched, old_data, old_fetch = [], store.DATA, catalog.fetch
 store.DATA = sandbox
-catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real[provider]
+catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real.get(provider, raw_md)
 try:
     scores = SCORES
     assert h.main(['refresh', '--scores', scores, '--out', str(sandbox/'x.json')]) == 2 and not fetched
     assert h.main(['refresh', '--scores', scores, '--catalog-file', str(sandbox/'x.json')]) == 2 and not fetched
-    assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == ['nous', 'openrouter'], fetched
+    assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == sorted(h.catalog.PROVIDERS), fetched
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: store.DATA, catalog.fetch = old_data, old_fetch

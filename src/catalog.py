@@ -57,7 +57,7 @@ def build(provider, catalog, scores_text, list_prices=None):
         if k not in rows: log['no score'].append(mid); continue
         base = mid.replace(':free', '')
         rec = dict(id=mid, key=k, name=rows[k]['name'], pin=e['pin'], pout=e['pout'], free=e['free'], tools=e['tools'], vision=e['vision'],
-                   ctx=e['ctx'], prov=mid.split('/')[0], promo=(base in LIST and not e['free']), r=rows[k])
+                   ctx=e['ctx'], prov=e.get('prov') or mid.split('/')[0], promo=(base in LIST and not e['free']), r=rows[k])
         ck = (k, e['free'])
         if ck in cands:
             log['duplicate (same model)'].append(f"{mid} vs {cands[ck]['id']}")

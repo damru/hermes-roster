@@ -131,8 +131,8 @@ def refresh_provider(a, provider):
     p = catalog.PROVIDERS[provider]
     if a.catalog_file: cat = json.loads(Path(a.catalog_file).read_text(encoding='utf-8'))
     else:
-        key = os.environ.get(p.key_env)
-        print(f"GET {p.url} " + ('with key' if key else f"without key ({p.key_env} not set)"))
+        key = p.key_env and os.environ.get(p.key_env)
+        print(f"GET {p.url} " + ('with key' if key else f"without key ({p.key_env} not set)" if p.key_env else 'without key'))
         cat = catalog.fetch(provider, key)
     d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'))
     d['fetched_at'] = time.strftime('%Y-%m-%d')

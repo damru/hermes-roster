@@ -7,7 +7,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
-from store import atomic_json, snapshot_path
+from providers import PROVIDERS
+from store import atomic_json, data_path, snapshot_path
 
 MAX_BODY = 1 << 20
 
@@ -74,8 +75,9 @@ class Api:
 
     def state(self):
         """What the page needs before any computation: providers, Hermes detection, saved weights, defaults and the cost constants of the economy formula."""
-        return {'providers': self.pick('all'), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
+        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
+                'provider_info': {k: {'label': p.label, 'source': p.source, 'url': p.url, 'ready': data_path(k).is_file()} for k, p in PROVIDERS.items()},
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
 
     @staticmethod

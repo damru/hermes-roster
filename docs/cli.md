@@ -19,7 +19,7 @@ Writes nothing.
 |---|---|
 | `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), `data/roster-weights.json` if none is found. |
 | `--data FILE` | Data file (default: `data/data-<provider>.json`). |
-| `--provider P` | `nous`, `openrouter` or `all`; repeatable. Default: the `providers` of the weights file, else `nous`. |
+| `--provider P` | `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go` or `all` (those whose data file exists); repeatable. Default: the `providers` of the weights file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
 | `--format` | `json` or `hermes`. |
 
@@ -147,7 +147,8 @@ Enabled providers compete together. The same model offered by two providers: the
 
 Each provider is an adapter in `src/providers.py` (interface: `Provider`):
 
-- Attributes: `name` (the `--provider` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env`, `url`, optional `list_prices` (promotional prices).
+- Attributes: `name` (the `--provider` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env` (`None` when no key is needed), `label` and `source` (shown in the page), `url`, optional `list_prices` (promotional prices).
+- Providers read from [models.dev](https://models.dev/api.json) (Anthropic, OpenAI, Mistral, Google, OpenCode Zen and Go) subclass `ModelsDev` and only set `name`, `hermes`, `label`, `source_id` (their key in that file) and `publisher`. No key; the file is downloaded once per `refresh`. Deprecated, non-text and unpriced models are skipped; a price of 0 is only trusted on `-free` ids. Mistral is written as `custom:mistral` for Hermes: it has no native Hermes provider, so a `custom_providers` entry named `mistral` is needed (not checked).
 - `entries(raw)`: turns the raw catalog into dicts `id, name, pin, pout, free, tools, vision, ctx, skip`, prices in $ per million tokens; `skip` is the reason a model is left out, or `None`.
 - `fetch(key, timeout)`: default is a GET of `url` with an optional bearer key; override it for another protocol.
 - Catalogs shaped like OpenAI-style `/v1/models` subclass `OpenAIStyle` and only set the attributes.

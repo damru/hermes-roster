@@ -26,9 +26,9 @@ def snapshot_path(weights_path):
 
 
 def pick_providers(v):
-    """'nous', ['nous', 'openrouter'] or 'all' -> list of known providers, without duplicates, in catalog order."""
+    """'nous', ['nous', 'openrouter'] or 'all' -> list of known providers, without duplicates, in catalog order. 'all' means those whose data file was generated."""
     v = [v] if isinstance(v, str) else list(v)
-    if 'all' in v: return list(catalog.PROVIDERS)
+    if 'all' in v: return [k for k in catalog.PROVIDERS if data_path(k).is_file()] or list(catalog.PROVIDERS)
     bad = [k for k in v if k not in catalog.PROVIDERS]
     if bad or not v: raise ValueError('unknown provider: ' + ', '.join(bad or ['(empty list)']))
     return [k for k in catalog.PROVIDERS if k in v]

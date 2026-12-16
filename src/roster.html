@@ -518,9 +518,10 @@ const TORD = [], ORDER = [], FLOORS = {};
 let PROVS = ['nous'], ALLPROV = ['nous'], SNAP = null, M = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
 const specOf = id => AUX[id] || GENERIC_AUX;
 const sid = m => m.src+'|'+m.id;
-const PROVN = {nous:'Nous', openrouter:'OpenRouter'};
+let PINFO = {};
+const PROVN = new Proxy({}, {get: (_, k) => (PINFO[k] || {}).label || k});
 const provLabel = () => PROVS.map(k => PROVN[k] || k).join(' + ');
-const PROVSRC = {nous:'Public API of the Nous portal (<a href="https://inference-api.nousresearch.com/v1/models" target="_blank" rel="noopener">/v1/models</a>), prices in $ per million tokens; promos flagged.', openrouter:'OpenRouter API (<a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">/api/v1/models</a>): per-token prices converted to $ per million, tools and vision read from <span class="mono">supported_parameters</span> and <span class="mono">input_modalities</span>. The catalog can be read without an API key.'};
+const provSrc = k => { const i = PINFO[k] || {}; return esc(i.source || '') + ' (<a href="' + esc(i.url || '#') + '" target="_blank" rel="noopener">' + esc(i.url || '') + '</a>)'; };
 const TIERS = ORDER;
 const api = async (method, path, body) => {
   const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -624,12 +625,12 @@ function renderProviders(){
     all.forEach(k => row(k, PROVN[k] || k));
     menu.onchange = e => {
       const v = e.target.value, on = e.target.checked;
-      const next = v === '*' ? (on ? all : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
+      const next = v === '*' ? (on ? all.filter(k => (PINFO[k] || {}).ready !== false) : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
       setProviders(next.length ? next : PROVS); renderAll();
     };
   }
-  menu.querySelectorAll('input').forEach(c => { c.checked = c.value === '*' ? PROVS.length === all.length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; });
-  $('#provsum').textContent = PROVS.length === all.length ? 'All (' + provLabel() + ')' : provLabel();
+  menu.querySelectorAll('input').forEach(c => { const ready = c.value === '*' || (PINFO[c.value] || {}).ready !== false; c.checked = c.value === '*' ? PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length : PROVS.includes(c.value); c.disabled = !ready || (c.value !== '*' && PROVS.length === 1 && c.checked); c.parentElement.title = ready ? '' : 'No data yet: run roster refresh --provider ' + c.value; c.parentElement.style.opacity = ready ? '' : '.5'; });
+  $('#provsum').textContent = PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length ? 'All (' + provLabel() + ')' : provLabel();
 }
 function renderControls(){
   renderProviders();
@@ -907,7 +908,7 @@ function renderMethod(){
   const LAB = {'no score':'Unscored','aliases/batch merged':'Aliases and batches merged','embeddings excluded':'Embeddings excluded','region/TEE variant merged':'Region, TEE or suffix variants','duplicate (same model)':'Duplicates'};
   const COL = [cssv('--muted'), cssv('--t-medium'), cssv('--t-small'), cssv('--t-deep'), cssv('--t-frontier')];
   const seg = [['Kept',SNAP.meta.n_scored,cssv('--mark')]].concat(Object.entries(L).map(([k,v],i) => [LAB[k] || k, v, COL[i % COL.length]]));
-  const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + PROVSRC[k]).join('<br>');
+  const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
   $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
   $('#nousnote').hidden = !PROVS.includes('nous');
   $('#modsum').textContent = 'The ' + SNAP.meta.n_scored + ' scored models';
@@ -1094,7 +1095,7 @@ function fillConstants(){
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
-    ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
+    PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
     AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
     COSTK = st.constants; fillConstants();

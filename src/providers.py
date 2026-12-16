@@ -1,14 +1,14 @@
 """Provider adapters: one class per model provider, all with the same interface, so adding a provider is one class and one registry entry.
 
 An adapter knows where its catalog is, how to fetch it, and how to turn its raw payload into `Entry` dicts
-(id, name, pin/pout in $ per million tokens, free, tools, vision, ctx, skip). Everything after that (scores, tiers, cost, selection) is provider-agnostic.
+(id, name, pin/pout in $ per million tokens, free, tools, vision, ctx, skip, optionally prov). Everything after that (scores, tiers, cost, selection) is provider-agnostic.
 """
 import json, re, urllib.request
 
 
 class Provider:
-    """Interface of a provider. Subclasses set `name`, `hermes`, `key_env`, `url`, optionally `list_prices`, and implement `entries`."""
-    name = hermes = key_env = url = None
+    """Interface of a provider. Subclasses set `name`, `hermes` (its name in Hermes configs), `key_env` (None when no key is needed), `label`, `source` (one sentence for the page), `url`, optionally `list_prices`, and implement `entries`."""
+    name = hermes = key_env = label = source = url = None
     list_prices = {}
 
     def fetch(self, key=None, timeout=60):
@@ -45,15 +45,77 @@ class OpenAIStyle(Provider):
 
 
 class Nous(OpenAIStyle):
-    name, hermes, key_env = 'nous', 'nous', 'NOUS_API_KEY'
+    name, hermes, key_env, label = 'nous', 'nous', 'NOUS_API_KEY', 'Nous'
+    source = 'Public API of the Nous portal, prices in $ per million tokens; promos flagged.'
     url = 'https://inference-api.nousresearch.com/v1/models'
     list_prices = {'upstage/solar-mini-4-5': (0.10, 0.40), 'tencent/hy4': (0.83, 2.50), 'upstage/solar-pro-4-contributor': (0.30, 1.20),
                    'google/gemini-3.7-flash': (1.50, 7.50), 'upstage/solar-pro4': (0.30, 1.20)}
 
 
 class OpenRouter(OpenAIStyle):
-    name, hermes, key_env = 'openrouter', 'openrouter', 'OPENROUTER_API_KEY'
+    name, hermes, key_env, label = 'openrouter', 'openrouter', 'OPENROUTER_API_KEY', 'OpenRouter'
+    source = 'OpenRouter API: per-token prices converted to $ per million, tools and vision read from the catalog.'
     url = 'https://openrouter.ai/api/v1/models?limit=500'
 
 
-PROVIDERS = {p.name: p for p in (Nous(), OpenRouter())}
+_dump = {}
+
+
+class ModelsDev(Provider):
+    """A provider read from the models.dev catalog (https://models.dev/api.json, no key): list prices in $ per million tokens, native model ids.
+    `source_id` is the provider key in that file; `publisher` the lab of its models when `canonical_model_id` does not name it (None: the provider itself)."""
+    key_env = None
+    url = 'https://models.dev/api.json'
+    source_id = publisher = None
+    source = 'models.dev community catalog: list prices in $ per million tokens, native model ids.'
+
+    def fetch(self, key=None, timeout=60):
+        """The provider's entry of models.dev; the 7 MB file is downloaded once per process and shared by every provider reading it."""
+        if self.url not in _dump: _dump[self.url] = super().fetch(key, timeout)
+        return _dump[self.url][self.source_id]
+
+    def skip(self, m, free):
+        """Reason a model is not a candidate (deprecated, not text in/out, unpriced), else None. A price of 0 is only trusted on `-free` ids."""
+        cost = m.get('cost') or {}
+        if m.get('status') == 'deprecated': return 'deprecated'
+        if m.get('type') or 'text' not in (m.get('modalities') or {}).get('output', []): return 'not a text model'
+        if 'input' not in cost or 'output' not in cost or (not free and not cost['input'] and not cost['output']): return 'unpriced'
+        return None
+
+    def entries(self, raw):
+        out = []
+        for mid, m in raw['models'].items():
+            cost, free = m.get('cost') or {}, mid.endswith(('-free', ':free'))
+            out.append(dict(
+                id=mid, name=re.sub(r'\s*(\(latest\)|\(?free\)?)$', '', m['name'], flags=re.I).strip(),
+                pin=float(cost.get('input') or 0), pout=float(cost.get('output') or 0), free=free, tools=bool(m.get('tool_call')),
+                vision='image' in (m.get('modalities') or {}).get('input', []), ctx=(m.get('limit') or {}).get('context') or 0,
+                prov=(m.get('canonical_model_id') or '').split('/')[0] or self.publisher or self.name, skip=self.skip(m, free)))
+        return out
+
+
+class Anthropic(ModelsDev):
+    name, hermes, label, source_id, publisher = 'anthropic', 'anthropic', 'Anthropic', 'anthropic', 'anthropic'
+
+
+class OpenAI(ModelsDev):
+    name, hermes, label, source_id, publisher = 'openai', 'openai-api', 'OpenAI', 'openai', 'openai'
+
+
+class Mistral(ModelsDev):
+    name, hermes, label, source_id, publisher = 'mistral', 'custom:mistral', 'Mistral', 'mistral', 'mistralai'
+
+
+class Google(ModelsDev):
+    name, hermes, label, source_id, publisher = 'google', 'gemini', 'Google', 'google', 'google'
+
+
+class OpenCodeZen(ModelsDev):
+    name, hermes, label, source_id = 'opencode', 'opencode-zen', 'OpenCode Zen', 'opencode'
+
+
+class OpenCodeGo(ModelsDev):
+    name, hermes, label, source_id = 'opencode-go', 'opencode-go', 'OpenCode Go', 'opencode-go'
+
+
+PROVIDERS = {p.name: p for p in (Nous(), OpenRouter(), Anthropic(), OpenAI(), Mistral(), Google(), OpenCodeZen(), OpenCodeGo())}

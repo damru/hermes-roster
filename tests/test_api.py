@@ -19,7 +19,7 @@ ALIASES = {'list': [{'id': 'small', 'floor': 25}, {'id': 'big', 'floor': 50}], '
 BASE = {'providers': ['nous'], 'delta': 3.5, 'aliases': ALIASES, 'custom': {}, 'aux': ['vision'], 'edit': {'k': 'p', 'id': 'default'}, 'pr': 'default'}
 assert call('GET', '/') == (200, '<html>ok</html>')
 assert call('GET', '/nope')[0] == 404
-st, s = call('GET', '/api/state'); assert st == 200 and s['saved'] is None and s['providers'] == ['nous', 'openrouter'] and s['constants'] == {'cost_floor': 0.1, 'cost_ceil': 60.0}
+st, s = call('GET', '/api/state'); assert st == 200 and s['saved'] is None and s['providers'] == list(server.PROVIDERS) and [k for k, i in s['provider_info'].items() if i['ready']] == ['nous', 'openrouter'] and s['constants'] == {'cost_floor': 0.1, 'cost_ceil': 60.0}
 st, b = call('POST', '/api/bundle', BASE)
 assert st == 200 and b['order'] == ['small', 'big'] and set(b['profiles']['ada']) == {'small', 'big'} and list(b['aux']) == ['vision'], b.get('error')
 assert len(b['qpr']) == len(b['models']) and 'free' not in b['config']['aliases'] and b['edit']['lam_default'] > 0
