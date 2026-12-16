@@ -275,9 +275,8 @@ dialog h2{margin:0}
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
-    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
-    <p class="lead">Choose a profile or a slot, then move the radar points or the sliders. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
-    <div class="ctl" style="margin-bottom:12px"><label for="wsel">Profile or slot to weight</label><select id="wsel"></select></div>
+    <div class="ph"><h2 id="wtitle">Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
+    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <p class="wsub" id="wsub"></p>
     <div class="editor">
       <div class="radar-wrap">
@@ -321,7 +320,7 @@ dialog h2{margin:0}
 
   <section class="panel" id="p-map">
     <div class="ph"><h2>Profile</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
-    <div class="pbar"><select id="psel" aria-label="Profile"></select><span class="muted" id="pdesc"></span></div>
+    <div class="pbar"><select id="psel" aria-label="Profile"></select><button class="btn" id="pedit" type="button">Edit weights</button><span class="muted" id="pdesc"></span></div>
     <div class="pinc" id="pinc"></div>
     <p class="lead">Each point is a model from the catalog. The bands are the aliases. The incumbents of the chosen profile are circled, with their alias.</p>
     <div style="display:flex;gap:6px;margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="btn" id="zin" type="button" aria-label="Zoom in">+</button><button class="btn" id="zout" type="button" aria-label="Zoom out">−</button><button class="btn" id="zreset" type="button">Reset zoom</button><span class="muted" style="font-size:12.5px">Ctrl + wheel to zoom, drag to pan, double-click to reset</span></div>
@@ -330,7 +329,7 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-matrix">
-    <div class="ph"><h2>Incumbents by profile and alias</h2><span class="help" tabindex="0" data-tip="Each cell: the model that maximises the score S = α·Q + (1−α)·E in the alias pool, after quality floor, maximum loss of 10 points, tie-break rule and minimum gap between aliases. Click a row to highlight it and open it in the weight editor.">?</span></div>
+    <div class="ph"><h2>Incumbents by profile and alias</h2><span class="help" tabindex="0" data-tip="Each cell: the model that maximises the score S = α·Q + (1−α)·E in the alias pool, after quality floor, maximum loss of 10 points, tie-break rule and minimum gap between aliases. The row of the profile chosen in “Profile” is highlighted.">?</span></div>
     <p class="lead">Read by row: one profile. “Profile Q” is the quality weighted by the profile's axes (what is used to choose); “score” is the overall LLM-Stats score, identical for all profiles: a model with the best overall score can lose on profile Q. An ↑ or ↓ arrow marks an incumbent that the gap constraint between aliases moved up or down; hovering over it shows its unconstrained choice.</p>
     <div class="scroll"><table id="matrix"></table></div>
   </section>
@@ -547,16 +546,11 @@ function fillSelects(){
   if(!profs().includes(PR)) PR = profs()[0];
   if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
-  const sel = $('#psel'), ws = $('#wsel');
+  const sel = $('#psel');
   sel.replaceChildren(...profs().map(p => opt(p, p)));
-  const g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
-  g1.label = 'Profiles'; g2.label = 'Auxiliary slots';
-  profs().forEach(p => g1.appendChild(opt('p:'+p, p)));
-  AUXL.forEach(a => g2.appendChild(opt('a:'+a, a)));
   if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
-  ws.replaceChildren(g1, g2);
   renderTargets();
-  sel.value = PR; ws.value = EDIT.k + ':' + EDIT.id;
+  sel.value = PR;
 }
 let TGT = null;
 function renderTargets(){
@@ -606,12 +600,11 @@ function renderControls(){
   if(!renderControls.bound){
     renderControls.bound = true; fillSelects();
     sel.onchange = () => { PR = sel.value; EDIT = {k:'p', id:PR}; renderAll(); };
-    const ws = $('#wsel');
-    ws.onchange = () => { const [k,id] = ws.value.split(':'); EDIT = {k,id}; if(k === 'p') PR = id; renderAll(); };
+    $('#pedit').onclick = () => { EDIT = {k:'p', id:PR}; renderAll(); wOpen(true); };
     $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
     $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
   }
-  sel.value = PR; $('#wsel').value = EDIT.k+':'+EDIT.id;
+  sel.value = PR;
   $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
@@ -672,6 +665,7 @@ function renderEditor(light){
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
   }
   $('#wres').innerHTML = h;
+  $('#wtitle').textContent = 'Weights · ' + id;
 }
 function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
@@ -792,7 +786,7 @@ function renderMatrix(){
   let h = '<tr><th>Profile</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
   profs().forEach(p => {
     const r = profRes(p);
-    h += `<tr class="clickable ${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
+    h += `<tr class="${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
@@ -801,8 +795,7 @@ function renderMatrix(){
     h += '</tr>';
   });
   const tb = $('#matrix'); tb.innerHTML = h;
-  tb.querySelectorAll('tr[data-p]').forEach(r => r.onclick = () => { PR = r.dataset.p; EDIT = {k:'p', id:PR}; renderAll(); if(narrow()) wOpen(true); });
-}
+  }
 
 function renderAux(){
   const mx = 20;
