@@ -88,7 +88,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .pinc .inc.tot b{font-family:var(--head);font-weight:300;font-size:20px;color:var(--head-ink)}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
-.wsub{font-size:13px;color:var(--muted);font-weight:400}
+.wsub{font-size:13px;color:var(--ink);font-weight:400;margin:0 0 12px;padding:8px 12px;background:var(--soft);border-left:3px solid var(--head-ink)}
+.wsub:empty{display:none}
+#p-weights .lead{font-size:12.5px;color:var(--muted);font-style:italic}
 #aladd{flex-wrap:nowrap}
 #aladd input{flex:0 1 auto;min-width:0}
 #alname{width:140px !important;flex:0 1 auto}
@@ -276,8 +278,8 @@ dialog h2{margin:0}
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
     <div class="ph"><h2 id="wtitle">Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
-    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <p class="wsub" id="wsub"></p>
+    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -329,7 +331,7 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-matrix">
-    <div class="ph"><h2>Incumbents by profile and alias</h2><span class="help" tabindex="0" data-tip="Each cell: the model that maximises the score S = α·Q + (1−α)·E in the alias pool, after quality floor, maximum loss of 10 points, tie-break rule and minimum gap between aliases. The row of the profile chosen in “Profile” is highlighted.">?</span></div>
+    <div class="ph"><h2>Incumbents by profile and alias</h2><span class="help" tabindex="0" data-tip="Each cell: the model that maximises the score S = α·Q + (1−α)·E in the alias pool, after quality floor, maximum loss of 10 points, tie-break rule and minimum gap between aliases. Click a row to choose that profile: it is highlighted and opened in the weight editor.">?</span></div>
     <p class="lead">Read by row: one profile. “Profile Q” is the quality weighted by the profile's axes (what is used to choose); “score” is the overall LLM-Stats score, identical for all profiles: a model with the best overall score can lose on profile Q. An ↑ or ↓ arrow marks an incumbent that the gap constraint between aliases moved up or down; hovering over it shows its unconstrained choice.</p>
     <div class="scroll"><table id="matrix"></table></div>
   </section>
@@ -786,7 +788,7 @@ function renderMatrix(){
   let h = '<tr><th>Profile</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
   profs().forEach(p => {
     const r = profRes(p);
-    h += `<tr class="${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
+    h += `<tr class="clickable ${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
@@ -795,6 +797,7 @@ function renderMatrix(){
     h += '</tr>';
   });
   const tb = $('#matrix'); tb.innerHTML = h;
+  tb.querySelectorAll('tr[data-p]').forEach(r => r.onclick = () => { PR = r.dataset.p; EDIT = {k:'p', id:PR}; renderAll(); if(narrow()) wOpen(true); });
   }
 
 function renderAux(){
