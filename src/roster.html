@@ -74,8 +74,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .more .menu{display:flex;gap:10px;align-items:center}
 .more .menu hr,.more .morebtn{display:none}
 .more .menu .danger{color:var(--on-bg)}
-.more .morebtn{display:inline-flex;width:40px;justify-content:center;padding:0}
-.more .morebtn .ic{margin:0;fill:currentColor;stroke:none}
+.more .morebtn{display:inline-flex;width:40px;align-items:center;justify-content:center;padding:0}
+.more .morebtn .ic{margin:0;vertical-align:middle;display:block;fill:currentColor;stroke:none}
 .more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
 .more.open .menu{display:flex}
 .more .menu hr{display:block;border:0;border-top:1px solid var(--line);margin:4px 0}
@@ -83,7 +83,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .more .menu .btn:hover:not(:disabled),.more .menu .btn:focus-visible{background:var(--soft)}
 .more .menu .btn:disabled{opacity:.45}
 .more .menu .danger{color:var(--free)}
-.more .menu .btn{text-decoration:none}
+.more .menu .btn{text-decoration:none;display:flex;align-items:center;gap:10px;text-align:left;width:100%;box-sizing:border-box}
+.more .menu .btn .ic{margin:0;flex:0 0 auto}
 .controls .muted{color:var(--on-bg-muted)}
 .controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
