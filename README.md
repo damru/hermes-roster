@@ -29,24 +29,27 @@ Two ways in, one engine: a **web page** to explore and tweak, and a **command li
 - **Per profile and per slot**: each Hermes profile and each auxiliary slot (`vision`, `compression`, `title_generation`…) has its own job description.
 - **Several providers at once**: Nous and OpenRouter candidates compete together, each at its own price. The cheaper listing of the same model wins.
 - **Safe writes**: preview first, a backup of each `config.yaml`, then only the settings that changed are written. Nobody is fired without a paper trail.
-- **Headless friendly**: Python standard library only to compute and serve. Writing into Hermes is fast with `ruamel.yaml` (`pip install ruamel.yaml`); without it, Roster falls back to one `hermes config set` per setting.
+- **Headless friendly**: one dependency, `ruamel.yaml`, for fast writes into Hermes. Without it (plain Python, not installed), Roster computes and serves as usual and falls back to one `hermes config set` per setting.
 
 ## Quick start
 
-You need Python 3 and, to write into Hermes, the `hermes` CLI.
+You need [uv](https://docs.astral.sh/uv/) and, to write into Hermes, the `hermes` CLI. `uv` installs Python and the one dependency (`ruamel.yaml`) for you on the first run.
 
 ```bash
 git clone https://github.com/damru/hermes-roster
 cd hermes-roster
-python src/roster.py serve
+uv run roster refresh --scores path/to/llmstats.txt
+uv run roster serve
 ```
+
+Prefer plain Python? Install `ruamel.yaml` (`python -m pip install ruamel.yaml`) and replace `uv run roster` with `python src/roster.py` in every command of this page and of [docs/cli.md](docs/cli.md).
 
 Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias, and saves your weights as you move them.
 
 No page needed? Compute and print the selection:
 
 ```bash
-python src/roster.py select --format hermes
+uv run roster select --format hermes
 ```
 
 ## Saving to Hermes
@@ -71,7 +74,7 @@ All settings of a profile are written in one go, with Hermes's own config code (
 | `serve` | Serve the page and its local API. `--background` runs it detached. |
 | `stop` | Stop the background server. |
 
-Every file option has a default, so `python src/roster.py update` just works. Full reference: [docs/cli.md](docs/cli.md).
+Every file option has a default, so `uv run roster update` just works. Full reference: [docs/cli.md](docs/cli.md).
 
 ## How the choice is made
 
@@ -79,7 +82,7 @@ Each candidate gets a quality score per task from seven axes (reasoning, prefere
 
 ## Data and credits
 
-- **Scores**: [LLM Stats](https://llm-stats.com), kept in `data/llmstats.txt`. Scores are not fetched automatically; replace the file to update them, then run `refresh`.
+- **Scores**: [LLM Stats](https://llm-stats.com). The repository holds no data: you provide the scores file (13 columns, see [docs/method.md](docs/method.md)), by default `data/llmstats.txt`, and `refresh` builds `data/data-<provider>.json` from it and from the provider catalogs. Scores are not fetched automatically.
 - **Prices and capabilities**: the Nous and OpenRouter model catalogs, downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
 

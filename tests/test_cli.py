@@ -3,7 +3,9 @@ import argparse, importlib.util, io, json, re, sys, tempfile, contextlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
-import roster as h, hermes as H, store
+import roster as h, hermes as H, store, support
+support.use_fixture_data()
+SCORES = str(support.FIXTURES/'llmstats.txt')
 
 HAVE_RUAMEL = importlib.util.find_spec('ruamel') is not None
 real_yaml_rt = H.yaml_rt
@@ -110,21 +112,23 @@ assert all(v == 'openrouter' for _, k, v in H.plan(r, ['default']) if k.endswith
 _, r2 = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=['all']))
 prov2 = {v for _, k, v in H.plan(r2, ['default']) if k.endswith('.provider')}
 assert prov2 <= {'nous', 'openrouter'} and r2['profiles']['default']['small']['src'] in prov2
-assert h.main(['refresh', '--provider', 'openrouter', '--catalog-file', str(ROOT/'data'/'openrouter.json'), '--out', str(ROOT/'data'/'_t.json')]) == 0
-(ROOT/'data'/'_t.json').unlink(); print('ok provider')
+out_t = Path(tempfile.mkdtemp())/'t.json'
+assert h.main(['refresh', '--scores', SCORES, '--provider', 'openrouter', '--catalog-file', str(support.FIXTURES/'openrouter.json'), '--out', str(out_t)]) == 0 and out_t.is_file()
+assert h.main(['refresh', '--scores', str(out_t.with_name('absent.txt'))]) == 3
+print('ok provider')
 import shutil, catalog
-real = {k: json.loads((ROOT/'data'/f).read_text(encoding='utf-8')) for k, f in (('nous', 'nous.json'), ('openrouter', 'openrouter.json'))}
-sandbox = Path(tempfile.mkdtemp()); shutil.copy(ROOT/'data'/'data.json', sandbox/'data.json')
+real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
+sandbox = Path(tempfile.mkdtemp())
 fetched, old_data, old_fetch = [], store.DATA, catalog.fetch
 store.DATA = sandbox
 catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real[provider]
 try:
-    scores = str(ROOT/'data'/'llmstats.txt')
+    scores = SCORES
     assert h.main(['refresh', '--scores', scores, '--out', str(sandbox/'x.json')]) == 2 and not fetched
     assert h.main(['refresh', '--scores', scores, '--catalog-file', str(sandbox/'x.json')]) == 2 and not fetched
     assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == ['nous', 'openrouter'], fetched
-    assert (sandbox/'data.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
-    assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data.json').read_text(encoding='utf-8'))['fetched_at'])
+    assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
+    assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: store.DATA, catalog.fetch = old_data, old_fetch
 print('ok refresh all')
 

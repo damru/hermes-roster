@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hermes Roster: incumbents per profile/alias and per auxiliary slot, from data.json + a weights file.
+"""Hermes Roster: incumbents per profile/alias and per auxiliary slot, from the data files + a weights file.
 
 Two save levels:
   live        (default) `update` writes live.json (weights + selection). Temporary, does not touch Hermes.
@@ -9,7 +9,7 @@ Two save levels:
   select    computes and prints (json | hermes), writes nothing.
   refresh   rebuilds data-<provider>.json (Nous or OpenRouter catalog + LLM-Stats scores)
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
-            A profile missing from data.json gets the weights of the default profile.
+            A profile missing from the Hermes list gets the weights of the default profile.
   serve     starts the web app (server.py) on 127.0.0.1; `stop` stops a background one.
   revert    puts weights back to those of the last write to Hermes.
   remove    removes an alias or an auxiliary slot from the Hermes configs.
@@ -119,7 +119,7 @@ def cmd_serve(a):
     return 0
 
 
-def refresh_provider(a, provider, base):
+def refresh_provider(a, provider):
     """Rebuilds data-<provider>.json from the provider catalog (API or --catalog-file) and the LLM-Stats scores."""
     p = catalog.PROVIDERS[provider]
     if a.catalog_file: cat = json.loads(Path(a.catalog_file).read_text(encoding='utf-8'))
@@ -127,7 +127,7 @@ def refresh_provider(a, provider, base):
         key = os.environ.get(p['key_env'])
         print(f"GET {p['url']} " + ('with key' if key else f"without key ({p['key_env']} not set)"))
         cat = catalog.fetch(provider, key)
-    d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'), base['prof'], base['auxspec'])
+    d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'))
     d['fetched_at'] = time.strftime('%Y-%m-%d')
     out = store.data_path(provider, a.out)
     out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -138,10 +138,11 @@ def cmd_refresh(a):
     """Refreshes the given provider, or every known provider when --provider is omitted. A failing provider does not stop the others; exit code 1 if any failed."""
     if not a.provider and (a.catalog_file or a.out):
         print('--catalog-file and --out need --provider', file=sys.stderr); return 2
-    base = json.loads(store.data_path('nous').read_text(encoding='utf-8'))
+    if not Path(a.scores).is_file():
+        print(f'scores file not found: {a.scores} (LLM Stats scores, see docs/cli.md)', file=sys.stderr); return 3
     failed = []
     for provider in ([a.provider] if a.provider else sorted(catalog.PROVIDERS)):
-        try: refresh_provider(a, provider, base)
+        try: refresh_provider(a, provider)
         except Exception as e: failed.append(provider); print(f'{provider}: refresh failed: {e}', file=sys.stderr)
     return 1 if failed else 0
 
@@ -212,7 +213,7 @@ def main(argv=None):
     for name in ('select', 'update'):
         s = sub.add_parser(name)
         s.add_argument('--weights', help='weights file (default: data/roster-weights.json if it exists, else the default weights)')
-        s.add_argument('--data', help='data file (default: data.json for nous, data-<provider>.json otherwise)')
+        s.add_argument('--data', help='data file (default: data/data-<provider>.json)')
         s.add_argument('--provider', action='append', choices=sorted(catalog.PROVIDERS) + ['all'], help='models provider, repeatable or "all": all given providers are candidates (default: providers of the weights file, else nous)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
@@ -226,9 +227,9 @@ def main(argv=None):
             s.add_argument('--hermes-home', help='Hermes root (default: detected)')
     rf = sub.add_parser('refresh', help='rebuild the catalog of one provider, or of all providers when --provider is omitted')
     rf.add_argument('--provider', choices=sorted(catalog.PROVIDERS), help='provider to refresh (default: all providers)')
-    rf.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='LLM-Stats scores (name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health)')
+    rf.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='LLM Stats scores file, not versioned (name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health)')
     rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires --provider')
-    rf.add_argument('--out', help='output file (default: data/data.json for nous, data/data-<provider>.json otherwise); requires --provider')
+    rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires --provider')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')

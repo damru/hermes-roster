@@ -17,6 +17,36 @@ ANAME = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
 DEFAULT_AUX = ['vision', 'compression', 'skills_hub', 'approval', 'review', 'mcp', 'title_generation', 'memory_query_rewrite', 'tts_audio_tags', 'triage_specifier',
                'kanban_decomposer', 'profile_describer', 'goal_judge', 'curator', 'monitor', 'background_review', 'moa_reference', 'moa_aggregator']
 GENERIC_AUX = [.2, .3, .2, .3, .75, 25, 40]
+PROFILE_SPECS = {
+    'ada': [0.6, 0.1, 0.2, 0.7],
+    'dewey': [0.5, 0.3, 0.1, 0.6],
+    'domo': [0.1, 0.2, 0.5, 0.55],
+    'hopper': [0.4, 0.2, 0.3, 0.7],
+    'jan': [0.2, 0.6, 0.1, 0.65],
+    'dieter': [0.2, 0.4, 0.2, 0.55],
+    'default': [0.1, 0.6, 0.2, 0.7],
+}
+AUX_SPECS = {
+    'vision': [0.6, 0.1, 0.1, 0.2, 0.75, 25, 48],
+    'web_extract': [0.3, 0.3, 0.3, 0.1, 0.95, 25, 40],
+    'compression': [0.5, 0, 0.1, 0.4, 0.95, 25, 40],
+    'skills_hub': [0.1, 0.2, 0.5, 0.2, 0.75, 25, 48],
+    'approval': [0.2, 0.4, 0.1, 0.3, 0.75, 40, 48],
+    'mcp': [0, 0.2, 0.6, 0.2, 0.75, 40, 48],
+    'title_generation': [0, 0.5, 0, 0.5, 0.6, 25, 40],
+    'tts_audio_tags': [0.1, 0.4, 0, 0.5, 0.6, 25, 40],
+    'triage_specifier': [0.4, 0.3, 0.1, 0.2, 0.75, 25, 40],
+    'kanban_decomposer': [0.1, 0.2, 0.5, 0.2, 0.75, 25, 48],
+    'profile_describer': [0, 0.4, 0, 0.6, 0.6, 25, 40],
+    'curator': [0.4, 0.4, 0, 0.2, 0.75, 25, 40],
+    'monitor': [0, 0.2, 0.2, 0.6, 0.75, 25, 40],
+    'review': [0.5, 0.2, 0.2, 0.1, 0.75, 40, 52],
+    'memory_query_rewrite': [0, 0.4, 0, 0.6, 0.6, 25, 40],
+    'goal_judge': [0.4, 0.3, 0.1, 0.2, 0.75, 40, 48],
+    'background_review': [0.2, 0.2, 0.3, 0.3, 0.95, 40, 48],
+    'moa_reference': [0.5, 0.3, 0.1, 0.1, 0.75, 40, 52],
+    'moa_aggregator': [0.5, 0.2, 0.2, 0.1, 0.75, 50, 56],
+}
 
 
 def legacy_w(w, vis):
@@ -30,7 +60,7 @@ def rd4(x): return math.floor(x*1e4 + 0.5)/1e4
 
 class Engine:
     def __init__(self, data):
-        self.PW, self.AUX, self.M = dict(data['prof']), data['auxspec'], [dict(m) for m in data['models']]
+        self.PW, self.AUX, self.M = {k: list(v) for k, v in PROFILE_SPECS.items()}, AUX_SPECS, [dict(m) for m in data['models']]
         self.set_aliases(DEFAULT_ALIASES)
 
     def set_aliases(self, pairs):

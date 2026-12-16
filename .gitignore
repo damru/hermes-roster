@@ -1,10 +1,6 @@
 __pycache__/
-data/roster-weights.json
-data/live.json
-data/nous.json
-data/openrouter.json
-data/_t.json
+.venv/
+*.egg-info/
 .serena/
-data/serve.json
-data/serve.log
-data/*.saved.json
+data/*
+!data/weights.example.json

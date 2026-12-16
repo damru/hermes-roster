@@ -6,7 +6,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, Engine
+from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
 from store import atomic_json, snapshot_path
 
 MAX_BODY = 1 << 20
@@ -164,7 +164,7 @@ class Api:
             'lam': {'p': {i: eng.lam_of(1 - W('p', i)[ECO]) for i in eng.PW}, 'a': {i: eng.lam_of(1 - W('a', i)[ECO]) for i in aux_ids}},
             'edit': {'default': prof(eng.compute_profile(eng.def_w('p', eid), delta)) if ek == 'p' else aux(eng.compute_aux(eid, eng.def_w('a', eid))),
                      'lam_default': eng.lam_of(1 - eng.def_w(ek, eid)[ECO])},
-            'auxspec': {i: eng.AUX.get(i) for i in aux_ids}, 'calibrated': list(data['prof']),
+            'auxspec': {i: eng.AUX.get(i) for i in aux_ids}, 'calibrated': list(PROFILE_SPECS),
         }
         pr = st.get('pr') or 'default'
         out['qpr'] = [eng.qtask(m, W('p', pr)[:NQ]) for m in eng.M]
