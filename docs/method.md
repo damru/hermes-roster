@@ -68,4 +68,4 @@ Calculations read only `data*.json`: after `refresh`, reload the page to see the
 
 ## Credits
 
-Scores: [LLM Stats](https://llm-stats.com), methodology at <https://llm-stats.com/methodology/llm-stats-score>. Prices: the Nous portal and the OpenRouter API.
+Scores: [LLM Stats](https://llm-stats.com), methodology at <https://llm-stats.com/methodology/llm-stats-score>. Prices: the Nous portal and the OpenRouter API; for Anthropic, OpenAI, Mistral, Google and OpenCode, the [models.dev](https://models.dev) catalog.

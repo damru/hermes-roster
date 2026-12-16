@@ -99,41 +99,67 @@ except H.ApplyError as e: assert e.code == 6
 else: raise AssertionError('remove without ruamel must fail')
 H.yaml_rt = real_yaml_rt
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--all'] + Hh); assert code == 0 and 'profiles: default, ada, newbie' in out and 'model_aliases.deep.model' in out, out
-_, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None))
+_, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, providers=None))
 old = H.find_hermes; H.find_hermes = lambda e=None: 'X.exe'
 cfgp.write_text(CFG0)
 try: r = H.apply_selection(res, ['default'], dry_run=False, run=fake)
 finally: H.find_hermes = old
 assert r['applied'] and len(r['files']) == 1 and r['files'][0]['profile'] == 'default' and r['files'][0]['changes'] == r['changed'] and Path(r['files'][0]['backup']).is_file(), r['files']
 h.WEIGHTS.write_text('{"version": 2, "delta": 2}', encoding='utf-8')
-_, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=None)); assert res['delta'] == 2, res['delta']
+_, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, providers=None)); assert res['delta'] == 2, res['delta']
 h.WEIGHTS.unlink()
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
 code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=lambda cmd, **kw: R('', 1)); assert code == 4, out
 assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H.same([{'p': 'x'}], '[{"p": "x"}]') and not H.same([{'p': 'x'}], '[{"p": "y"}]') and not H.same([1], 'not json')
 print('ok')
 
-ns = argparse.Namespace(weights=None, data=None, delta=None, provider=['openrouter'])
+ns = argparse.Namespace(weights=None, data=None, delta=None, providers=['openrouter'])
 _, r = h.load(ns)
 assert all(v == 'openrouter' for _, k, v in H.plan(r, ['default']) if k.endswith('.provider'))
-_, r2 = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider=['all']))
+_, r2 = h.load(argparse.Namespace(weights=None, data=None, delta=None, providers=['all']))
 prov2 = {v for _, k, v in H.plan(r2, ['default']) if k.endswith('.provider')}
 assert prov2 <= {'nous', 'openrouter'} and r2['profiles']['default']['small']['src'] in prov2
 out_t = Path(tempfile.mkdtemp())/'t.json'
-assert h.main(['refresh', '--scores', SCORES, '--provider', 'openrouter', '--catalog-file', str(support.FIXTURES/'openrouter.json'), '--out', str(out_t)]) == 0 and out_t.is_file()
+assert h.main(['refresh', '--scores', SCORES, '--providers', 'openrouter', '--catalog-file', str(support.FIXTURES/'openrouter.json'), '--out', str(out_t)]) == 0 and out_t.is_file()
 assert h.main(['refresh', '--scores', str(out_t.with_name('absent.txt'))]) == 3
 print('ok provider')
 import shutil, catalog
+import providers
+class Flat(providers.Provider):
+    name, hermes, key_env, url = 'flat', 'flat', 'FLAT_KEY', 'http://flat.invalid/models'
+    def entries(self, raw): return [dict(id='x/' + m['n'], name=m['n'], pin=m['in'], pout=m['out'], free=False, tools=True, vision=False, ctx=1000, skip=None) for m in raw]
+providers.PROVIDERS['flat'] = Flat()
+first = next(iter(h.catalog.read_scores(Path(SCORES).read_text(encoding='utf-8')).values()))['name']
+built = h.catalog.build('flat', [{'n': first, 'in': 1.0, 'out': 2.0}, {'n': 'unscored-model-zzz', 'in': 1.0, 'out': 2.0}], Path(SCORES).read_text(encoding='utf-8'))
+assert [m['name'] for m in built['models']] == [first] and built['models'][0]['pin'] == 1.0 and built['log'] == {'no score': 1} and built['n_nous'] == 2, built
+del providers.PROVIDERS['flat']
+(tmp/'hh'/'profiles'/'ada').mkdir(parents=True); (tmp/'hh'/'config.yaml').write_text("model:\n  provider: nous\nauxiliary:\n  vision:\n    provider: auto\n    model: x\nmodel_aliases:\n  deep:\n    provider: anthropic\n")
+(tmp/'hh'/'profiles'/'ada'/'config.yaml').write_text("fallback_providers:\n  - provider: openrouter\n  - provider: custom\n")
+assert H.configured_providers(tmp/'hh') == ['nous', 'anthropic', 'openrouter'], H.configured_providers(tmp/'hh')
+assert h.hermes_providers(argparse.Namespace(hermes_home=str(tmp/'hh'))) == ['nous', 'openrouter', 'anthropic']
+assert h.hermes_providers(argparse.Namespace(hermes_home=None)) == []
+md = lambda name, cost, **k: dict(name=name, cost=cost, tool_call=True, modalities={'input': ['text', 'image'], 'output': ['text']}, limit={'context': 5000}, **k)
+raw_md = {'models': {'m-1': md(first + ' (latest)', {'input': 3, 'output': 15}), 'm-2': md(first, {'input': 1, 'output': 2}, status='deprecated'),
+                    'm-3-free': md(first + ' Free', {'input': 0, 'output': 0}), 'm-4': md(first, {'input': 0, 'output': 0}), 'm-5': md(first, {'input': 1, 'output': 2}, type='speech')}}
+ents = {e['id']: e for e in providers.PROVIDERS['anthropic'].entries(raw_md)}
+assert {k: v['skip'] for k, v in ents.items()} == {'m-1': None, 'm-2': 'deprecated', 'm-3-free': None, 'm-4': 'unpriced', 'm-5': 'not a text model'}, ents
+assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-free']['name'] == first and ents['m-1']['prov'] == 'anthropic' and ents['m-1']['vision']
+assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
 fetched, old_data, old_fetch = [], store.DATA, catalog.fetch
 store.DATA = sandbox
-catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real[provider]
+catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real.get(provider, raw_md)
 try:
     scores = SCORES
     assert h.main(['refresh', '--scores', scores, '--out', str(sandbox/'x.json')]) == 2 and not fetched
     assert h.main(['refresh', '--scores', scores, '--catalog-file', str(sandbox/'x.json')]) == 2 and not fetched
-    assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == ['nous', 'openrouter'], fetched
+    assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == sorted(h.catalog.PROVIDERS), fetched
+    fetched.clear(); assert h.main(['refresh', '--scores', scores, '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['nous', 'openrouter', 'anthropic'], fetched
+    fetched.clear(); assert h.main(['refresh', '--scores', scores, '--providers', 'google,mistral', '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['google', 'mistral'], fetched
+    assert 'data-google.json' in h.web_refresh(argparse.Namespace(scores=scores), ['google']) and (sandbox/'data-google.json').is_file()
+    try: h.web_refresh(argparse.Namespace(scores=str(sandbox/'missing.txt')), ['google']); raise SystemExit('missing scores accepted')
+    except RuntimeError: pass
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: store.DATA, catalog.fetch = old_data, old_fetch

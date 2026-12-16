@@ -19,7 +19,7 @@ Writes nothing.
 |---|---|
 | `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), `data/roster-weights.json` if none is found. |
 | `--data FILE` | Data file (default: `data/data-<provider>.json`). |
-| `--provider P` | `nous`, `openrouter` or `all`; repeatable. Default: the `providers` of the weights file, else `nous`. |
+| `--providers A,B,C` | Comma-separated list of `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go`, or `all` (those whose data file exists). Default: the `providers` of the weights file, else the providers of the Hermes config that have a data file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
 | `--format` | `json` or `hermes`. |
 
@@ -47,7 +47,7 @@ Two levels:
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
 
-Also accepts `--weights`, `--data`, `--provider`, `--delta` as in `select`.
+Also accepts `--weights`, `--data`, `--providers`, `--delta` as in `select`.
 
 How it is written: the current values are read from each `config.yaml`, and only the settings that differ are written; a profile with no difference is neither backed up nor touched. With `ruamel.yaml` installed, each profile's `config.yaml` is edited in place (comments and order kept), atomically, and checked by reading it back; profiles are written in parallel. Without it, or when a setting cannot be written that way, Roster falls back to one `hermes config set` per setting (about a second each) and every setting counts as changed, since the current values cannot be read.
 
@@ -88,14 +88,14 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 
 ```bash
 uv run roster refresh                      # every provider
-uv run roster refresh --provider openrouter
+uv run roster refresh --providers openrouter
 ```
 
 Rebuilds `data/data-<provider>.json` from the provider catalog and the LLM Stats scores file, and stamps the date shown by the page. Nothing under `data/` is versioned except `weights.example.json`: run `refresh` once after cloning (every other command says so when a data file is missing).
 
-- Without `--provider`, all providers are refreshed; one failure does not stop the others (exit code 1 if any failed).
+- `--providers A,B,C` limits the refresh to the given providers. Without it, the providers found in the Hermes config are refreshed (every `provider:` value of `config.yaml` in the Hermes root and its profiles that matches a known provider; `--hermes-home DIR` to choose the root), else all known providers. One failure does not stop the others (exit code 1 if any failed).
 - `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)); default `data/llmstats.txt`. Exit code 3 when it does not exist.
-- `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require `--provider`.
+- `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require a single provider in `--providers`.
 - Catalogs: Nous and OpenRouter. Keys, if needed, come from `NOUS_API_KEY` / `OPENROUTER_API_KEY`. OpenRouter's catalog can also be read without a key.
 
 `refresh` does not rewrite your Hermes config. To go from new data to Hermes:
@@ -118,7 +118,7 @@ uv run roster stop
 
 - Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
 - All computation happens in Python; the page sends its state and displays the result.
-- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs).
+- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.txt`).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
 
 ## Weights file
@@ -142,6 +142,17 @@ See `data/weights.example.json` for a full example.
 ## Several providers
 
 Enabled providers compete together. The same model offered by two providers: the cheaper wins (cost tolerance 1.25). Each incumbent and fallback carries its provider into `model_aliases` and `auxiliary`. Enable only providers whose key Hermes has.
+
+## Adding a provider
+
+Each provider is an adapter in `src/providers.py` (interface: `Provider`):
+
+- Attributes: `name` (the `--providers` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env` (`None` when no key is needed), `label` and `source` (shown in the page), `url`, optional `list_prices` (promotional prices).
+- Providers read from [models.dev](https://models.dev/api.json) (Anthropic, OpenAI, Mistral, Google, OpenCode Zen and Go) subclass `ModelsDev` and only set `name`, `hermes`, `label`, `source_id` (their key in that file) and `publisher`. No key; the file is downloaded once per `refresh`. Deprecated, non-text and unpriced models are skipped; a price of 0 is only trusted on `-free` ids. Mistral is written as `custom:mistral` for Hermes: it has no native Hermes provider, so a `custom_providers` entry named `mistral` is needed (not checked).
+- `entries(raw)`: turns the raw catalog into dicts `id, name, pin, pout, free, tools, vision, ctx, skip`, prices in $ per million tokens; `skip` is the reason a model is left out, or `None`.
+- `fetch(key, timeout)`: default is a GET of `url` with an optional bearer key; override it for another protocol.
+- Catalogs shaped like OpenAI-style `/v1/models` subclass `OpenAIStyle` and only set the attributes.
+- Register the instance in `PROVIDERS`; the CLI, `refresh` and the page pick it up with no other change.
 
 ## Exit codes
 

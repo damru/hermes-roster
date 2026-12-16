@@ -14,7 +14,7 @@ Two save levels:
   revert    puts weights back to those of the last write to Hermes.
   remove    removes an alias or an auxiliary slot from the Hermes configs.
 """
-import argparse, json, os, signal, subprocess, sys, time, urllib.request
+import argparse, contextlib, io, json, os, signal, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -32,11 +32,25 @@ def weights_file(a):
     return root/'.roster'/'roster-weights.json' if root else WEIGHTS
 
 
+def provider_list(v):
+    """argparse type of --providers: 'a,b,c' -> ['a', 'b', 'c'] (duplicates dropped); each must be a known provider or 'all'."""
+    out = list(dict.fromkeys(x.strip() for x in v.split(',') if x.strip()))
+    bad = [x for x in out if x != 'all' and x not in catalog.PROVIDERS]
+    if bad or not out: raise argparse.ArgumentTypeError('unknown provider: ' + ', '.join(bad or ['(empty list)']) + ' (known: ' + ', '.join(catalog.PROVIDERS) + ')')
+    return out
+
+
+def hermes_providers(a):
+    """Known providers (see providers.py) that the Hermes config uses, in catalog order; [] when no Hermes root is found or none matches."""
+    names = hermes.configured_providers(hermes.hermes_root(getattr(a, 'hermes_home', None)))
+    return [k for k, p in catalog.PROVIDERS.items() if p.hermes in names]
+
+
 def load(a, extra=(), aux=()):
     """(weights config, selection) for the CLI options `a`: providers, weights file, delta, extra profiles and default slots."""
     path = weights_file(a)
     cfg = json.loads(path.read_text(encoding='utf-8')) if a.weights or path.is_file() else {'version': 1}
-    providers = store.pick_providers(a.provider or cfg.get('providers') or cfg.get('provider') or ['nous'])
+    providers = store.pick_providers(a.providers or cfg.get('providers') or cfg.get('provider') or [k for k in hermes_providers(a) if store.data_path(k).is_file()] or ['nous'])
     data = store.merged_data(providers, a.data if len(providers) == 1 else None)
     if a.delta is not None: cfg['delta'] = a.delta
     eng = Engine(data)
@@ -53,7 +67,7 @@ def fragment(res):
     for slot, r in res['auxiliary'].items():
         if slot not in hermes.SKIP_SLOTS and r:
             out += [f'  {slot}:', f'    provider: {hermes.hermes_provider(r)}', f"    model: {r['id']}"]
-            if r.get('fallback_id'): out += ['    fallback_chain:', f"      - provider: {catalog.PROVIDERS[r['fallback_src']]['hermes']}", f"        model: {r['fallback_id']}"]
+            if r.get('fallback_id'): out += ['    fallback_chain:', f"      - provider: {catalog.PROVIDERS[r['fallback_src']].hermes}", f"        model: {r['fallback_id']}"]
     for p, t in res['profiles'].items():
         out += ['', f'# profile {p}', 'model_aliases:']
         for tier in res['aliases']:
@@ -114,14 +128,27 @@ def web_remove(doc, hermes_home):
     return {'ok': done > 0, 'out': '\n'.join(lines)}
 
 
+def web_refresh(a, names):
+    """Refreshes the given providers for the page (scores file `a.scores`, else data/llmstats.txt); returns what the CLI printed. A failure raises RuntimeError with its reason."""
+    scores = Path(getattr(a, 'scores', None) or DATA/'llmstats.txt')
+    if not scores.is_file(): raise RuntimeError(f'scores file not found: {scores} (LLM Stats scores, see docs/cli.md)')
+    ns = argparse.Namespace(scores=str(scores), catalog_file=None, out=None)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        for k in names:
+            try: refresh_provider(ns, k)
+            except Exception as e: raise RuntimeError(f'{k}: refresh failed: {e}') from e
+    return buf.getvalue()
+
+
 def cmd_serve(a):
     """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
     if a.background: return start_background(a)
     import server
     root = hermes.hermes_root(a.hermes_home)
-    info = lambda: {'detected': bool(hermes.find_hermes()), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
+    info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home))
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names))
     server.serve(api, a.port, a.host, a.lan)
     return 0
 
@@ -131,8 +158,8 @@ def refresh_provider(a, provider):
     p = catalog.PROVIDERS[provider]
     if a.catalog_file: cat = json.loads(Path(a.catalog_file).read_text(encoding='utf-8'))
     else:
-        key = os.environ.get(p['key_env'])
-        print(f"GET {p['url']} " + ('with key' if key else f"without key ({p['key_env']} not set)"))
+        key = p.key_env and os.environ.get(p.key_env)
+        print(f"GET {p.url} " + ('with key' if key else f"without key ({p.key_env} not set)" if p.key_env else 'without key'))
         cat = catalog.fetch(provider, key)
     d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'))
     d['fetched_at'] = time.strftime('%Y-%m-%d')
@@ -142,13 +169,14 @@ def refresh_provider(a, provider):
 
 
 def cmd_refresh(a):
-    """Refreshes the given provider, or every known provider when --provider is omitted. A failing provider does not stop the others; exit code 1 if any failed."""
-    if not a.provider and (a.catalog_file or a.out):
-        print('--catalog-file and --out need --provider', file=sys.stderr); return 2
+    """Refreshes the given providers; without --providers, those the Hermes config uses, else every known provider. A failing provider does not stop the others; exit code 1 if any failed."""
+    wanted = list(catalog.PROVIDERS) if 'all' in (a.providers or []) else a.providers
+    if len(wanted or []) != 1 and (a.catalog_file or a.out):
+        print('--catalog-file and --out need exactly one provider in --providers', file=sys.stderr); return 2
     if not Path(a.scores).is_file():
         print(f'scores file not found: {a.scores} (LLM Stats scores, see docs/cli.md)', file=sys.stderr); return 3
     failed = []
-    for provider in ([a.provider] if a.provider else sorted(catalog.PROVIDERS)):
+    for provider in (wanted or hermes_providers(a) or list(catalog.PROVIDERS)):
         try: refresh_provider(a, provider)
         except Exception as e: failed.append(provider); print(f'{provider}: refresh failed: {e}', file=sys.stderr)
     return 1 if failed else 0
@@ -221,7 +249,7 @@ def main(argv=None):
         s = sub.add_parser(name)
         s.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root if it exists, else the default weights)')
         s.add_argument('--data', help='data file (default: data/data-<provider>.json)')
-        s.add_argument('--provider', action='append', choices=sorted(catalog.PROVIDERS) + ['all'], help='models provider, repeatable or "all": all given providers are candidates (default: providers of the weights file, else nous)')
+        s.add_argument('--providers', type=provider_list, help='comma-separated models providers, or "all" (those with a data file): all given providers are candidates (default: providers of the weights file, else those of the Hermes config that have data, else nous)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
         else:
@@ -232,11 +260,12 @@ def main(argv=None):
             s.add_argument('--all', action='store_true', help='all profiles at once')
             s.add_argument('--hermes', help='path to the hermes CLI')
             s.add_argument('--hermes-home', help='Hermes root (default: detected)')
-    rf = sub.add_parser('refresh', help='rebuild the catalog of one provider, or of all providers when --provider is omitted')
-    rf.add_argument('--provider', choices=sorted(catalog.PROVIDERS), help='provider to refresh (default: all providers)')
+    rf = sub.add_parser('refresh', help='rebuild the catalog of the given providers, by default those the Hermes config uses')
+    rf.add_argument('--providers', type=provider_list, help='comma-separated providers to refresh, or "all" (default: providers found in the Hermes config, else all)')
+    rf.add_argument('--hermes-home', help='Hermes root to read the providers from (default: detected)')
     rf.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='LLM Stats scores file, not versioned (name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health)')
-    rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires --provider')
-    rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires --provider')
+    rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires one provider')
+    rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires one provider')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')
