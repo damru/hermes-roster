@@ -366,7 +366,7 @@ dialog h2{margin:0}
           <tr><td><b>Vision</b></td><td>Vision</td><td>overall leaderboard</td><td>aligned; the <span class="mono">vision</span> slot puts its reasoning weight there by default</td></tr>
           <tr><td><b>Long context</b></td><td>Long Ctx</td><td>overall leaderboard</td><td>aligned</td></tr>
           <tr><td><b>Domains</b></td><td>Writing, Finance, Legal, Health</td><td>overall leaderboard</td><td>average of the aligned indices; few models have several</td></tr>
-          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: the $0.10 floor</td></tr>
+          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: the $<span class="k-floor"></span> floor</td></tr>
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
@@ -385,16 +385,16 @@ dialog h2{margin:0}
         <div class="formula">0  weights   (reasoning, human preference, agents, economy), sum = 1; α = 1 − economy
 1  Q_task  = Σ wᵢ·Qᵢ / Σ wᵢ      over the 7 quality axes available for the model
 2  C       = 0.75·input + 0.25·output                   $ per million tokens
-3  E       = 1 − log(C / 0.10) / log(60 / 0.10)           clamped between 0 and 1, fixed bounds
+3  E       = 1 − log(C / <span class="k-floor"></span>) / log(<span class="k-ceil"></span> / <span class="k-floor"></span>)           clamped between 0 and 1, fixed bounds
 4  S       = α·Q'/100 + (1 − α)·E           with Q' = Q × 100/60 (LLM-Stats scale, max 60)
-5  λ       = 100·(1 − α) / (α · 9.23 · 100/60)           Q points per price doubling
+5  λ       = 100·(1 − α) / (α · <span class="k-log2"></span> · 100/60)           Q points per price doubling
 6  max Σ S(alias)   subject to   Q(upper alias) − Q(lower alias) ≥ δ      δ = minimum gap between aliases</div>
         <p><b>Profile weights.</b> The original table gives three quality weights (S, P, A) and a separate α. They are brought down to eight shares summing to 1: reasoning, preference and agents keep their proportion multiplied by α, coding, vision, long context and domains are 0 by default, and economy is 1 − α. The default results are therefore close to those of the table. For the vision slot, the reasoning weight goes to the vision axis. Version 1 weight files (4 weights) are converted the same way. Auxiliary slots use their eight weights directly.</p>
         <p><b>Minimum gap between aliases.</b> The four incumbents of a profile are chosen together: the sum of their S scores is maximised under the constraint Q(upper alias) − Q(lower alias) ≥ δ for each pair of neighbouring aliases. If two incumbents are too close, the solution that maximises the sum moves one up or the other down. Among solutions within 0.01 of the maximum, the one with the fewest dominated incumbents is kept, then the largest sum of S, then the lowest actual cost. Solved exactly by dynamic programming on the chain frontier, deep, medium, small; if no combination satisfies δ, the independent choices are kept.</p>
         <p><b>Sufficient quality (auxiliary slots).</b> Each slot has a Q_suff level. The quality used in the calculation is min(Q, Q_suff): beyond Q_suff, a better model gains nothing, so the cheaper one wins. The displayed Q stays the real Q. Default values, picked by hand and not measured: 40 (≈ small) for title_generation, tts_audio_tags, profile_describer, monitor, web_extract, compression, triage_specifier, curator; 48 (≈ middle of medium) for vision, skills_hub, approval, mcp, kanban_decomposer, which require more reliability. Adjustable per slot in the editor.</p>
         <p><b>Dominance with tolerance.</b> A rules out B only if A is at least as good and as cheap, and the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise A and B are equivalent.</p>
         <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback is an equivalent model from another publisher when one exists.</p>
-        <p><b>Free.</b> Effective cost = the $0.10 floor, whatever the list price of a paid twin.</p>
+        <p><b>Free.</b> Effective cost = the $<span class="k-floor"></span> floor, whatever the list price of a paid twin.</p>
         <p><b>Aliases.</b> An alias is a quality band: a floor on the LLM-Stats score; a model takes the alias with the highest floor it reaches (the lowest alias takes everything below). By default: frontier from 58, deep from 50 to 57, medium from 40 to 49, small below 40, plus <span class="mono">free</span> (best free model). An alias T also accepts a model from the alias above whose cost does not exceed the 75th percentile of alias T, and a model from the alias below whose Q stays within 3 points of the floor.</p>
       </div>
     </details>
@@ -484,7 +484,6 @@ const sid = m => m.src+'|'+m.id;
 const PROVN = {nous:'Nous', openrouter:'OpenRouter'};
 const provLabel = () => PROVS.map(k => PROVN[k] || k).join(' + ');
 const PROVSRC = {nous:'Public API of the Nous portal (<a href="https://inference-api.nousresearch.com/v1/models" target="_blank" rel="noopener">/v1/models</a>), prices in $ per million tokens; promos flagged.', openrouter:'OpenRouter API (<a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">/api/v1/models</a>): per-token prices converted to $ per million, tools and vision read from <span class="mono">supported_parameters</span> and <span class="mono">input_modalities</span>. The catalog can be read without an API key.'};
-/* ---------------- constants (identical to sim.py) ---------------- */
 const TIERS = ORDER;
 const api = async (method, path, body) => {
   const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -503,7 +502,7 @@ function aliasChanged(){ syncLadder(); staticDone = false; fillSelects(); render
 const SEPS = ['0','2','3.5','5'];
 const KNOWN = () => CALIBRATED;
 const KDESC = {ada:'dev / infra',dewey:'classification',domo:'home automation / tools',hopper:'quality / tests',jan:'search',dieter:'UI/UX, design and visuals',default:'main chat'};
-let HP = [];                                // Hermes profiles detected by the CLI: [{name, description}]
+let HP = [];
 const profs = () => HP.length ? HP.map(p => p.name) : KNOWN();
 const pdesc = p => (HP.find(x => x.name === p) || {}).description || KDESC[p] || '';
 const cut = (t, n) => t.length > n ? t.slice(0, n-1) + '…' : t;
@@ -519,8 +518,8 @@ const AXD = ['Reasoning and Math indices: logic, maths, knowledge. Raw capabilit
  'Price weight. The higher it is, the more a cheap model is favoured over a better but more expensive one (α = 1 − economy).'];
 const AXS = ['Reas.','Pref.','Code','Agents','Vision','Long ctx','Domains','Econ.'];
 let SEPV = '3.5', PR = 'default', EDIT = {k:'p', id:'default'};
-const CUSTOM = {};                          // 'p:ada' -> [s,p,a,c]
-let AUXL = DEFAULT_AUX.slice();             // active auxiliary slots (auxiliary.<name> keys)
+const CUSTOM = {};
+let AUXL = DEFAULT_AUX.slice();
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -528,7 +527,6 @@ const fx = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function chips(m){ let h=PROVS.length > 1 ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
-/* ---------------- weights ---------------- */
 const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,0,0,.3] : [.2,.3,0,.2,0,0,0,.3,40]);
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
 const isCustom = (k,id) => !!CUSTOM[k+':'+id];
@@ -546,7 +544,6 @@ const auxRes = id => (SNAP && SNAP.aux[id]) || null;
 const lamP = id => (SNAP && SNAP.lam.p[id]) || 0;
 const lamA = id => (SNAP && SNAP.lam.a[id]) || 0;
 
-/* ---------------- controls ---------------- */
 function fillSelects(){
   if(!profs().length) return;
   if(!profs().includes(PR)) PR = profs()[0];
@@ -620,7 +617,6 @@ function renderControls(){
   $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
-/* ---------------- tiles ---------------- */
 function renderTiles(){
   const n = ORDER.length, nc = Object.keys(CUSTOM).length;
   const cost = id => ORDER.reduce((k,t) => { const x = profRes(id)[t]; return k + (x ? x.co : 0); }, 0);
@@ -631,8 +627,7 @@ function renderTiles(){
   $('#tiles').innerHTML = t.map(x => `<div class="tile"><div class="big">${esc(x[0])}</div><div class="cap">${esc(x[1])}</div></div>`).join('');
 }
 
-/* ---------------- radar ---------------- */
-const RC = {cx:220, cy:190, k:118};    // k px per weight unit (0.8 = 105 px)
+const RC = {cx:220, cy:190, k:118};
 const UV = Array.from({length:ECO+1}, (_,i) => [Math.cos(-Math.PI/2+i*2*Math.PI/(ECO+1)), Math.sin(-Math.PI/2+i*2*Math.PI/(ECO+1))]);
 let dragI = -1;
 function radarPt(i, v){ return [RC.cx + UV[i][0]*v*RC.k, RC.cy + UV[i][1]*v*RC.k]; }
@@ -653,7 +648,6 @@ function renderEditor(light){
       if(['ArrowUp','ArrowRight'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]+st)); e.preventDefault(); }
       if(['ArrowDown','ArrowLeft'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]-st)); e.preventDefault(); } });
   });
-  // sliders
   const satHtml = k === 'a' ? `<div class="sl"><label for="slsat">Sufficient quality level</label><span class="mono" id="slsatv">${fx(w[SAT],0)}</span><input id="slsat" type="range" min="25" max="60" step="1" value="${Math.round(w[SAT])}"><p>LLM-Stats quality from which the task is well done. Beyond it, a better model gains nothing: the cheaper one wins. 40 ≈ small, 48 ≈ middle of medium.</p></div>` : '';
   const sbox = $('#sliders'), skey = k+':'+id;
   if(light && sbox.dataset.key === skey && $('#sl0')){
@@ -667,7 +661,6 @@ function renderEditor(light){
   }
   const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : lamA(id));
   $('#wkv').innerHTML = `<span>α = 1 − economy: <b>${fx(ald,2)}</b></span><span>λ: <b>${fx(lam,1)}</b> pts per price doubling</span><span>Quality: <b>${fx(1-w[ECO],2)}</b></span>${isCustom(k,id) ? '<span class="chip perso">custom</span>' : '<span class="chip">default</span>'}`;
-  // results
   let h = '';
   if(k === 'p'){
     const a = SNAP.edit.default, b = profRes(id);
@@ -688,7 +681,6 @@ function renderEditor(light){
 }
 function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
-  // light render while dragging: everything except rebuilding the active sliders
   renderAll(fromSlider !== undefined);
 }
 (function bindRadarZoom(){
@@ -723,7 +715,6 @@ function applyW(w, fromSlider){
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 })();
 
-/* ---------------- scatter plot ---------------- */
 function drawScatter(){
   const el = $('#scatter'); const W = Math.max(300, el.clientWidth); const H = Math.round(Math.max(340, Math.min(500, W*0.55)));
   const m = {l:42,r:12,t:10,b:36}; const {X0, X1, Y0, Y1} = ZV;
@@ -741,15 +732,15 @@ function drawScatter(){
   s += `<text transform="translate(11 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">LLM-Stats score</text>`;
   const srt = ms.slice().sort((a,b)=>a.ceff-b.ceff||b.score-a.score); let best=-1, pf=[];
   srt.forEach(d => { if(d.score>best){best=d.score; pf.push(d);} });
-  s += `<polyline clip-path="url(#zc)" fill="none" stroke="${cssv('--mark')}" stroke-width="1.5" stroke-dasharray="5 4" points="${pf.map(d=>x(Math.max(d.ceff,0.1))+','+y(d.score)).join(' ')}"/>`;
+  s += `<polyline clip-path="url(#zc)" fill="none" stroke="${cssv('--mark')}" stroke-width="1.5" stroke-dasharray="5 4" points="${pf.map(d=>x(d.ceff)+','+y(d.score)).join(' ')}"/>`;
   ms.forEach((d,i) => {
-    const px = x(Math.max(d.ceff,0.1)), py = y(d.score);
+    const px = x(d.ceff), py = y(d.score);
     if(px < m.l || px > W-m.r || py < m.t || py > H-m.b) return;
     if(d.free) s += `<path data-i="${i}" d="M${px} ${py-7}L${px+7} ${py}L${px} ${py+7}L${px-7} ${py}Z" fill="${cssv('--free')}" stroke="${cssv('--ink')}" stroke-width=".8"/>`;
     else s += `<circle data-i="${i}" cx="${px}" cy="${py}" r="4.6" fill="${col[d.tier]}" stroke="${cssv('--ink')}" stroke-width=".6" opacity=".92"/>`;
   });
   const seen = {}; ORDER.forEach(t => { const p = pk[t]; if(!p) return; (seen[sid(p.m)] = seen[sid(p.m)] || {m:p.m, t:[]}).t.push(t); });
-  const items = Object.values(seen).map(o => ({d:o.m, t:o.t, px:x(Math.max(o.m.ceff,0.1)), py:y(o.m.score)})).filter(o => o.px >= m.l && o.px <= W-m.r && o.py >= m.t && o.py <= H-m.b).sort((a,b)=>a.py-b.py);
+  const items = Object.values(seen).map(o => ({d:o.m, t:o.t, px:x(o.m.ceff), py:y(o.m.score)})).filter(o => o.px >= m.l && o.px <= W-m.r && o.py >= m.t && o.py <= H-m.b).sort((a,b)=>a.py-b.py);
   let lastY = -99;
   items.forEach(o => {
     s += `<circle cx="${o.px}" cy="${o.py}" r="${o.d.free?11:9.5}" fill="none" stroke="${cssv('--mark')}" stroke-width="2.2"/>`;
@@ -803,7 +794,6 @@ $('#zin').onclick = () => zoomBy(.7);
 $('#zout').onclick = () => zoomBy(1/.7);
 $('#zreset').onclick = zreset;
 
-/* ---------------- matrix ---------------- */
 function renderMatrix(){
   let h = '<tr><th>Profile</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
   profs().forEach(p => {
@@ -821,7 +811,6 @@ function renderMatrix(){
   tb.querySelectorAll('tr[data-p]').forEach(r => r.onclick = () => { PR = r.dataset.p; EDIT = {k:'p', id:PR}; renderAll(); if(narrow()) wOpen(true); });
 }
 
-/* ---------------- auxiliary ---------------- */
 function renderAux(){
   const mx = 20;
   let h = '<tr><th>Slot</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Eff. cost</th><th>Fallback</th><th></th></tr>';
@@ -851,7 +840,6 @@ function renderAux(){
 }
 
 
-/* ---------------- aliases ---------------- */
 function bindModalX(modal, onClose){
   let x = modal.querySelector('.modal-x');
   if(!x){ x = document.createElement('button'); x.className = 'btn wclose delx modal-x'; x.type = 'button'; x.setAttribute('aria-label','Close'); x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>'; (modal.querySelector('.modal-card')||modal).appendChild(x); }
@@ -887,7 +875,6 @@ function renderAlias(){
 }
 
 
-/* ---------------- method ---------------- */
 function renderMethod(){
   const L = SNAP.meta.log, tot = SNAP.meta.n_nous;
   const LAB = {'no score':'Unscored','aliases/batch merged':'Aliases and batches merged','embeddings excluded':'Embeddings excluded','region/TEE variant merged':'Region, TEE or suffix variants','duplicate (same model)':'Duplicates'};
@@ -912,7 +899,6 @@ function renderModels(){
 }
 $('#msearch').addEventListener('input', e => { q = e.target.value.toLowerCase(); renderModels(); });
 
-/* ---------------- persistence and configuration file ---------------- */
 let saveTimer = 0, lastSaved = null;
 function saveState(){
   if(!SNAP) return;
@@ -936,8 +922,8 @@ const cfgMsg = (t, bad) => { for(const m of [$('#dlgst'), $('#savest')]){ m.text
 async function importText(t){
   try{
     let o = JSON.parse(t);
-    if(o && o.config && o.selection) o = o.config;                                   // live.json from the CLI
-    if(o && o.hermes_profiles && !('profiles' in o) && !('aux' in o) && !('delta' in o)){   // `profiles` file: merge, weights untouched
+    if(o && o.config && o.selection) o = o.config;
+    if(o && o.hermes_profiles && !('profiles' in o) && !('aux' in o) && !('delta' in o)){
       HP = o.hermes_profiles.map(p => ({name:String(p.name), description:String(p.description || '').slice(0,300)}));
       const ax = Array.isArray(o.hermes_aux) ? [...new Set(o.hermes_aux.filter(k => typeof k === 'string' && ANAME.test(k)))] : null;
       if(ax && ax.length){ AUXL = ax; Object.keys(CUSTOM).filter(k => k[0] === 'a' && !ax.includes(k.slice(2))).forEach(k => delete CUSTOM[k]); }
@@ -1060,12 +1046,18 @@ function paint(light){
   renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
+let COSTK = {cost_floor: 0.10, cost_ceil: 60};
+function fillConstants(){
+  const f = {'k-floor': fx(COSTK.cost_floor, 2), 'k-ceil': fx(COSTK.cost_ceil, 0), 'k-log2': fx(Math.log2(COSTK.cost_ceil / COSTK.cost_floor), 2)};
+  for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
+}
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
     ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
     AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
+    COSTK = st.constants; fillConstants();
     syncLadder();
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
     try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }

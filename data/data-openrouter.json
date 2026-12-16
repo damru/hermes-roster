@@ -1963,12 +1963,6 @@
    56
   ]
  },
- "p75": {
-  "small": 0.5249999999999999,
-  "medium": 2.0,
-  "deep": 16.0,
-  "frontier": 16.0
- },
  "provider": "openrouter",
- "fetched_at": "2026-12-15"
+ "fetched_at": "2026-12-16"
 }

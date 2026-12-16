@@ -4,7 +4,7 @@
 python src/roster.py <command> [options]
 ```
 
-Python 3, standard library only. File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
+Python 3, standard library only. `ruamel.yaml` is optional: it makes writes into Hermes fast and lets the preview show the current values (see `update`). File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
 
 ## select: compute and print
 
@@ -35,7 +35,7 @@ python src/roster.py update --apply --all                          # every detec
 Two levels:
 
 - **live** (default): writes `live.json` (weights and selection). Does not touch Hermes.
-- **permanent** (`--apply`): also writes into Hermes via `hermes config set`, only if the `hermes` CLI is found. Each `config.yaml` is backed up first. `--dry-run` prints the changes without writing.
+- **permanent** (`--apply`): also writes into Hermes, only if the `hermes` CLI is found. Each `config.yaml` is backed up first. `--dry-run` prints the changes without writing.
 
 | Option | Meaning |
 |---|---|
@@ -49,14 +49,14 @@ Two levels:
 
 Also accepts `--weights`, `--data`, `--provider`, `--delta` as in `select`.
 
-How it is written: for each profile, one process started with Hermes's own Python (`<Hermes root>/hermes-agent/venv`) applies every setting with Hermes's config functions and saves `config.yaml` once, atomically. If that fails (other install layout, Hermes version change), nothing was written and Roster falls back to one `hermes config set` per setting (about a second each). Profiles are written in parallel.
+How it is written: the current values are read from each `config.yaml`, and only the settings that differ are written; a profile with no difference is neither backed up nor touched. With `ruamel.yaml` installed, each profile's `config.yaml` is edited in place (comments and order kept), atomically, and checked by reading it back; profiles are written in parallel. Without it, or when a setting cannot be written that way, Roster falls back to one `hermes config set` per setting (about a second each) and every setting counts as changed, since the current values cannot be read.
 
 What gets written, per profile:
 
 - `model_aliases.<alias>.model` and `.provider`
 - `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (one fallback model from another vendor, with its provider)
 
-A removed alias is not deleted from Hermes. A profile Hermes Roster has no weights for starts from the default profile's weights.
+A removed alias is not deleted from Hermes by `update`; use `remove`. A profile Hermes Roster has no weights for starts from the default profile's weights.
 
 ## revert: undo weight changes
 
@@ -66,6 +66,15 @@ python src/roster.py revert --profile ada --slot vision  # only these
 ```
 
 Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `data/roster-weights.saved.json`. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
+
+## remove: delete an alias or a slot from Hermes
+
+```powershell
+python src/roster.py remove alias tiny --all
+python src/roster.py remove aux monitor --profile ada
+```
+
+Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page calls the same code when you delete an alias or slot and confirm.
 
 ## profiles: detect Hermes profiles
 
@@ -109,7 +118,7 @@ python src/roster.py stop
 
 - Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
 - All computation happens in Python; the page sends its state and displays the result.
-- Routes: `GET /api/state`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write).
+- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
 
 ## Weights file
@@ -142,4 +151,6 @@ Enabled providers compete together. The same model offered by two providers: the
 | 1 | `refresh`: at least one provider failed |
 | 2 | Invalid option combination |
 | 3 | Hermes CLI or profiles not found |
-| 4, 5 | A `hermes config set` call failed during `--apply` |
+| 4 | A profile's `config.yaml` was not found during `--apply`; nothing was written |
+| 5 | A `hermes config set` call failed during `--apply` (fallback path) |
+| 6 | `remove` needs `ruamel.yaml` |

@@ -3,6 +3,7 @@ import math
 
 CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
            NOTABLE=math.sqrt(2)*2.5, TOL=1.25)
+COST_FLOOR, COST_CEIL = 0.10, 60.0
 TORD = []
 ORDER = []
 DEFAULT_ALIASES = [('small', 25), ('medium', 40), ('deep', 50), ('frontier', 58)]
@@ -46,7 +47,6 @@ class Engine:
             cs = sorted(self.ceff(m, .75) for m in self.M if m['tier'] == t)
             self.P75[t] = cs[math.floor(.75*(len(cs)-1))] if cs else None
 
-    # ---- briques ----
     @staticmethod
     def qtask(m, w):
         num = den = 0
@@ -57,14 +57,14 @@ class Engine:
 
     @staticmethod
     def ceff(m, r):
-        if m['free']: return 0.10
-        return max(r*m['pin'] + (1-r)*m['pout'], 0.10)
+        if m['free']: return COST_FLOOR
+        return max(r*m['pin'] + (1-r)*m['pout'], COST_FLOOR)
 
     @staticmethod
     def rawc(m, r): return 0 if m['free'] else r*m['pin'] + (1-r)*m['pout']
 
     @staticmethod
-    def ef(c): return max(0, min(1, 1 - math.log(c/0.10)/math.log(600)))
+    def ef(c): return max(0, min(1, 1 - math.log(c/COST_FLOOR)/math.log(COST_CEIL/COST_FLOOR)))
 
     @staticmethod
     def dominated(e, ev):
@@ -134,10 +134,9 @@ class Engine:
         def dom_count(c):
             return sum(1 for i, e in enumerate(c) if any(o is not e and o['q'] >= e['q'] and o['raw'] <= e['raw']
                                                          and (o['q'] > e['q'] or o['raw'] < e['raw']) for o in evs[ORDER[i]]))
-        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))  # min() keeps the first of equal candidates, like the JS
+        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))
         return dict(zip(ORDER, best))
 
-    # ---- calculs ----
     def compute_profile(self, w, sep):
         qw, al = w[:NQ], 1 - w[ECO]
         evs = {t: self.evaluate(self.tier_pool(t, qw), lambda m: self.qtask(m, qw), al, .75) for t in ORDER}
@@ -176,9 +175,8 @@ class Engine:
     @staticmethod
     def lam_of(al):
         """Quality points accepted in exchange for a price doubling, for the quality share al = 1 - economy."""
-        return 100*(1-al)/(al*math.log2(600)*CFG['QS'])
+        return 100*(1-al)/(al*math.log2(COST_CEIL/COST_FLOOR)*CFG['QS'])
 
-    # ---- poids ----
     def add_profiles(self, names):
         """Uncalibrated Hermes profile: gets the weights of the "default" profile."""
         for n in names:
