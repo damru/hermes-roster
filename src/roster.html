@@ -1060,6 +1060,7 @@ function fillConstants(){
     COSTK = st.constants; fillConstants();
     syncLadder();
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
+    if(st.hermes.profiles.length){ HP = st.hermes.profiles; fillSelects(); }
     try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
     renderAll();
   }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>uv run roster serve</code>.</p>'); }
