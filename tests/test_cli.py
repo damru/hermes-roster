@@ -211,7 +211,7 @@ print('ok revert')
 import llmstats
 cats = llmstats.pick_categories(['general', 'code', 'math', 'reasoning', 'agents', 'long_context', 'vision', 'other'])
 assert cats == {'score': 'general', 'reas': 'reasoning', 'code': 'code', 'agents': 'agents', 'math': 'math', 'vision': 'vision', 'longctx': 'long_context'}, cats
-rank = {'general': [('Alpha', 60.5), ('Beta', 50)], 'code': [('Alpha', 55)], 'math': [], 'reasoning': [], 'agents': [], 'long_context': [], 'vision': []}
+rank = {'general': [('Alpha', 60.5), ('Beta', 50)], 'code': [('Alpha', 55), ('Delta', 30)], 'math': [], 'reasoning': [], 'agents': [], 'long_context': [], 'vision': []}
 asked = []
 def fake_get(path, key, **q):
     asked.append((path, key, q))
@@ -222,15 +222,17 @@ try:
     old_text = 'name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health\nAlpha|1|2|3|4|5|6|7|8|9|10|11|12|13\nGamma|40|||||||||||||\n'
     text, log = llmstats.refresh_scores('k', old_text)
     lines = text.splitlines()
-    assert lines[0] == llmstats.HEADER and lines[1] == 'Alpha|60.5|2|55|4|5|6|7|8|9|10|11|12|13' and lines[2] == 'Beta|50||||||||||||' and lines[3].startswith('Gamma|40|'), lines
+    assert lines[0] == llmstats.HEADER and lines[1] == 'Alpha|60.5|2|55|4|5|6|7|8|9|10|11|12|13' and lines[2] == 'Beta|50||||||||||||' and lines[3].startswith('Gamma|40|') and len(lines) == 4, lines
     assert 'no category for search' in log and all(a[1] == 'k' for a in asked) and ('/rankings', 'k', {'category': 'general', 'limit': 50}) in asked, (log, asked)
     try: llmstats.refresh_scores(None, ''); raise SystemExit('no key accepted')
     except RuntimeError as e: assert 'LLMSTATS_API_KEY' in str(e)
     sf = tmp/'llmstats.txt'; sf.write_text(old_text, encoding='utf-8')
     os.environ['LLMSTATS_API_KEY'] = 'k'
     assert h.main(['refresh-scores', '--scores', str(sf)]) == 0 and sf.read_text(encoding='utf-8') == text and sf.with_name('llmstats.txt.bak').read_text(encoding='utf-8') == old_text
-    del os.environ['LLMSTATS_API_KEY']
-    with contextlib.redirect_stderr(io.StringIO()): assert h.main(['refresh-scores', '--scores', str(sf)]) == 1 and sf.read_text(encoding='utf-8') == text
+    del os.environ['LLMSTATS_API_KEY']; real_env, store.load_env = store.load_env, lambda p: None
+    try:
+        with contextlib.redirect_stderr(io.StringIO()): assert h.main(['refresh-scores', '--scores', str(sf)]) == 1 and sf.read_text(encoding='utf-8') == text
+    finally: store.load_env = real_env
 finally: llmstats.get = old_get
 envf = tmp/'.env'; envf.write_text('# c\nLLMSTATS_TEST_A=one\nexport LLMSTATS_TEST_B="two"\nLLMSTATS_TEST_C=\n', encoding='utf-8')
 os.environ['LLMSTATS_TEST_A'] = 'kept'

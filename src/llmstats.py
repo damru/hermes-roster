@@ -39,14 +39,15 @@ def fetch_columns(key):
 
 
 def merge(old_text, rows):
-    """The scores file text: the API values win, a column the API did not give keeps the old value of the same model, a model only in the old file is kept as it was."""
+    """The scores file text: the API values win, a column the API did not give keeps the old value of the same model, a model only in the old file is kept as it was. A model without an overall score (not in the top of the general ranking) is left out: it cannot be an incumbent."""
     old = parse_scores(old_text) if old_text else {}
     names = dict.fromkeys(list(rows) + list(old))
     fmt = lambda v: '' if v is None else f'{v:g}'
     lines = [HEADER]
     for k in names:
         new, prev = rows.get(k, {}), old.get(k, {})
-        lines.append('|'.join([new.get('name') or prev['name']] + [fmt(new[c] if c in new else prev.get(c)) for c in COLS]))
+        vals = [new[c] if c in new else prev.get(c) for c in COLS]
+        if vals[0] is not None: lines.append('|'.join([new.get('name') or prev['name']] + [fmt(v) for v in vals]))
     return '\n'.join(lines) + '\n'
 
 
