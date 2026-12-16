@@ -64,7 +64,9 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .row3 select,.controls .row3 .msel,.controls .row3 .msel summary{width:100%;min-width:0;box-sizing:border-box}
 .controls .row3 .msel summary,.controls .row3 select{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .controls .row3 .ctl label,.controls .row3 .ctl .lab{white-space:nowrap}
-@media (min-width:761px){.controls .row3{flex:0 1 auto}.controls .row3 .ctl{flex:0 1 auto}.controls .row3 .msel summary{min-width:200px}}
+@media (min-width:761px){.controls .row3{flex:0 1 auto}.controls .row3 .ctl{flex:0 1 auto}.controls .row3 .msel summary{min-width:0}}
+@media (min-width:1025px) and (max-width:1599px){.more .menu .bt{display:none}.more .menu .ic{margin-right:0}}
+@media (min-width:1025px){.controls{gap:10px 12px}.controls .ctl{min-width:0}.more,.more .menu{min-width:0;gap:8px}.more .menu .btn{padding:0 12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}.controls #save{padding:0 14px}}
 .controls .seg,.controls select,.controls .msel summary,.controls .btn{height:40px}
 .controls .seg button{height:100%;padding-top:0;padding-bottom:0}
 .controls .btn{padding-top:0;padding-bottom:0}
@@ -74,7 +76,7 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .more .menu{display:flex;gap:10px;align-items:center}
 .more .menu hr,.more .morebtn{display:none}
 .more .menu .danger{color:var(--on-bg)}
-@media (max-width:1179px),(min-width:1260px) and (max-width:1591px){
+@media (max-width:1024px){
   .more .morebtn{display:inline-flex;width:40px;justify-content:center;padding:0}
   .more .morebtn .ic{margin:0;fill:currentColor;stroke:none}
   .more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
@@ -254,7 +256,7 @@ dialog h2{margin:0}
   .controls #save{padding:0 10px}
   .controls #save .ic{margin-right:0}
 }
-@media (max-width:1179px),(min-width:1260px) and (max-width:1591px){
+@media (max-width:1024px){
   .controls{gap:6px}
   .controls .ctl:not(.row3 .ctl){flex:0 0 auto}
 }
@@ -310,11 +312,11 @@ dialog h2{margin:0}
     </div>
     <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><div class="more" id="moresel"><button class="btn morebtn" id="moretog" type="button" aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
       <div class="menu" id="moremenu" role="menu" aria-label="More actions">
-        <button class="btn" type="button" role="menuitem" id="mimp"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
-        <button class="btn" type="button" role="menuitem" id="mexp"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
+        <button class="btn" type="button" role="menuitem" id="mimp" title="Import" aria-label="Import"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg><span class="bt">Import</span></button>
+        <button class="btn" type="button" role="menuitem" id="mexp" title="Export" aria-label="Export"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg><span class="bt">Export</span></button>
         <hr>
-        <button class="btn tert" type="button" role="menuitem" id="resetsaved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert all to saved</button>
-        <button class="btn danger" type="button" role="menuitem" id="resetall"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Reset all weights</button>
+        <button class="btn tert" type="button" role="menuitem" id="resetsaved" title="Revert all to saved" aria-label="Revert all to saved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="bt">Revert all to saved</span></button>
+        <button class="btn danger" type="button" role="menuitem" id="resetall" title="Reset all weights" aria-label="Reset all weights"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span class="bt">Reset all weights</span></button>
       </div></div><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
     <div class="ctl"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
   </div>
