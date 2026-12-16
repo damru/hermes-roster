@@ -16,6 +16,9 @@ os.environ['HOME'] = os.environ['USERPROFILE'] = str(tmp)
 (tmp/'hh').mkdir(); (tmp/'hh'/'config.yaml').write_text(CFG0)
 assert real_root('~/hh') == tmp/'hh', real_root('~/hh')
 H.hermes_root = lambda explicit=None: Path(explicit) if explicit else None
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == tmp/'hh'/'.roster'/'roster-weights.json'
+assert h.weights_file(argparse.Namespace(weights='x.json', hermes_home=str(tmp/'hh'))) == Path('x.json')
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=None)) == h.WEIGHTS
 calls = []
 class R:
     def __init__(s, out='', code=0): s.stdout, s.stderr, s.returncode = out, '', code

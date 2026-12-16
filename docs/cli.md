@@ -17,7 +17,7 @@ Writes nothing.
 
 | Option | Meaning |
 |---|---|
-| `--weights FILE` | Weights file. |
+| `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), `data/roster-weights.json` if none is found. |
 | `--data FILE` | Data file (default: `data/data-<provider>.json`). |
 | `--provider P` | `nous`, `openrouter` or `all`; repeatable. Default: the `providers` of the weights file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
@@ -65,7 +65,7 @@ uv run roster revert                              # everything
 uv run roster revert --profile ada --slot vision  # only these
 ```
 
-Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `data/roster-weights.saved.json`. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
+Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `roster-weights.saved.json`, next to the weights file. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
 
 ## remove: delete an alias or a slot from Hermes
 

@@ -25,9 +25,16 @@ from engine import Engine
 from store import DATA, WEIGHTS
 
 
+def weights_file(a):
+    """Weights file of the CLI options `a`: --weights, else `.roster/roster-weights.json` in the Hermes root (--hermes-home or detected), else data/roster-weights.json."""
+    if a.weights: return Path(a.weights)
+    root = hermes.hermes_root(getattr(a, 'hermes_home', None))
+    return root/'.roster'/WEIGHTS.name if root else WEIGHTS
+
+
 def load(a, extra=(), aux=()):
     """(weights config, selection) for the CLI options `a`: providers, weights file, delta, extra profiles and default slots."""
-    path = Path(a.weights) if a.weights else WEIGHTS
+    path = weights_file(a)
     cfg = json.loads(path.read_text(encoding='utf-8')) if a.weights or path.is_file() else {'version': 1}
     providers = store.pick_providers(a.provider or cfg.get('providers') or cfg.get('provider') or ['nous'])
     data = store.merged_data(providers, a.data if len(providers) == 1 else None)
@@ -114,7 +121,7 @@ def cmd_serve(a):
     root = hermes.hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(hermes.find_hermes()), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, a.weights or WEIGHTS, Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home))
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home))
     server.serve(api, a.port, a.host, a.lan)
     return 0
 
@@ -174,7 +181,7 @@ def cmd_update(a, run=hermes.run_quiet):
         print(f'  [{x["profile"]}] {x["key"]}: ' + (f'{x["value"]} (unchanged)' if not x['changed'] else f'{x["old"] if x["old"] is not None else "(missing)"} -> {x["value"]}'))
     print(f'{r["changed"]} change(s) out of {len(r["rows"])}')
     if r['applied']:
-        store.atomic_json(store.snapshot_path(a.weights or WEIGHTS), cfg)
+        store.atomic_json(store.snapshot_path(weights_file(a)), cfg)
         print('permanent: written to Hermes.')
     return 0
 
@@ -191,7 +198,7 @@ def cmd_remove(a):
 
 def cmd_revert(a):
     """Puts the weights of the given profiles and slots, in the weights file, back to the values saved by the last write to Hermes (see `store.snapshot_path`). An entity missing from that snapshot returns to its default. With no --profile and no --slot, every profile and slot is reverted. Exit code 3 when nothing was ever saved."""
-    w = Path(a.weights or WEIGHTS); snap = store.snapshot_path(w)
+    w = weights_file(a); snap = store.snapshot_path(w)
     if not snap.is_file(): print(f'nothing saved yet ({snap.name} missing): write to Hermes first', file=sys.stderr); return 3
     cur = json.loads(w.read_text(encoding='utf-8')) if w.is_file() else {'version': 2}
     old = json.loads(snap.read_text(encoding='utf-8'))
@@ -212,7 +219,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name in ('select', 'update'):
         s = sub.add_parser(name)
-        s.add_argument('--weights', help='weights file (default: data/roster-weights.json if it exists, else the default weights)')
+        s.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root if it exists, else the default weights)')
         s.add_argument('--data', help='data file (default: data/data-<provider>.json)')
         s.add_argument('--provider', action='append', choices=sorted(catalog.PROVIDERS) + ['all'], help='models provider, repeatable or "all": all given providers are candidates (default: providers of the weights file, else nous)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
@@ -232,14 +239,15 @@ def main(argv=None):
     rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires --provider')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
-    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: data/roster-weights.json)')
+    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
     sv.add_argument('--host', default='127.0.0.1', help='interface to bind (default: 127.0.0.1)')
     sv.add_argument('--lan', action='store_true', help='listen on all interfaces (unauthenticated: the bind is the exposure control)')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
-    rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')
+    rv.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root)')
+    rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     rv.add_argument('--profile', action='append', help='profile to revert (repeatable)')
     rv.add_argument('--slot', action='append', help='auxiliary slot to revert (repeatable)')
     rm = sub.add_parser('remove', help='remove an alias or an auxiliary slot from the Hermes configs (with backup)')
