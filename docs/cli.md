@@ -92,8 +92,9 @@ uv run roster refresh
 ```
 
 - Needs a free key from [llm-stats.com/developer](https://llm-stats.com/developer) in `LLMSTATS_API_KEY`: put it in the `.env` file at the repository root (`LLMSTATS_API_KEY=...`, not versioned; a variable already in the environment wins). The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
-- Reads the top 50 of each category ranking (`/v1/rankings`, field `conservative_rating`, the score the site shows) and maps them to the columns of the file. A column with no matching category (the API documents Reasoning, Coding, Agents, Math, Long Context and Vision) keeps the old value of the same model; a model absent from the API is kept as it was.
-- The previous file is kept as `llmstats.txt.bak`. The data files are not rebuilt: run `refresh` after it (the page button does both).
+- Reads, for each model of the file and for the top 50 of the general ranking, its `conservative_rating` (the score the site shows) in every category: one call to `/v1/models/{id}/history?kind=ranking` per model, plus about 4 calls to find the new top models and the model ids. A column the API gives no value for keeps the old value of the same model; a model absent from the API is kept as it was.
+- Cost: about one call per model of the file (93 on 2026-12-16) against 250 a day on the Community plan; the command stops before starting when the remaining quota is lower, and spaces the calls (45 a minute, the plan allows bursts of 50), so a run lasts about 2 minutes.
+- The previous file is kept as `llmstats.txt.bak` (not versioned). The file is versioned and a daily GitHub Actions workflow runs this command and commits the result: add the repository secret `LLMSTATS_API_KEY` (Settings, Secrets and variables, Actions). The Community plan forbids redistribution (`redistribution_allowed: false`): keep the repository private. The data files are not rebuilt: run `refresh` after it (the page button does both).
 - Exit code 1 on a missing key or an API error (the message never contains the key).
 
 ## refresh: rebuild the model data
@@ -103,7 +104,7 @@ uv run roster refresh                      # every provider
 uv run roster refresh --providers openrouter
 ```
 
-Rebuilds `data/data-<provider>.json` from the provider catalog and the LLM Stats scores file, and stamps the date shown by the page. Nothing under `data/` is versioned except `weights.example.json`: run `refresh` once after cloning (every other command says so when a data file is missing).
+Rebuilds `data/data-<provider>.json` from the provider catalog and the LLM Stats scores file, and stamps the date shown by the page. Nothing under `data/` is versioned except `weights.example.json` and `llmstats.txt`: run `refresh` once after cloning (every other command says so when a data file is missing).
 
 - `--providers A,B,C` limits the refresh to the given providers. Without it, the providers found in the Hermes config are refreshed (every `provider:` value of `config.yaml` in the Hermes root and its profiles that matches a known provider; `--hermes-home DIR` to choose the root), else all known providers. One failure does not stop the others (exit code 1 if any failed).
 - `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)); default `data/llmstats.txt`. Exit code 3 when it does not exist.

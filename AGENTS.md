@@ -18,7 +18,8 @@
 - `src/server.py`: HTTP API, never imports the CLI
 - `src/roster.html`: the whole page, one file, no build step
 - `docs/`: `cli.md`, `method.md`; `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
-- `data/`: only `weights.example.json` is versioned; everything else is generated or provided (see `.agents/rules/code.md`)
+- `data/`: only `weights.example.json` and `llmstats.txt` are versioned; everything else is generated or provided (see `.agents/rules/code.md`)
+- `.github/workflows/refresh-scores.yml`: daily `refresh-scores`, commits `data/llmstats.txt` when it changed (secret `LLMSTATS_API_KEY`)
 
 ## Setup and run
 

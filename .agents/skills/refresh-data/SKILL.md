@@ -5,7 +5,7 @@ description: Rebuild data/data-<provider>.json from the provider catalogs and th
 
 # Refresh data
 
-- Scores come from `data/llmstats.txt` (13 columns, not versioned; provided by the user or rewritten by `uv run roster refresh-scores`, key `LLMSTATS_API_KEY` in `.env`, never read it)
+- Scores come from `data/llmstats.txt` (13 columns, versioned; rewritten daily by the `refresh-scores` workflow, or by `uv run roster refresh-scores` with `LLMSTATS_API_KEY` in `.env`; never read the key without the user's go-ahead)
 - Catalogs: `uv run roster refresh` downloads both providers
   - Keys are read from `NOUS_API_KEY` and `OPENROUTER_API_KEY`; never ask for them
   - Offline: `--providers nous --catalog-file data/nous.json`, same for `openrouter`

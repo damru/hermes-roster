@@ -52,7 +52,7 @@ Model A rules out B only if A is at least as good and as cheap, and either the q
 
 | File | Content |
 |---|---|
-| `data/llmstats.txt` | LLM Stats scores you provide, not versioned, 13 columns: `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health`. Input of `refresh`. |
+| `data/llmstats.txt` | LLM Stats scores, versioned, rewritten daily by CI or by `refresh-scores`, 13 columns: `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health`. Input of `refresh`. |
 | `data/data-<provider>.json` (`data-nous.json`, `data-openrouter.json`) | Built data, not versioned: scored models with price, capabilities, context length, plus the build date. |
 | `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
 

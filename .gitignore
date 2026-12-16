@@ -4,5 +4,6 @@ __pycache__/
 .serena/
 data/*
 !data/weights.example.json
+!data/llmstats.txt
 .roster/
 .env
