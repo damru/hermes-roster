@@ -18,25 +18,14 @@
 - `docs/`: `cli.md`, `method.md`; `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
 - `data/`: only `weights.example.json` is versioned; everything else is generated or provided (see `.agents/rules/code.md`)
 
-## Setup
+## Setup and run
 
-- Install `uv` (https://docs.astral.sh/uv/); first `uv run` installs Python and `ruamel.yaml`
-- Without `uv`: `python -m pip install ruamel.yaml`, then `python src/roster.py <command>`
-- Scores file `data/llmstats.txt` (13 columns, see `docs/method.md`): provided by the user, never fetched; ask where it is, do not invent it
-- `uv run roster refresh` once after cloning: builds `data/data-<provider>.json` (not versioned)
-- Providers refreshed: those found in the Hermes config, else all; `--providers a,b,c` to choose; `--hermes-home DIR` for another Hermes root
-- API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) are read from the environment; never ask for them, never type them
-- Hermes root: `--hermes-home`, else the detected install; weights file: `<hermes root>/.roster/roster-weights.json`
-
-## Run
-
-- Web page: `uv run roster serve [--hermes-home DIR]`, then open the printed URL (single-threaded: a refresh from the page blocks it)
-- Pick without writing: `uv run roster select --format hermes`
-- Preview a write: `uv run roster update --apply --dry-run --profile NAME`
-- Write to Hermes: `uv run roster update --apply --profile NAME`; only on the user's explicit go-ahead (see `.agents/rules/hermes-safety.md`)
-- Back to the weights of the last write: `uv run roster revert` (weights only, not the Hermes config)
+- Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/cli.md`
+- Scores file `data/llmstats.txt` is provided by the user, never fetched: ask where it is, do not invent it
+- API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
-- All commands and options: `docs/cli.md`
+- `update --apply` writes into Hermes: only on the user's explicit go-ahead, preview with `--dry-run` first (`.agents/rules/hermes-safety.md`)
+- `revert` restores weights only, not the Hermes config
 
 ## Keep the data fresh
 
