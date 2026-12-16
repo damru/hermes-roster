@@ -70,6 +70,16 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .btn{padding-top:0;padding-bottom:0}
 .controls .msel summary{display:flex;align-items:center;justify-content:space-between}
 .controls .msel summary::after{float:none}
+.msel.more summary{min-width:0;width:40px;padding:0;justify-content:center}
+.msel.more summary::after{content:none}
+.msel.more summary .ic{margin:0;fill:currentColor;stroke:none}
+.msel.more .menu{left:auto;right:0;min-width:210px;padding:4px}
+.menu button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:9px 10px;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+.menu button:hover:not(:disabled),.menu button:focus-visible{background:var(--soft)}
+.menu button:disabled{opacity:.45;cursor:default}
+.menu button .ic{margin:0;fill:none;stroke:currentColor}
+.menu button.danger{color:var(--free)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .controls .muted{color:var(--on-bg-muted)}
 .controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
@@ -233,11 +243,10 @@ dialog h2{margin:0}
 .hero .sub .tag{display:block;font-size:17px;max-width:46ch;line-height:1.4}
 .hero .sub .stats{display:block;font-size:12.5px;opacity:.75;margin-top:6px}
 .hero .sub{color:var(--on-bg-muted);margin:0}
-@media (min-width:561px){.controls .ic.mob{display:none}}
 @media (max-width:560px){
   .controls .bt{display:none}
-  .controls .btn{padding:0 10px}
-  .controls .btn .ic{margin-right:0}
+  .controls #save{padding:0 10px}
+  .controls #save .ic{margin-right:0}
 }
 @media (max-width:760px){
   .controls{flex-wrap:nowrap;gap:6px;align-items:flex-end}
@@ -245,7 +254,6 @@ dialog h2{margin:0}
   .controls .row3 .msel summary{min-width:0}
   .controls .ctl label .help{display:none}
   .controls .ctl:not(.row3 .ctl){flex:0 0 auto}
-  .controls #save{margin-left:0!important}
 }
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
@@ -292,8 +300,15 @@ dialog h2{margin:0}
       <select id="sepsel" aria-label="Minimum gap between aliases"></select></div>
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
     </div>
-    <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button" title="Reset all" aria-label="Reset all"><svg class="ic mob" aria-hidden="true"><use href="#i-x"/></svg><span class="bt">Reset all</span></button><button class="btn tert" id="resetsaved" type="button" title="Reset to saved" aria-label="Reset to saved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="bt">Reset to saved</span></button></div>
-    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
+    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><details class="msel more" id="moresel"><summary aria-label="More actions" title="More actions" aria-haspopup="menu"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></summary>
+      <div class="menu" id="moremenu" role="menu" aria-label="More actions">
+        <button type="button" role="menuitem" id="mimp"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
+        <button type="button" role="menuitem" id="mexp"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
+        <hr>
+        <button type="button" role="menuitem" id="resetsaved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert all to saved</button>
+        <button type="button" role="menuitem" id="resetall" class="danger"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Reset all weights</button>
+      </div></details><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
+    <div class="ctl"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
   </div>
 
   <div id="wscrim"></div>
@@ -329,10 +344,6 @@ dialog h2{margin:0}
           <button class="btn tert" id="wrevert" type="button" title="Back to the weights used by the last write to Hermes"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert to saved</button>
         </div>
       <div class="sbtn row1">
-        <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
-        <input type="file" id="cfgin" accept=".json,application/json" hidden>
-        <button class="btn" id="wexp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
-        
         <span class="split">
           <button class="btn" id="wcopy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
           <details class="msel" id="cpsel"><summary id="cpsum" aria-label="Copy to…" title="Copy to…"></summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
@@ -945,7 +956,7 @@ async function importText(t){
   catch(e){ cfgMsg('Refused: '+e.message, true); }
 }
 $('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => cfgMsg('Copied.'), () => cfgMsg('Copy refused by the browser.', true));
-$('#wexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('#mexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
 const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
@@ -1018,7 +1029,8 @@ function renderCopyTargets(){
   const h = document.createElement('div'); h.className = 'muted'; h.style.cssText = 'font-size:12px;padding:4px 10px'; h.textContent = 'Copy ' + EDIT.id + ' weights to';
   $('#cpmenu').replaceChildren(h, ...rows, go);
 }
-$('#wimp').onclick = () => $('#cfgin').click();
+$('#mimp').onclick = () => $('#cfgin').click();
+$('#moremenu').onclick = e => { if(e.target.closest('button')) $('#moresel').open = false; };
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
 document.addEventListener('pointerover', e => placeTip(e.target.closest && e.target.closest('.help')));
 document.addEventListener('focusin', e => placeTip(e.target.closest && e.target.closest('.help')));
