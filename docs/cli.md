@@ -92,7 +92,7 @@ uv run roster refresh
 ```
 
 - Needs a free key from [llm-stats.com/developer](https://llm-stats.com/developer) in `LLMSTATS_API_KEY`: put it in the `.env` file at the repository root (`LLMSTATS_API_KEY=...`, not versioned; a variable already in the environment wins). The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
-- Reads the top 50 of each category ranking (`/v1/rankings`) and maps them to the columns of the file. A column with no matching category (the API documents Reasoning, Coding, Agents, Math, Long Context and Vision) keeps the old value of the same model; a model absent from the API is kept as it was.
+- Reads the top 50 of each category ranking (`/v1/rankings`, field `conservative_rating`, the score the site shows) and maps them to the columns of the file. A column with no matching category (the API documents Reasoning, Coding, Agents, Math, Long Context and Vision) keeps the old value of the same model; a model absent from the API is kept as it was.
 - The previous file is kept as `llmstats.txt.bak`. The data files are not rebuilt: run `refresh` after it (the page button does both).
 - Exit code 1 on a missing key or an API error (the message never contains the key).
 

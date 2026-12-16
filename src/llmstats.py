@@ -1,4 +1,4 @@
-"""LLM Stats API (https://api.llm-stats.com/stats/v1, Bearer key): category rankings -> the scores file `llmstats.txt`."""
+"""LLM Stats API (https://api.llm-stats.com/stats/v1, Bearer key): category rankings -> the scores file `llmstats.txt`. The value of a ranking row is its `conservative_rating` (the score the site shows, e.g. 59.9); its `score` is the raw TrueSkill value, not comparable."""
 import urllib.error, urllib.parse
 
 from catalog import COLS, norm, parse_scores
@@ -34,7 +34,7 @@ def fetch_columns(key):
     rows = {}
     for col, cat in cats.items():
         for m in get('/rankings', key, category=cat, limit=TOP)['models']:
-            rows.setdefault(norm(m['model_name']), {'name': m['model_name']})[col] = m['score']
+            if m.get('conservative_rating') is not None: rows.setdefault(norm(m['model_name']), {'name': m['model_name']})[col] = m['conservative_rating']
     return rows, [c for c in COLS if c not in cats]
 
 

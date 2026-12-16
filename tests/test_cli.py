@@ -216,7 +216,7 @@ asked = []
 def fake_get(path, key, **q):
     asked.append((path, key, q))
     if path == '/benchmarks': return {'benchmarks': [{'categories': list(rank)}]}
-    return {'models': [{'model_name': n, 'score': v} for n, v in rank[q['category']]]}
+    return {'models': [{'model_name': n, 'score': v * 100 + 7, 'conservative_rating': v} for n, v in rank[q['category']]]}
 old_get, llmstats.get = llmstats.get, fake_get
 try:
     old_text = 'name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health\nAlpha|1|2|3|4|5|6|7|8|9|10|11|12|13\nGamma|40|||||||||||||\n'
