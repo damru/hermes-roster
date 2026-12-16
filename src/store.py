@@ -10,6 +10,16 @@ DATA = Path(__file__).resolve().parent.parent/'data'
 WEIGHTS = DATA/'roster-weights.json'
 
 
+def load_env(path):
+    """Loads KEY=VALUE lines of a `.env` file into os.environ (an existing variable wins; comments, blank lines and surrounding quotes are ignored); a missing file is fine."""
+    try: lines = Path(path).read_text(encoding='utf-8').splitlines()
+    except OSError: return
+    for l in lines:
+        k, sep, v = l.partition('=')
+        k = k.strip().removeprefix('export ').strip()
+        if sep and k and not k.startswith('#'): os.environ.setdefault(k, v.strip().strip('\'"'))
+
+
 def atomic_json(path, obj):
     """Writes `obj` as JSON to `path` through a temporary file in the same folder, so a reader never sees a half-written file."""
     path = Path(path)

@@ -56,7 +56,7 @@ Model A rules out B only if A is at least as good and as cheap, and either the q
 | `data/data-<provider>.json` (`data-nous.json`, `data-openrouter.json`) | Built data, not versioned: scored models with price, capabilities, context length, plus the build date. |
 | `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
 
-Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. Scores are **not** fetched automatically; replace `llmstats.txt` and run `refresh`.
+Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) rewrites `llmstats.txt`, or replace it by hand, then run `refresh`.
 
 ## Limits
 

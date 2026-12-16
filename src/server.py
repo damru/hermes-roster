@@ -26,8 +26,8 @@ class Api:
     `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes, `remove(doc)` removes an alias or slot from the Hermes configs. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
     """
 
-    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None):
-        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn = merged, hermes_info, pick, apply, remove, refresh
+    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None, scores=None):
+        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn, self.scores_fn = merged, hermes_info, pick, apply, remove, refresh, scores
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
@@ -45,11 +45,11 @@ class Api:
             if method == 'GET' and path == '/api/snapshot':
                 cfg = self.applied()
                 return self.reply({'ok': True, 'cfg': cfg} if cfg else {'ok': False, 'out': 'no saved snapshot yet'})
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -84,6 +84,11 @@ class Api:
         if not isinstance(names, list) or not names or any(n not in PROVIDERS for n in names): raise ApiError(400, 'providers: list of known provider names expected')
         out = self.refresh_fn(names)
         return {'ok': True, 'out': out, 'provider_info': self.provider_info()}
+
+    def refresh_scores(self, doc):
+        """Rewrites the LLM Stats scores from their API and rebuilds the data of the providers that have some, then returns the new `provider_info`. 404 when the server cannot refresh."""
+        if not self.scores_fn: raise ApiError(404, 'refreshing the scores is not available')
+        return {'ok': True, 'out': self.scores_fn(), 'provider_info': self.provider_info()}
 
     def state(self):
         """What the page needs before any computation: providers, Hermes detection, saved weights, defaults and the cost constants of the economy formula."""

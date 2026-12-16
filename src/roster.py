@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import catalog
 import hermes
+import llmstats
 import store
 from engine import Engine
 from store import DATA, WEIGHTS
@@ -141,6 +142,15 @@ def web_refresh(a, names):
     return buf.getvalue()
 
 
+def web_refresh_scores(a):
+    """Refreshes the scores file from the LLM Stats API, then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
+    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.txt'))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        if cmd_refresh_scores(ns): raise RuntimeError(buf.getvalue().strip() or 'LLM Stats refresh failed')
+    return buf.getvalue() + web_refresh(a, [k for k in catalog.PROVIDERS if store.data_path(k).is_file()])
+
+
 def cmd_serve(a):
     """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
     if a.background: return start_background(a)
@@ -148,7 +158,7 @@ def cmd_serve(a):
     root = hermes.hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names))
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a))
     server.serve(api, a.port, a.host, a.lan)
     return 0
 
@@ -166,6 +176,17 @@ def refresh_provider(a, provider):
     out = store.data_path(provider, a.out)
     out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
     print(f"{out}: {d['n_scored']} models scored out of {d['n_nous']} entries ({', '.join(f'{k} {v}' for k, v in d['log'].items())})")
+
+
+def cmd_refresh_scores(a):
+    """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file); the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
+    f = Path(a.scores)
+    try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '')
+    except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
+    if f.is_file(): f.replace(f.with_name(f.name + '.bak'))
+    f.write_text(text, encoding='utf-8')
+    print(f'{f}: {log}')
+    return 0
 
 
 def cmd_refresh(a):
@@ -266,6 +287,8 @@ def main(argv=None):
     rf.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='LLM Stats scores file, not versioned (name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health)')
     rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires one provider')
     rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires one provider')
+    rs = sub.add_parser('refresh-scores', help='rewrite the LLM Stats scores file from the LLM Stats API (key LLMSTATS_API_KEY, e.g. in .env), then run `refresh`')
+    rs.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='scores file to rewrite (the previous one is kept as .bak)')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')
@@ -287,9 +310,10 @@ def main(argv=None):
     rm.add_argument('--hermes-home')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
+    store.load_env(DATA.parent/'.env')
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop, 'revert': cmd_revert}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

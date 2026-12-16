@@ -10,6 +10,7 @@
 - `src/engine.py`: selection maths, no I/O
 - `src/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
   - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/cli.md`)
+- `src/llmstats.py`: LLM Stats API client, rewrites the scores file (`refresh-scores`)
 - `src/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
 - `src/store.py`: data files, weights file, saved snapshot
 - `src/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
@@ -22,7 +23,8 @@
 ## Setup and run
 
 - Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/cli.md`
-- Scores file `data/llmstats.txt` is provided by the user, never fetched: ask where it is, do not invent it
+- Scores file `data/llmstats.txt`: provided by the user, or rewritten by `roster refresh-scores` from the LLM Stats API; never invent it
+- LLM Stats key: `LLMSTATS_API_KEY` in the `.env` file at the repository root, filled by the user; never read, print or ask for its value
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
 - `update --apply` writes into Hermes: only on the user's explicit go-ahead, preview with `--dry-run` first (`.agents/rules/hermes-safety.md`)

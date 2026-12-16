@@ -18,14 +18,19 @@ COLS = ['score', 'reas', 'code', 'agents', 'math', 'search', 'writing', 'vision'
 GROUPS = dict(S=('reas', 'math'), C=('code',), Ag=('agents', 'tools', 'search'), V=('vision',), Lc=('longctx',), Dm=('writing', 'finance', 'legal', 'health'))
 
 
-def read_scores(text):
-    """llmstats.txt : name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health.
-    Each index is aligned to the overall score scale, then grouped into axes (GROUPS) by averaging the available indices."""
+def parse_scores(text):
+    """llmstats.txt : name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health -> {normalized name: {name, one float or None per COLS}}."""
     rows = {}
     for l in text.splitlines()[1:]:
         c = l.split('|')
         if len(c) < 2 or not c[0]: continue
         rows[norm(c[0])] = dict(name=c[0], **{k: (float(c[i+1]) if i+1 < len(c) and c[i+1] != '' else None) for i, k in enumerate(COLS)})
+    return rows
+
+
+def read_scores(text):
+    """The scores of `parse_scores`, each index aligned to the overall score scale, then grouped into axes (GROUPS) by averaging the available indices."""
+    rows = parse_scores(text)
 
     def align(key):
         pairs = [(r[key], r['score']) for r in rows.values() if r[key] is not None and r['score'] is not None]

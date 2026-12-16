@@ -84,6 +84,18 @@ uv run roster profiles --out hermes-profiles.json
 
 Reads `<Hermes root>/profiles/*` and the default profile. Description = `description:` in `profile.yaml`, else the first paragraph of `SOUL.md`. Import the file in the page (**Import**) to make its profile list Hermes's.
 
+## refresh-scores: rewrite the LLM Stats scores file from the API
+
+```bash
+uv run roster refresh-scores [--scores data/llmstats.txt]
+uv run roster refresh
+```
+
+- Needs a free key from [llm-stats.com/developer](https://llm-stats.com/developer) in `LLMSTATS_API_KEY`: put it in the `.env` file at the repository root (`LLMSTATS_API_KEY=...`, not versioned; a variable already in the environment wins). The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
+- Reads the top 50 of each category ranking (`/v1/rankings`) and maps them to the columns of the file. A column with no matching category (the API documents Reasoning, Coding, Agents, Math, Long Context and Vision) keeps the old value of the same model; a model absent from the API is kept as it was.
+- The previous file is kept as `llmstats.txt.bak`. The data files are not rebuilt: run `refresh` after it (the page button does both).
+- Exit code 1 on a missing key or an API error (the message never contains the key).
+
 ## refresh: rebuild the model data
 
 ```bash
@@ -118,7 +130,7 @@ uv run roster stop
 
 - Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
 - All computation happens in Python; the page sends its state and displays the result.
-- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.txt`).
+- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh-scores` (the `refresh-scores` command, then a rebuild of every provider that has a data file; the small ↻ next to the LLM Stats credit in the page footer; needs the key in `.env`), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.txt`).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
 
 ## Weights file
