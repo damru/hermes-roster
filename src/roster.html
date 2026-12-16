@@ -1101,6 +1101,7 @@ function fillConstants(){
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
     COSTK = st.constants; fillConstants();
     syncLadder();
+    const dp = (st.hermes.providers || []).filter(k => (PINFO[k] || {}).ready); if(dp.length) setProviders(dp);
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
     if(st.hermes.profiles.length){ HP = st.hermes.profiles; fillSelects(); }
     try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }

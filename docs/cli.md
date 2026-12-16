@@ -19,7 +19,7 @@ Writes nothing.
 |---|---|
 | `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), `data/roster-weights.json` if none is found. |
 | `--data FILE` | Data file (default: `data/data-<provider>.json`). |
-| `--provider P` | `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go` or `all` (those whose data file exists); repeatable. Default: the `providers` of the weights file, else `nous`. |
+| `--provider P` | `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go` or `all` (those whose data file exists); repeatable. Default: the `providers` of the weights file, else the providers of the Hermes config that have a data file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
 | `--format` | `json` or `hermes`. |
 
@@ -93,7 +93,7 @@ uv run roster refresh --provider openrouter
 
 Rebuilds `data/data-<provider>.json` from the provider catalog and the LLM Stats scores file, and stamps the date shown by the page. Nothing under `data/` is versioned except `weights.example.json`: run `refresh` once after cloning (every other command says so when a data file is missing).
 
-- Without `--provider`, all providers are refreshed; one failure does not stop the others (exit code 1 if any failed).
+- `--provider P`, repeatable, limits the refresh to the given providers. Without it, the providers found in the Hermes config are refreshed (every `provider:` value of `config.yaml` in the Hermes root and its profiles that matches a known provider; `--hermes-home DIR` to choose the root), else all known providers. One failure does not stop the others (exit code 1 if any failed).
 - `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)); default `data/llmstats.txt`. Exit code 3 when it does not exist.
 - `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require `--provider`.
 - Catalogs: Nous and OpenRouter. Keys, if needed, come from `NOUS_API_KEY` / `OPENROUTER_API_KEY`. OpenRouter's catalog can also be read without a key.

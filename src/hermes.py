@@ -56,6 +56,16 @@ def hermes_provider(r):
     return catalog.PROVIDERS[r['src']].hermes
 
 
+def configured_providers(root):
+    """Hermes provider names used as `provider:` values in the config.yaml of the root and of its profiles, in file order (`auto` and `custom` ignored). Read-only."""
+    files = [Path(root)/'config.yaml'] + sorted((Path(root)/'profiles').glob('*/config.yaml')) if root else []
+    out = []
+    for f in files:
+        for m in re.finditer(r'^\s*(?:-\s+)?provider:\s*[\'"]?([A-Za-z0-9_.:-]+)', f.read_text(encoding='utf-8', errors='replace') if f.is_file() else '', re.M):
+            if m.group(1) not in ('auto', 'custom') and m.group(1) not in out: out.append(m.group(1))
+    return out
+
+
 def config_file(root, profile):
     return (root if profile == 'default' else root/'profiles'/profile)/'config.yaml'
 

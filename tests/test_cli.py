@@ -133,6 +133,11 @@ first = next(iter(h.catalog.read_scores(Path(SCORES).read_text(encoding='utf-8')
 built = h.catalog.build('flat', [{'n': first, 'in': 1.0, 'out': 2.0}, {'n': 'unscored-model-zzz', 'in': 1.0, 'out': 2.0}], Path(SCORES).read_text(encoding='utf-8'))
 assert [m['name'] for m in built['models']] == [first] and built['models'][0]['pin'] == 1.0 and built['log'] == {'no score': 1} and built['n_nous'] == 2, built
 del providers.PROVIDERS['flat']
+(tmp/'hh'/'profiles'/'ada').mkdir(parents=True); (tmp/'hh'/'config.yaml').write_text("model:\n  provider: nous\nauxiliary:\n  vision:\n    provider: auto\n    model: x\nmodel_aliases:\n  deep:\n    provider: anthropic\n")
+(tmp/'hh'/'profiles'/'ada'/'config.yaml').write_text("fallback_providers:\n  - provider: openrouter\n  - provider: custom\n")
+assert H.configured_providers(tmp/'hh') == ['nous', 'anthropic', 'openrouter'], H.configured_providers(tmp/'hh')
+assert h.hermes_providers(argparse.Namespace(hermes_home=str(tmp/'hh'))) == ['nous', 'openrouter', 'anthropic']
+assert h.hermes_providers(argparse.Namespace(hermes_home=None)) == []
 md = lambda name, cost, **k: dict(name=name, cost=cost, tool_call=True, modalities={'input': ['text', 'image'], 'output': ['text']}, limit={'context': 5000}, **k)
 raw_md = {'models': {'m-1': md(first + ' (latest)', {'input': 3, 'output': 15}), 'm-2': md(first, {'input': 1, 'output': 2}, status='deprecated'),
                     'm-3-free': md(first + ' Free', {'input': 0, 'output': 0}), 'm-4': md(first, {'input': 0, 'output': 0}), 'm-5': md(first, {'input': 1, 'output': 2}, type='speech')}}
@@ -150,6 +155,8 @@ try:
     assert h.main(['refresh', '--scores', scores, '--out', str(sandbox/'x.json')]) == 2 and not fetched
     assert h.main(['refresh', '--scores', scores, '--catalog-file', str(sandbox/'x.json')]) == 2 and not fetched
     assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == sorted(h.catalog.PROVIDERS), fetched
+    fetched.clear(); assert h.main(['refresh', '--scores', scores, '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['nous', 'openrouter', 'anthropic'], fetched
+    fetched.clear(); assert h.main(['refresh', '--scores', scores, '--provider', 'google', '--provider', 'mistral', '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['google', 'mistral'], fetched
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: store.DATA, catalog.fetch = old_data, old_fetch
