@@ -78,14 +78,14 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .btn.primary:hover{background:var(--accent);filter:brightness(.93)}
 .btn[disabled]{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visible,input:focus-visible,th[tabindex]:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-.tiles{display:flex;flex-wrap:nowrap;gap:10px;margin-bottom:14px}
-.tiles .tile{flex:1 1 0;min-width:0}
-.tiles .tile{padding:8px 12px}
-.tile{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:14px 16px}
-.tile .big{font-size:22px;font-weight:300;line-height:1.05;color:var(--head-ink);font-family:var(--head);font-variant-numeric:tabular-nums}
-.tile .cap{font-size:12px;margin-top:2px}
-.tile .note{font-size:12px;color:var(--muted);margin-top:2px}
-.tile.warn .big{color:var(--free)}
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+.pbar select{min-width:160px}
+.pbar .muted{font-size:13px}
+.pinc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pinc .inc{background:var(--soft);border:1px solid var(--line);border-radius:2px;padding:6px 10px;min-width:0;font-size:12.5px}
+.pinc .inc .al{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.pinc .inc.tot{margin-left:auto;text-align:right}
+.pinc .inc.tot b{font-family:var(--head);font-weight:300;font-size:20px;color:var(--head-ink)}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wsub{font-size:13px;color:var(--muted);font-weight:400}
@@ -122,7 +122,6 @@ tr.clickable{cursor:pointer}
 .chip.perso{background:var(--accent);color:var(--accent-ink)}
 .cell small{display:block;color:var(--muted);font-family:var(--mono);font-size:11.5px}
 .cell b{font-weight:500}
-.cell.dupe b{color:var(--muted)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:8px 0 0}
 #scatter{position:relative}
@@ -269,13 +268,10 @@ dialog h2{margin:0}
     <div class="ctl"><label for="sepsel">Min. gap <span class="help" tabindex="0" data-tip="Quality gap required between the incumbents of two neighbouring aliases. The four incumbents are chosen together to maximise the sum of scores under this constraint: an incumbent moves up or down if two aliases are too close. None = independent choices.">?</span></label>
       <select id="sepsel" aria-label="Minimum gap between aliases"></select></div>
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
-    <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
     <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button><button class="btn tert" id="resetsaved" type="button">Reset to saved</button></div>
     <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   </div>
-
-  <div class="tiles" id="tiles"></div>
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
@@ -324,7 +320,9 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-map">
-    <div class="ph"><h2>Quality versus cost</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
+    <div class="ph"><h2>Profile</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
+    <div class="pbar"><select id="psel" aria-label="Profile"></select><span class="muted" id="pdesc"></span></div>
+    <div class="pinc" id="pinc"></div>
     <p class="lead">Each point is a model from the catalog. The bands are the aliases. The incumbents of the chosen profile are circled, with their alias.</p>
     <div style="display:flex;gap:6px;margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="btn" id="zin" type="button" aria-label="Zoom in">+</button><button class="btn" id="zout" type="button" aria-label="Zoom out">−</button><button class="btn" id="zreset" type="button">Reset zoom</button><span class="muted" style="font-size:12.5px">Ctrl + wheel to zoom, drag to pan, double-click to reset</span></div>
     <div id="scatter"><div class="tip" id="tip"></div></div>
@@ -617,14 +615,10 @@ function renderControls(){
   $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
-function renderTiles(){
-  const n = ORDER.length, nc = Object.keys(CUSTOM).length;
-  const cost = id => ORDER.reduce((k,t) => { const x = profRes(id)[t]; return k + (x ? x.co : 0); }, 0);
-  const t = [
-    [fx(cost(PR),2)+' $', 'cumulative cost of the '+n+' incumbents, profile '+PR],
-    [SNAP.meta.n_scored+' / '+SNAP.meta.n_nous, 'scored models ('+provLabel()+')'+(nc ? ' · '+nc+' custom weight(s)' : '')]
-  ];
-  $('#tiles').innerHTML = t.map(x => `<div class="tile"><div class="big">${esc(x[0])}</div><div class="cap">${esc(x[1])}</div></div>`).join('');
+function renderProfile(){
+  const res = profRes(PR), tot = ORDER.reduce((k, t) => k + (res[t] ? res[t].co : 0), 0);
+  $('#pdesc').textContent = pdesc(PR);
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${fx(x.co,2)} $</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${fx(tot,2)} $</b><div class="muted">per million tokens</div></div>`;
 }
 
 const RC = {cx:220, cy:190, k:118};
@@ -802,8 +796,7 @@ function renderMatrix(){
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
-      const dupe = (t === TORD[0] && TORD[1] && r[TORD[1]] && sid(r[TORD[1]].m) === sid(x.m));
-      h += `<td class="cell ${dupe?'dupe':''}"><b>${esc(x.m.name)}</b>${chips(x.m)}${dupe?' <span class="chip">= '+esc(TORD[1])+'</span>':''}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.co,2)} $</small></td>`;
+      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.co,2)} $</small></td>`;
     });
     h += '</tr>';
   });
@@ -1043,7 +1036,7 @@ function paint(light){
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
-  renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
+  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
 let COSTK = {cost_floor: 0.10, cost_ceil: 60};
