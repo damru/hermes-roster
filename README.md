@@ -83,7 +83,7 @@ Each candidate gets a quality score per task from seven axes (reasoning, prefere
 ## Data and credits
 
 - **Scores**: [LLM Stats](https://llm-stats.com). The repository holds no data: you provide the scores file (13 columns, see [docs/method.md](docs/method.md)), by default `data/llmstats.txt`, and `refresh` builds `data/data-<provider>.json` from it and from the provider catalogs. Scores are not fetched automatically.
-- **Prices and capabilities**: the Nous and OpenRouter model catalogs, downloaded by `refresh`. The data date is shown in the page footer.
+- **Prices and capabilities**: the Nous and OpenRouter model catalogs, and [models.dev](https://models.dev) for the direct providers (Anthropic, OpenAI, Mistral, Google, OpenCode), downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
 
 *Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
