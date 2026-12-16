@@ -40,7 +40,7 @@ h1{font:200 clamp(44px,8vw,88px)/1 var(--head);letter-spacing:-.5px;margin:0 0 1
 h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink);text-wrap:balance}
 .sub{color:var(--muted);margin:0 0 18px;max-width:70ch;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
+.controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:nowrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
 .ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
 .seg{display:inline-flex;border-radius:2px;overflow:hidden;background:var(--on-bg-soft);padding:2px;gap:2px}
 .seg button{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border:0;border-radius:2px;background:transparent;color:var(--on-bg);cursor:pointer}
@@ -70,6 +70,21 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .controls .btn{padding-top:0;padding-bottom:0}
 .controls .msel summary{display:flex;align-items:center;justify-content:space-between}
 .controls .msel summary::after{float:none}
+.more{position:relative;display:flex;gap:10px;align-items:center}
+.more .menu{display:flex;gap:10px;align-items:center}
+.more .menu hr,.more .morebtn{display:none}
+.more .menu .danger{color:var(--on-bg)}
+.more .morebtn{display:inline-flex;width:40px;align-items:center;justify-content:center;padding:0}
+.more .morebtn .ic{margin:0;vertical-align:middle;display:block;fill:currentColor;stroke:none}
+.more .menu{display:none;flex-direction:column;align-items:stretch;gap:0;position:absolute;z-index:8;right:0;top:calc(100% + 4px);min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:4px}
+.more.open .menu{display:flex}
+.more .menu hr{display:block;border:0;border-top:1px solid var(--line);margin:4px 0}
+.more .menu .btn{justify-content:flex-start;height:auto;border:0;background:none;color:var(--ink);padding:9px 10px;text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:400}
+.more .menu .btn:hover:not(:disabled),.more .menu .btn:focus-visible{background:var(--soft)}
+.more .menu .btn:disabled{opacity:.45}
+.more .menu .danger{color:var(--free)}
+.more .menu .btn{text-decoration:none;display:flex;align-items:center;gap:10px;text-align:left;width:100%;box-sizing:border-box}
+.more .menu .btn .ic{margin:0;flex:0 0 auto}
 .controls .muted{color:var(--on-bg-muted)}
 .controls .help{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .btn{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);cursor:pointer}
@@ -78,17 +93,21 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .btn.primary:hover{background:var(--accent);filter:brightness(.93)}
 .btn[disabled]{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visible,input:focus-visible,th[tabindex]:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
-.tiles{display:flex;flex-wrap:nowrap;gap:10px;margin-bottom:14px}
-.tiles .tile{flex:1 1 0;min-width:0}
-.tiles .tile{padding:8px 12px}
-.tile{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:14px 16px}
-.tile .big{font-size:22px;font-weight:300;line-height:1.05;color:var(--head-ink);font-family:var(--head);font-variant-numeric:tabular-nums}
-.tile .cap{font-size:12px;margin-top:2px}
-.tile .note{font-size:12px;color:var(--muted);margin-top:2px}
-.tile.warn .big{color:var(--free)}
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+.pbar select{min-width:160px}
+.pbar .muted{font-size:13px}
+.pinc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pinc .inc{background:var(--soft);border:1px solid var(--line);border-radius:2px;padding:6px 10px;min-width:0;font-size:12.5px}
+.pinc .inc .al{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.pinc .inc.tot{margin-left:auto;text-align:right}
+.pinc .inc.tot b{font-family:var(--head);font-weight:300;font-size:20px;color:var(--head-ink)}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
-.wsub{font-size:13px;color:var(--muted);font-weight:400}
+.wsub{font-size:13px;color:var(--ink);font-weight:400;margin:0 0 12px;padding:8px 12px;background:var(--soft);border-left:3px solid var(--head-ink)}
+.wsub:empty{display:none}
+.wid{font-family:var(--head);font-size:22px;font-weight:400;color:var(--head-ink);margin:0 0 8px}
+.wid small{font-family:var(--body,inherit);font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:6px}
+#p-weights .lead{font-size:12.5px;color:var(--muted);font-style:italic}
 #aladd{flex-wrap:nowrap}
 #aladd input{flex:0 1 auto;min-width:0}
 #alname{width:140px !important;flex:0 1 auto}
@@ -103,10 +122,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 #delq{margin:22px 0 14px;padding-right:30px}
 .modal-card p{margin:0 0 14px}
 .modal-row{display:flex;gap:8px;justify-content:flex-end}
-#p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
-.help::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
+.help::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
 .help:hover::after,.help:focus::after{display:block}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
@@ -122,11 +140,10 @@ tr.clickable{cursor:pointer}
 .chip.perso{background:var(--accent);color:var(--accent-ink)}
 .cell small{display:block;color:var(--muted);font-family:var(--mono);font-size:11.5px}
 .cell b{font-weight:500}
-.cell.dupe b{color:var(--muted)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:8px 0 0}
 #scatter{position:relative}
-#scatter svg{display:block;width:100%;height:auto;overflow:visible}
+#scatter svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
 #scatter text{font-family:var(--font);fill:var(--muted);font-size:11px}
 #scatter .pk{fill:var(--ink);font-size:12px;font-weight:600}
 .tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.55;font-family:var(--font);display:none;z-index:10;width:max-content;max-width:260px}
@@ -138,6 +155,12 @@ tr.clickable{cursor:pointer}
 .editor{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 #p-weights{position:fixed;z-index:30;right:16px;top:16px;width:380px;max-height:calc(100vh - 32px);overflow-y:auto;margin:0;box-shadow:0 10px 48px rgba(37,34,30,.12)}
 .wclose,#wscrim{display:none}
+#p-weights::before{content:'';display:block;position:sticky;top:-22px;height:28px;margin:-22px -22px -6px;z-index:5;pointer-events:none;background:linear-gradient(var(--surface),transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
+:not(html):not(body)::-webkit-scrollbar{width:10px;height:10px}
+:not(html):not(body)::-webkit-scrollbar-track,:not(html):not(body)::-webkit-scrollbar-corner{background:var(--soft)}
+:not(html):not(body)::-webkit-scrollbar-thumb{background:var(--line-strong);border:2px solid var(--soft);border-radius:2px}
+:not(html):not(body)::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+@supports (-moz-appearance:none){:not(html){scrollbar-width:thin;scrollbar-color:var(--line-strong) var(--soft)}}
 @media (min-width:1260px){body{padding-right:412px}}
 @media (max-width:1259px){
   #p-weights{display:none;inset:auto 0 0 0;right:0;top:auto;width:100%;max-height:88vh;border-radius:4px 4px 0 0;z-index:41}
@@ -178,7 +201,7 @@ tr.clickable{cursor:pointer}
 #savebar .wrow .btn:disabled{opacity:.4}
 .btn.tert{background:none;border-color:transparent;text-decoration:underline}
 .radar-wrap{}
-#radar{width:100%;height:auto;display:block;overflow:visible}
+#radar{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
 #radar .hd{touch-action:none}
 #radar text{font-family:var(--font);font-size:12px;fill:var(--ink)}
 #radar .gl{fill:none;stroke:var(--line)}
@@ -225,6 +248,18 @@ dialog h2{margin:0}
 .hero .sub .tag{display:block;font-size:17px;max-width:46ch;line-height:1.4}
 .hero .sub .stats{display:block;font-size:12.5px;opacity:.75;margin-top:6px}
 .hero .sub{color:var(--on-bg-muted);margin:0}
+@media (max-width:560px){
+  .controls .bt{display:none}
+  .controls #save{padding:0 10px}
+  .controls #save .ic{margin-right:0}
+}
+.controls{gap:6px 10px}
+.controls .ctl:not(.row3 .ctl){flex:0 0 auto}
+@media (max-width:760px){
+  .controls .row3{flex:1 1 0;gap:6px}
+  .controls .row3 .msel summary{min-width:0}
+  .controls .ctl label .help{display:none}
+}
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
 }
@@ -269,20 +304,24 @@ dialog h2{margin:0}
     <div class="ctl"><label for="sepsel">Min. gap <span class="help" tabindex="0" data-tip="Quality gap required between the incumbents of two neighbouring aliases. The four incumbents are chosen together to maximise the sum of scores under this constraint: an incumbent moves up or down if two aliases are too close. None = independent choices.">?</span></label>
       <select id="sepsel" aria-label="Minimum gap between aliases"></select></div>
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
-    <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
-    <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button><button class="btn tert" id="resetsaved" type="button">Reset to saved</button></div>
-    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
+    <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><div class="more" id="moresel"><button class="btn morebtn" id="moretog" type="button" aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+      <div class="menu" id="moremenu" role="menu" aria-label="More actions">
+        <button class="btn" type="button" role="menuitem" id="mimp" title="Import" aria-label="Import"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg><span class="bt">Import</span></button>
+        <button class="btn" type="button" role="menuitem" id="mexp" title="Export" aria-label="Export"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg><span class="bt">Export</span></button>
+        <hr>
+        <button class="btn tert" type="button" role="menuitem" id="resetsaved" title="Revert all to saved" aria-label="Revert all to saved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="bt">Revert all to saved</span></button>
+        <button class="btn danger" type="button" role="menuitem" id="resetall" title="Reset all weights" aria-label="Reset all weights"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span class="bt">Reset all weights</span></button>
+      </div></div><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
+    <div class="ctl"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
   </div>
-
-  <div class="tiles" id="tiles"></div>
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
     <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
-    <p class="lead">Choose a profile or a slot, then move the radar points or the sliders. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
-    <div class="ctl" style="margin-bottom:12px"><label for="wsel">Profile or slot to weight</label><select id="wsel"></select></div>
+    <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
+    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -310,10 +349,6 @@ dialog h2{margin:0}
           <button class="btn tert" id="wrevert" type="button" title="Back to the weights used by the last write to Hermes"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>Revert to saved</button>
         </div>
       <div class="sbtn row1">
-        <button class="btn" id="wimp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
-        <input type="file" id="cfgin" accept=".json,application/json" hidden>
-        <button class="btn" id="wexp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Export</button>
-        
         <span class="split">
           <button class="btn" id="wcopy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
           <details class="msel" id="cpsel"><summary id="cpsum" aria-label="Copy to…" title="Copy to…"></summary><div class="menu" id="cpmenu" role="group" aria-label="Copy these weights to"></div></details>
@@ -324,7 +359,9 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-map">
-    <div class="ph"><h2>Quality versus cost</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
+    <div class="ph"><h2>Profile</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
+    <div class="pbar"><select id="psel" aria-label="Profile"></select><button class="btn" id="pedit" type="button">Edit weights</button><span class="muted" id="pdesc"></span></div>
+    <div class="pinc" id="pinc"></div>
     <p class="lead">Each point is a model from the catalog. The bands are the aliases. The incumbents of the chosen profile are circled, with their alias.</p>
     <div style="display:flex;gap:6px;margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="btn" id="zin" type="button" aria-label="Zoom in">+</button><button class="btn" id="zout" type="button" aria-label="Zoom out">−</button><button class="btn" id="zreset" type="button">Reset zoom</button><span class="muted" style="font-size:12.5px">Ctrl + wheel to zoom, drag to pan, double-click to reset</span></div>
     <div id="scatter"><div class="tip" id="tip"></div></div>
@@ -332,7 +369,7 @@ dialog h2{margin:0}
   </section>
 
   <section class="panel" id="p-matrix">
-    <div class="ph"><h2>Incumbents by profile and alias</h2><span class="help" tabindex="0" data-tip="Each cell: the model that maximises the score S = α·Q + (1−α)·E in the alias pool, after quality floor, maximum loss of 10 points, tie-break rule and minimum gap between aliases. Click a row to highlight it and open it in the weight editor.">?</span></div>
+    <div class="ph"><h2>Incumbents by profile and alias</h2><span class="help" tabindex="0" data-tip="Each cell: the model that maximises the score S = α·Q + (1−α)·E in the alias pool, after quality floor, maximum loss of 10 points, tie-break rule and minimum gap between aliases. Click a row to choose that profile: it is highlighted and opened in the weight editor.">?</span></div>
     <p class="lead">Read by row: one profile. “Profile Q” is the quality weighted by the profile's axes (what is used to choose); “score” is the overall LLM-Stats score, identical for all profiles: a model with the best overall score can lose on profile Q. An ↑ or ↓ arrow marks an incumbent that the gap constraint between aliases moved up or down; hovering over it shows its unconstrained choice.</p>
     <div class="scroll"><table id="matrix"></table></div>
   </section>
@@ -366,7 +403,7 @@ dialog h2{margin:0}
           <tr><td><b>Vision</b></td><td>Vision</td><td>overall leaderboard</td><td>aligned; the <span class="mono">vision</span> slot puts its reasoning weight there by default</td></tr>
           <tr><td><b>Long context</b></td><td>Long Ctx</td><td>overall leaderboard</td><td>aligned</td></tr>
           <tr><td><b>Domains</b></td><td>Writing, Finance, Legal, Health</td><td>overall leaderboard</td><td>average of the aligned indices; few models have several</td></tr>
-          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: the $0.10 floor</td></tr>
+          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: the $<span class="k-floor"></span> floor</td></tr>
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
@@ -374,7 +411,7 @@ dialog h2{margin:0}
         <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Data snapshot: <span class="snapdate"></span>.</p>
         <p><b>Limitations.</b> Math, Search, Long Ctx, Finance, Legal and Health are missing for many models; Finance, Legal and Health are often almost identical for a given model, which may indicate a shared value (not verified). Scores published by the labs themselves depend on their evaluation choices (LLM Stats labels them). No validation on the real tasks of your profiles.</p>
         <p><b>Price, capabilities, context.</b> <span id="srcprice2"></span></p>
-        <p class="muted" style="font-size:12.5px">Sources: <a href="https://llm-stats.com" target="_blank" rel="noopener">llm-stats.com</a> · <a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">score methodology</a> · <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a> · <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></p>
+        <p class="muted" style="font-size:12.5px">Sources: <a href="https://llm-stats.com" target="_blank" rel="noopener">llm-stats.com</a> · <a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">score methodology</a> · <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a> · <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a> · <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a> (Anthropic, OpenAI, Mistral, Google, OpenCode)</p>
       </div>
     </details>
 
@@ -385,16 +422,16 @@ dialog h2{margin:0}
         <div class="formula">0  weights   (reasoning, human preference, agents, economy), sum = 1; α = 1 − economy
 1  Q_task  = Σ wᵢ·Qᵢ / Σ wᵢ      over the 7 quality axes available for the model
 2  C       = 0.75·input + 0.25·output                   $ per million tokens
-3  E       = 1 − log(C / 0.10) / log(60 / 0.10)           clamped between 0 and 1, fixed bounds
+3  E       = 1 − log(C / <span class="k-floor"></span>) / log(<span class="k-ceil"></span> / <span class="k-floor"></span>)           clamped between 0 and 1, fixed bounds
 4  S       = α·Q'/100 + (1 − α)·E           with Q' = Q × 100/60 (LLM-Stats scale, max 60)
-5  λ       = 100·(1 − α) / (α · 9.23 · 100/60)           Q points per price doubling
+5  λ       = 100·(1 − α) / (α · <span class="k-log2"></span> · 100/60)           Q points per price doubling
 6  max Σ S(alias)   subject to   Q(upper alias) − Q(lower alias) ≥ δ      δ = minimum gap between aliases</div>
         <p><b>Profile weights.</b> The original table gives three quality weights (S, P, A) and a separate α. They are brought down to eight shares summing to 1: reasoning, preference and agents keep their proportion multiplied by α, coding, vision, long context and domains are 0 by default, and economy is 1 − α. The default results are therefore close to those of the table. For the vision slot, the reasoning weight goes to the vision axis. Version 1 weight files (4 weights) are converted the same way. Auxiliary slots use their eight weights directly.</p>
         <p><b>Minimum gap between aliases.</b> The four incumbents of a profile are chosen together: the sum of their S scores is maximised under the constraint Q(upper alias) − Q(lower alias) ≥ δ for each pair of neighbouring aliases. If two incumbents are too close, the solution that maximises the sum moves one up or the other down. Among solutions within 0.01 of the maximum, the one with the fewest dominated incumbents is kept, then the largest sum of S, then the lowest actual cost. Solved exactly by dynamic programming on the chain frontier, deep, medium, small; if no combination satisfies δ, the independent choices are kept.</p>
         <p><b>Sufficient quality (auxiliary slots).</b> Each slot has a Q_suff level. The quality used in the calculation is min(Q, Q_suff): beyond Q_suff, a better model gains nothing, so the cheaper one wins. The displayed Q stays the real Q. Default values, picked by hand and not measured: 40 (≈ small) for title_generation, tts_audio_tags, profile_describer, monitor, web_extract, compression, triage_specifier, curator; 48 (≈ middle of medium) for vision, skills_hub, approval, mcp, kanban_decomposer, which require more reliability. Adjustable per slot in the editor.</p>
         <p><b>Dominance with tolerance.</b> A rules out B only if A is at least as good and as cheap, and the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise A and B are equivalent.</p>
-        <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback is an equivalent model from another publisher when one exists.</p>
-        <p><b>Free.</b> Effective cost = the $0.10 floor, whatever the list price of a paid twin.</p>
+        <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback chain starts with the same model at the other providers when they ask the very same prices (a different price, such as a promotion, makes it another offer), then an equivalent model from another publisher when one exists.</p>
+        <p><b>Free.</b> Effective cost = the $<span class="k-floor"></span> floor, whatever the list price of a paid twin.</p>
         <p><b>Aliases.</b> An alias is a quality band: a floor on the LLM-Stats score; a model takes the alias with the highest floor it reaches (the lowest alias takes everything below). By default: frontier from 58, deep from 50 to 57, medium from 40 to 49, small below 40, plus <span class="mono">free</span> (best free model). An alias T also accepts a model from the alias above whose cost does not exceed the 75th percentile of alias T, and a model from the alias below whose Q stays within 3 points of the floor.</p>
       </div>
     </details>
@@ -467,7 +504,8 @@ dialog h2{margin:0}
   <div id="toasts" aria-live="polite"></div>
   <p class="foot">Prices in dollars per million tokens, from the provider catalogs.<br>
   Data snapshot: <span class="snapdate"></span>.<br>
-  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.</p>
+  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.<br>
+  Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
 </div>
 
 <div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
@@ -481,16 +519,17 @@ const TORD = [], ORDER = [], FLOORS = {};
 let PROVS = ['nous'], ALLPROV = ['nous'], SNAP = null, M = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
 const specOf = id => AUX[id] || GENERIC_AUX;
 const sid = m => m.src+'|'+m.id;
-const PROVN = {nous:'Nous', openrouter:'OpenRouter'};
+let PINFO = {};
+const PROVN = new Proxy({}, {get: (_, k) => (PINFO[k] || {}).label || k});
 const provLabel = () => PROVS.map(k => PROVN[k] || k).join(' + ');
-const PROVSRC = {nous:'Public API of the Nous portal (<a href="https://inference-api.nousresearch.com/v1/models" target="_blank" rel="noopener">/v1/models</a>), prices in $ per million tokens; promos flagged.', openrouter:'OpenRouter API (<a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">/api/v1/models</a>): per-token prices converted to $ per million, tools and vision read from <span class="mono">supported_parameters</span> and <span class="mono">input_modalities</span>. The catalog can be read without an API key.'};
-/* ---------------- constants (identical to sim.py) ---------------- */
+const provSrc = k => { const i = PINFO[k] || {}; return esc(i.source || '') + ' (<a href="' + esc(i.url || '#') + '" target="_blank" rel="noopener">' + esc(i.url || '') + '</a>)'; };
 const TIERS = ORDER;
 const api = async (method, path, body) => {
   const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
   const j = await r.json(); if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
 };
 const lab = t => t[0].toUpperCase() + t.slice(1);
+const fbText = t => esc([...(t.twins || []).map(m => 'same model at ' + (PROVN[m.src] || m.src)), t.fb].filter(Boolean).join(' → '));
 let ALIASL = [], HASFREE = true;
 const aliasDefault = () => HASFREE && JSON.stringify(ALIASL.slice().sort((a,b) => a.floor-b.floor)) === JSON.stringify(DEFAULT_ALIASES);
 function syncLadder(){ const l = ALIASL.slice().sort((a,b) => a.floor-b.floor); TORD.length = 0; ORDER.length = 0; Object.keys(FLOORS).forEach(k => delete FLOORS[k]); l.forEach(a => { TORD.push(a.id); FLOORS[a.id] = a.floor; }); for(let i = l.length-1; i >= 0; i--) ORDER.push(l[i].id); }
@@ -503,7 +542,7 @@ function aliasChanged(){ syncLadder(); staticDone = false; fillSelects(); render
 const SEPS = ['0','2','3.5','5'];
 const KNOWN = () => CALIBRATED;
 const KDESC = {ada:'dev / infra',dewey:'classification',domo:'home automation / tools',hopper:'quality / tests',jan:'search',dieter:'UI/UX, design and visuals',default:'main chat'};
-let HP = [];                                // Hermes profiles detected by the CLI: [{name, description}]
+let HP = [];
 const profs = () => HP.length ? HP.map(p => p.name) : KNOWN();
 const pdesc = p => (HP.find(x => x.name === p) || {}).description || KDESC[p] || '';
 const cut = (t, n) => t.length > n ? t.slice(0, n-1) + '…' : t;
@@ -519,16 +558,15 @@ const AXD = ['Reasoning and Math indices: logic, maths, knowledge. Raw capabilit
  'Price weight. The higher it is, the more a cheap model is favoured over a better but more expensive one (α = 1 − economy).'];
 const AXS = ['Reas.','Pref.','Code','Agents','Vision','Long ctx','Domains','Econ.'];
 let SEPV = '3.5', PR = 'default', EDIT = {k:'p', id:'default'};
-const CUSTOM = {};                          // 'p:ada' -> [s,p,a,c]
-let AUXL = DEFAULT_AUX.slice();             // active auxiliary slots (auxiliary.<name> keys)
+const CUSTOM = {};
+let AUXL = DEFAULT_AUX.slice();
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fx = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function chips(m){ let h=PROVS.length > 1 ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
+function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
-/* ---------------- weights ---------------- */
 const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,0,0,.3] : [.2,.3,0,.2,0,0,0,.3,40]);
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
 const isCustom = (k,id) => !!CUSTOM[k+':'+id];
@@ -546,22 +584,16 @@ const auxRes = id => (SNAP && SNAP.aux[id]) || null;
 const lamP = id => (SNAP && SNAP.lam.p[id]) || 0;
 const lamA = id => (SNAP && SNAP.lam.a[id]) || 0;
 
-/* ---------------- controls ---------------- */
 function fillSelects(){
   if(!profs().length) return;
   if(!profs().includes(PR)) PR = profs()[0];
   if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
   const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
-  const sel = $('#psel'), ws = $('#wsel');
+  const sel = $('#psel');
   sel.replaceChildren(...profs().map(p => opt(p, p)));
-  const g1 = document.createElement('optgroup'), g2 = document.createElement('optgroup');
-  g1.label = 'Profiles'; g2.label = 'Auxiliary slots';
-  profs().forEach(p => g1.appendChild(opt('p:'+p, p)));
-  AUXL.forEach(a => g2.appendChild(opt('a:'+a, a)));
   if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
-  ws.replaceChildren(g1, g2);
   renderTargets();
-  sel.value = PR; ws.value = EDIT.k + ':' + EDIT.id;
+  sel.value = PR;
 }
 let TGT = null;
 function renderTargets(){
@@ -593,14 +625,18 @@ function renderProviders(){
     const row = (v, t) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = v; l.append(c, ' ' + t); menu.appendChild(l); return c; };
     row('*', 'All');
     all.forEach(k => row(k, PROVN[k] || k));
-    menu.onchange = e => {
+    menu.onchange = async e => {
       const v = e.target.value, on = e.target.checked;
-      const next = v === '*' ? (on ? all : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
+      if(on && v !== '*' && (PINFO[v] || {}).ready === false){
+        toast('Downloading ' + esc(PROVN[v]) + '…');
+        try{ PINFO = (await api('POST', '/api/refresh', {providers:[v]})).provider_info; }catch(err){ toast(esc(err.message), true); renderProviders(); return; }
+      }
+      const next = v === '*' ? (on ? all.filter(k => (PINFO[k] || {}).ready !== false) : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
       setProviders(next.length ? next : PROVS); renderAll();
     };
   }
-  menu.querySelectorAll('input').forEach(c => { c.checked = c.value === '*' ? PROVS.length === all.length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; });
-  $('#provsum').textContent = PROVS.length === all.length ? 'All (' + provLabel() + ')' : provLabel();
+  menu.querySelectorAll('input').forEach(c => { const ready = c.value === '*' || (PINFO[c.value] || {}).ready !== false; c.checked = c.value === '*' ? PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; c.parentElement.title = ready ? '' : 'No data yet: checking it downloads its catalog'; c.parentElement.style.opacity = ready ? '' : '.6'; });
+  $('#provsum').textContent = PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length ? 'All (' + provLabel() + ')' : provLabel();
 }
 function renderControls(){
   renderProviders();
@@ -611,28 +647,21 @@ function renderControls(){
   if(!renderControls.bound){
     renderControls.bound = true; fillSelects();
     sel.onchange = () => { PR = sel.value; EDIT = {k:'p', id:PR}; renderAll(); };
-    const ws = $('#wsel');
-    ws.onchange = () => { const [k,id] = ws.value.split(':'); EDIT = {k,id}; if(k === 'p') PR = id; renderAll(); };
+    $('#pedit').onclick = () => { EDIT = {k:'p', id:PR}; renderAll(); wOpen(true); };
     $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
     $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
   }
-  sel.value = PR; $('#wsel').value = EDIT.k+':'+EDIT.id;
+  sel.value = PR;
   $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
-/* ---------------- tiles ---------------- */
-function renderTiles(){
-  const n = ORDER.length, nc = Object.keys(CUSTOM).length;
-  const cost = id => ORDER.reduce((k,t) => { const x = profRes(id)[t]; return k + (x ? x.co : 0); }, 0);
-  const t = [
-    [fx(cost(PR),2)+' $', 'cumulative cost of the '+n+' incumbents, profile '+PR],
-    [SNAP.meta.n_scored+' / '+SNAP.meta.n_nous, 'scored models ('+provLabel()+')'+(nc ? ' · '+nc+' custom weight(s)' : '')]
-  ];
-  $('#tiles').innerHTML = t.map(x => `<div class="tile"><div class="big">${esc(x[0])}</div><div class="cap">${esc(x[1])}</div></div>`).join('');
+function renderProfile(){
+  const res = profRes(PR), tot = ORDER.reduce((k, t) => k + (res[t] ? res[t].co : 0), 0);
+  $('#pdesc').textContent = pdesc(PR);
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${fx(x.co,2)} $</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${fx(tot,2)} $</b><div class="muted">per million tokens</div></div>`;
 }
 
-/* ---------------- radar ---------------- */
-const RC = {cx:220, cy:190, k:118};    // k px per weight unit (0.8 = 105 px)
+const RC = {cx:220, cy:190, k:118};
 const UV = Array.from({length:ECO+1}, (_,i) => [Math.cos(-Math.PI/2+i*2*Math.PI/(ECO+1)), Math.sin(-Math.PI/2+i*2*Math.PI/(ECO+1))]);
 let dragI = -1;
 function radarPt(i, v){ return [RC.cx + UV[i][0]*v*RC.k, RC.cy + UV[i][1]*v*RC.k]; }
@@ -653,7 +682,6 @@ function renderEditor(light){
       if(['ArrowUp','ArrowRight'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]+st)); e.preventDefault(); }
       if(['ArrowDown','ArrowLeft'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]-st)); e.preventDefault(); } });
   });
-  // sliders
   const satHtml = k === 'a' ? `<div class="sl"><label for="slsat">Sufficient quality level</label><span class="mono" id="slsatv">${fx(w[SAT],0)}</span><input id="slsat" type="range" min="25" max="60" step="1" value="${Math.round(w[SAT])}"><p>LLM-Stats quality from which the task is well done. Beyond it, a better model gains nothing: the cheaper one wins. 40 ≈ small, 48 ≈ middle of medium.</p></div>` : '';
   const sbox = $('#sliders'), skey = k+':'+id;
   if(light && sbox.dataset.key === skey && $('#sl0')){
@@ -667,7 +695,6 @@ function renderEditor(light){
   }
   const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : lamA(id));
   $('#wkv').innerHTML = `<span>α = 1 − economy: <b>${fx(ald,2)}</b></span><span>λ: <b>${fx(lam,1)}</b> pts per price doubling</span><span>Quality: <b>${fx(1-w[ECO],2)}</b></span>${isCustom(k,id) ? '<span class="chip perso">custom</span>' : '<span class="chip">default</span>'}`;
-  // results
   let h = '';
   if(k === 'p'){
     const a = SNAP.edit.default, b = profRes(id);
@@ -679,17 +706,33 @@ function renderEditor(light){
   $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
-    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb ? ' · fallback '+esc(z.fb) : ''}</div>` : '–';
+    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb || (z.twins || []).length ? ' · fallback '+fbText(z) : ''}</div>` : '–';
     h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
   }
   $('#wres').innerHTML = h;
+  $('#wtitle').innerHTML = `<small>${k === 'p' ? 'Profile' : 'Auxiliary slot'}</small> ${esc(id)}`;
 }
 function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
-  // light render while dragging: everything except rebuilding the active sliders
   renderAll(fromSlider !== undefined);
+}
+let pinching = false;
+function bindPinch(svg, apply){
+  const P = new Map(); let d0 = 0;
+  const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
+  svg.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse') return; P.set(e.pointerId, [e.clientX, e.clientY]); pinching = P.size === 2; d0 = pinching ? dist() : 0; });
+  svg.addEventListener('pointermove', e => {
+    if(!P.has(e.pointerId)) return;
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    if(P.size !== 2) return;
+    const d = dist(), [a, b] = [...P.values()];
+    if(d0 && d) apply(d0/d, (a[0]+b[0])/2, (a[1]+b[1])/2);
+    d0 = d;
+  });
+  const end = e => { P.delete(e.pointerId); pinching = P.size === 2; d0 = 0; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 }
 (function bindRadarZoom(){
   const svg = $('#radar'), W = 440, H = 380;
@@ -701,11 +744,12 @@ function applyW(w, fromSlider){
   $('#rzout').onclick = () => zoom(1/.7);
   $('#rzreset').onclick = reset;
   svg.addEventListener('dblclick', e => { if(!e.target.closest('.hd')) reset(); });
+  bindPinch(svg, (f, x, y) => { const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(f, p.x, p.y); });
   svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(e.deltaY < 0 ? .8 : 1.25, p.x, p.y); }, {passive:false});
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0 || e.target.closest('.hd') || v[2] >= W) return;
     const s = v.slice(), k = s[2]/svg.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY;
-    const move = ev => set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
+    const move = ev => pinching ? up() : set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
@@ -723,7 +767,6 @@ function applyW(w, fromSlider){
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 })();
 
-/* ---------------- scatter plot ---------------- */
 function drawScatter(){
   const el = $('#scatter'); const W = Math.max(300, el.clientWidth); const H = Math.round(Math.max(340, Math.min(500, W*0.55)));
   const m = {l:42,r:12,t:10,b:36}; const {X0, X1, Y0, Y1} = ZV;
@@ -741,15 +784,15 @@ function drawScatter(){
   s += `<text transform="translate(11 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">LLM-Stats score</text>`;
   const srt = ms.slice().sort((a,b)=>a.ceff-b.ceff||b.score-a.score); let best=-1, pf=[];
   srt.forEach(d => { if(d.score>best){best=d.score; pf.push(d);} });
-  s += `<polyline clip-path="url(#zc)" fill="none" stroke="${cssv('--mark')}" stroke-width="1.5" stroke-dasharray="5 4" points="${pf.map(d=>x(Math.max(d.ceff,0.1))+','+y(d.score)).join(' ')}"/>`;
+  s += `<polyline clip-path="url(#zc)" fill="none" stroke="${cssv('--mark')}" stroke-width="1.5" stroke-dasharray="5 4" points="${pf.map(d=>x(d.ceff)+','+y(d.score)).join(' ')}"/>`;
   ms.forEach((d,i) => {
-    const px = x(Math.max(d.ceff,0.1)), py = y(d.score);
+    const px = x(d.ceff), py = y(d.score);
     if(px < m.l || px > W-m.r || py < m.t || py > H-m.b) return;
     if(d.free) s += `<path data-i="${i}" d="M${px} ${py-7}L${px+7} ${py}L${px} ${py+7}L${px-7} ${py}Z" fill="${cssv('--free')}" stroke="${cssv('--ink')}" stroke-width=".8"/>`;
     else s += `<circle data-i="${i}" cx="${px}" cy="${py}" r="4.6" fill="${col[d.tier]}" stroke="${cssv('--ink')}" stroke-width=".6" opacity=".92"/>`;
   });
   const seen = {}; ORDER.forEach(t => { const p = pk[t]; if(!p) return; (seen[sid(p.m)] = seen[sid(p.m)] || {m:p.m, t:[]}).t.push(t); });
-  const items = Object.values(seen).map(o => ({d:o.m, t:o.t, px:x(Math.max(o.m.ceff,0.1)), py:y(o.m.score)})).filter(o => o.px >= m.l && o.px <= W-m.r && o.py >= m.t && o.py <= H-m.b).sort((a,b)=>a.py-b.py);
+  const items = Object.values(seen).map(o => ({d:o.m, t:o.t, px:x(o.m.ceff), py:y(o.m.score)})).filter(o => o.px >= m.l && o.px <= W-m.r && o.py >= m.t && o.py <= H-m.b).sort((a,b)=>a.py-b.py);
   let lastY = -99;
   items.forEach(o => {
     s += `<circle cx="${o.px}" cy="${o.py}" r="${o.d.free?11:9.5}" fill="none" stroke="${cssv('--mark')}" stroke-width="2.2"/>`;
@@ -791,10 +834,11 @@ function bindZoom(el, W, H, m){
   const svg = el.querySelector('svg');
   svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [cx, cy] = frac(e); zoomBy(e.deltaY < 0 ? .8 : 1.25, cx, cy); }, {passive:false});
   svg.addEventListener('dblclick', zreset);
+  bindPinch(svg, (f, x, y) => { const [cx, cy] = frac({clientX: x, clientY: y}); zoomBy(f, cx, cy); });
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0) return;
     const s = Object.assign({}, ZV), [ax, ay] = frac(e), lx0 = Math.log(s.X0), lx1 = Math.log(s.X1);
-    const move = ev => { const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
+    const move = ev => { if(pinching) return up(); const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
@@ -803,7 +847,6 @@ $('#zin').onclick = () => zoomBy(.7);
 $('#zout').onclick = () => zoomBy(1/.7);
 $('#zreset').onclick = zreset;
 
-/* ---------------- matrix ---------------- */
 function renderMatrix(){
   let h = '<tr><th>Profile</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
   profs().forEach(p => {
@@ -812,16 +855,14 @@ function renderMatrix(){
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
-      const dupe = (t === TORD[0] && TORD[1] && r[TORD[1]] && sid(r[TORD[1]].m) === sid(x.m));
-      h += `<td class="cell ${dupe?'dupe':''}"><b>${esc(x.m.name)}</b>${chips(x.m)}${dupe?' <span class="chip">= '+esc(TORD[1])+'</span>':''}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.co,2)} $</small></td>`;
+      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.co,2)} $</small></td>`;
     });
     h += '</tr>';
   });
   const tb = $('#matrix'); tb.innerHTML = h;
   tb.querySelectorAll('tr[data-p]').forEach(r => r.onclick = () => { PR = r.dataset.p; EDIT = {k:'p', id:PR}; renderAll(); if(narrow()) wOpen(true); });
-}
+  }
 
-/* ---------------- auxiliary ---------------- */
 function renderAux(){
   const mx = 20;
   let h = '<tr><th>Slot</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Eff. cost</th><th>Fallback</th><th></th></tr>';
@@ -829,11 +870,11 @@ function renderAux(){
     const t = auxRes(k), w = getW('a',k), lam = lamA(k);
     h += `<tr class="clickable ${EDIT.k==='a' && EDIT.id===k ? 'sel' : ''}" data-a="${k}"><td><b>${esc(k)}</b>${isCustom('a',k) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
       <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
-      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? fx(t.co,2)+' $' : '–'}</td><td class="muted">${t && t.fb ? esc(t.fb) : '–'}</td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? fx(t.co,2)+' $' : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
-  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="slot key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"></td><td colspan="6"><button class="btn" id="auxaddbtn" type="button">Add</button> <span id="auxmsg" class="muted" style="font-size:12.5px"></span></td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"><datalist id="auxpre"></datalist><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
   $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
     if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
@@ -851,7 +892,6 @@ function renderAux(){
 }
 
 
-/* ---------------- aliases ---------------- */
 function bindModalX(modal, onClose){
   let x = modal.querySelector('.modal-x');
   if(!x){ x = document.createElement('button'); x.className = 'btn wclose delx modal-x'; x.type = 'button'; x.setAttribute('aria-label','Close'); x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>'; (modal.querySelector('.modal-card')||modal).appendChild(x); }
@@ -887,16 +927,15 @@ function renderAlias(){
 }
 
 
-/* ---------------- method ---------------- */
 function renderMethod(){
   const L = SNAP.meta.log, tot = SNAP.meta.n_nous;
   const LAB = {'no score':'Unscored','aliases/batch merged':'Aliases and batches merged','embeddings excluded':'Embeddings excluded','region/TEE variant merged':'Region, TEE or suffix variants','duplicate (same model)':'Duplicates'};
   const COL = [cssv('--muted'), cssv('--t-medium'), cssv('--t-small'), cssv('--t-deep'), cssv('--t-frontier')];
   const seg = [['Kept',SNAP.meta.n_scored,cssv('--mark')]].concat(Object.entries(L).map(([k,v],i) => [LAB[k] || k, v, COL[i % COL.length]]));
-  const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + PROVSRC[k]).join('<br>');
+  const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
   $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
   $('#nousnote').hidden = !PROVS.includes('nous');
-  $('#modsum').textContent = 'The ' + SNAP.meta.n_scored + ' scored models';
+  $('#modsum').textContent = 'The ' + new Set(M.map(m => m.name + '|' + m.free + '|' + m.pin + '|' + m.pout)).size + ' scored models';
   $('#noscore').textContent = (L['no score'] || 0) + ' entries (' + provLabel() + ") have no score (models too recent or missing from the LLM-Stats extract): they cannot be incumbents.";
   $('#funnel').innerHTML = seg.map(s=>`<span style="width:${s[1]/tot*100}%;background:${s[2]}" title="${s[0]} : ${s[1]}"></span>`).join('');
   $('#funnelleg').innerHTML = seg.map(s=>`<span><span class="dot" style="background:${s[2]}"></span>${s[0]} <span class="mono">${s[1]}</span></span>`).join('');
@@ -904,15 +943,19 @@ function renderMethod(){
 let sortK='score', sortD=-1, q='';
 function renderModels(){
   const cols = [['name','Model'],['prov','Publisher'],['tier','Alias'],['score','Score'],['pin','Input $'],['pout','Output $'],['ceff','Eff. cost $'],['tools','Tools'],['vision','Vision'],['ctx','Context']];
-  let rows = M.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  const by = new Map();
+  M.forEach(m => { const k = m.name + '|' + m.free + '|' + m.pin.toFixed(6) + '|' + m.pout.toFixed(6), g = by.get(k); if(!g) by.set(k, [m]); else g.push(m); });
+  let rows = [...by.values()].map(g => { g.sort((a, b) => a.ceff - b.ceff || (a.id < b.id ? -1 : 1)); return {...g[0], others: g.slice(1)}; });
+  const offers = {}; rows.forEach(m => { const k = m.name + '|' + m.free; offers[k] = (offers[k] || 0) + 1; });
+  rows = rows.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  const also = m => m.others.length ? '<div class="muted" style="font-size:11.5px">also at ' + m.others.map(o => esc(PROVN[o.src] || o.src)).join(' · ') + '</div>' : '';
   rows.sort((a,b) => { const x=a[sortK], y=b[sortK]; return (typeof x==='string'? x.localeCompare(y) : (x>y)-(x<y)) * sortD; });
   $('#mtab').innerHTML = '<tr>' + cols.map(c=>`<th data-k="${c[0]}" tabindex="0" aria-sort="${c[0]===sortK?(sortD<0?'descending':'ascending'):'none'}">${c[1]}${c[0]===sortK?(sortD<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>' +
-   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
+   rows.map(m=>`<tr><td>${esc(m.name)}${chips(m, offers[m.name + '|' + m.free] < 2)}${also(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
   $('#mtab').querySelectorAll('th[data-k]').forEach(th => { const go=()=>{ const k=th.dataset.k; if(sortK===k) sortD*=-1; else {sortK=k; sortD=(k==='name'||k==='prov'||k==='tier')?1:-1;} renderModels(); }; th.onclick=go; th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}; });
 }
 $('#msearch').addEventListener('input', e => { q = e.target.value.toLowerCase(); renderModels(); });
 
-/* ---------------- persistence and configuration file ---------------- */
 let saveTimer = 0, lastSaved = null;
 function saveState(){
   if(!SNAP) return;
@@ -936,8 +979,8 @@ const cfgMsg = (t, bad) => { for(const m of [$('#dlgst'), $('#savest')]){ m.text
 async function importText(t){
   try{
     let o = JSON.parse(t);
-    if(o && o.config && o.selection) o = o.config;                                   // live.json from the CLI
-    if(o && o.hermes_profiles && !('profiles' in o) && !('aux' in o) && !('delta' in o)){   // `profiles` file: merge, weights untouched
+    if(o && o.config && o.selection) o = o.config;
+    if(o && o.hermes_profiles && !('profiles' in o) && !('aux' in o) && !('delta' in o)){
       HP = o.hermes_profiles.map(p => ({name:String(p.name), description:String(p.description || '').slice(0,300)}));
       const ax = Array.isArray(o.hermes_aux) ? [...new Set(o.hermes_aux.filter(k => typeof k === 'string' && ANAME.test(k)))] : null;
       if(ax && ax.length){ AUXL = ax; Object.keys(CUSTOM).filter(k => k[0] === 'a' && !ax.includes(k.slice(2))).forEach(k => delete CUSTOM[k]); }
@@ -948,7 +991,7 @@ async function importText(t){
   catch(e){ cfgMsg('Refused: '+e.message, true); }
 }
 $('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => cfgMsg('Copied.'), () => cfgMsg('Copy refused by the browser.', true));
-$('#wexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('#mexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
 const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
@@ -1021,8 +1064,21 @@ function renderCopyTargets(){
   const h = document.createElement('div'); h.className = 'muted'; h.style.cssText = 'font-size:12px;padding:4px 10px'; h.textContent = 'Copy ' + EDIT.id + ' weights to';
   $('#cpmenu').replaceChildren(h, ...rows, go);
 }
-$('#wimp').onclick = () => $('#cfgin').click();
+$('#mimp').onclick = () => $('#cfgin').click();
+const moreBox = $('#moresel'), moreSet = o => { moreBox.classList.toggle('open', o); $('#moretog').setAttribute('aria-expanded', o); };
+$('#moretog').onclick = () => moreSet(!moreBox.classList.contains('open'));
+$('#moremenu').onclick = e => { if(e.target.closest('button')) moreSet(false); };
+document.addEventListener('click', e => { if(!moreBox.contains(e.target)) moreSet(false); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && moreBox.classList.contains('open')){ moreSet(false); $('#moretog').focus(); } });
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
+document.addEventListener('pointerover', e => placeTip(e.target.closest && e.target.closest('.help')));
+document.addEventListener('focusin', e => placeTip(e.target.closest && e.target.closest('.help')));
+function placeTip(h){
+  if(!h) return;
+  const r = h.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
+  h.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
+  h.style.setProperty('--ty', (r.bottom + 6) + 'px');
+}
 const wp = $('#p-weights'), wsc = $('#wscrim');
 const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); };
 $('#wclose').onclick = () => wOpen(false); wsc.onclick = () => wOpen(false);
@@ -1040,7 +1096,7 @@ async function refresh(){
     const b = await api('POST', '/api/bundle', {providers:PROVS, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
     if(!b.models){ b.models = SNAP.models; }
     SNAP = b; M = b.models; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
-    const hyd = x => { if(x) x.m = M[x.mi]; };
+    const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
     Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd);
     if(b.edit.default && b.edit.default.mi !== undefined) hyd(b.edit.default); else Object.values(b.edit.default || {}).forEach(hyd);
     paint(light);
@@ -1057,20 +1113,28 @@ function paint(light){
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
-  renderControls(); renderTiles(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
+  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
+}
+let COSTK = {cost_floor: 0.10, cost_ceil: 60};
+function fillConstants(){
+  const f = {'k-floor': fx(COSTK.cost_floor, 2), 'k-ceil': fx(COSTK.cost_ceil, 0), 'k-log2': fx(Math.log2(COSTK.cost_ceil / COSTK.cost_floor), 2)};
+  for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
 }
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
-    ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
+    PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
     AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
+    COSTK = st.constants; fillConstants();
     syncLadder();
+    const dp = (st.hermes.providers || []).filter(k => (PINFO[k] || {}).ready); if(dp.length) setProviders(dp);
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
+    if(st.hermes.profiles.length){ HP = st.hermes.profiles; fillSelects(); }
     try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
     renderAll();
-  }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>python roster.py serve</code>.</p>'); }
+  }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>uv run roster serve</code>.</p>'); }
 })();
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawScatter, 120); });
 </script>

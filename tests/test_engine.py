@@ -1,0 +1,34 @@
+"""Fallback choice of the auxiliary slots: twins (same model, same prices, other provider) first, then a model of the opposite kind from another publisher."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
+import store, support
+support.use_fixture_data()
+from engine import DEFAULT_AUX, Engine
+
+eng = Engine(store.merged_data(['nous', 'openrouter']))
+res = eng.run_selection({'version': 2})
+byid = {m['id']: m for m in eng.M}
+checked = flipped = 0
+for slot, r in res['auxiliary'].items():
+    if not (r and r['fallback_id']): continue
+    top, fb = byid[r['id']], byid[r['fallback_id']]
+    assert top['prov'] != fb['prov'], slot
+    checked += 1
+    flipped += top['free'] != fb['free']
+    if top['free']: assert not fb['free'], (slot, r['id'], r['fallback_id'])
+assert checked and flipped, (checked, flipped)
+
+d = store.merged_data(['nous', 'openrouter'])
+inc = res['auxiliary']['vision']; base = next(m for m in d['models'] if m['id'] == inc['id'] and m['src'] == inc['src'])
+clone = lambda **k: {**base, **k}
+twin, promo, other_kind, same_src = clone(src='twin-a'), clone(src='twin-b', pin=base['pin'] + 0.5, ceff=base['ceff'] + 0.4), clone(src='twin-c', free=not base['free']), clone(id='alt-id')
+e2 = Engine({**d, 'models': d['models'] + [twin, promo, same_src]})
+e3 = Engine({**d, 'models': d['models'] + [twin, other_kind]})
+assert [t['src'] for t in e3.twins(next(m for m in e3.M if m['id'] == base['id'] and m['src'] == base['src'])) if t['src'].startswith('twin')] == ['twin-a']
+tw = e2.twins(next(m for m in e2.M if m['id'] == base['id'] and m['src'] == base['src']))
+assert [(t['src'], t['free']) for t in tw if t['src'].startswith('twin')] == [('twin-a', base['free'])], tw
+assert all(t['src'] != base['src'] for t in tw)
+r2 = e2.run_selection({'version': 2})['auxiliary']['vision']
+assert r2['name'] == inc['name'] and r2['chain'][0]['src'] == 'twin-a' and r2['chain'][-1]['id'] == r2['fallback_id'] and all(c['src'] != 'twin-b' for c in r2['chain']), r2
+print('ok engine')

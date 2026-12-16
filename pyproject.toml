@@ -1,0 +1,18 @@
+[project]
+name = "hermes-roster"
+version = "0.1.0"
+description = "Picks the best model per Hermes profile, alias and auxiliary slot: quality against price."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["ruamel.yaml"]
+
+[project.scripts]
+roster = "roster:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["roster", "engine", "catalog", "providers", "store", "hermes", "server"]

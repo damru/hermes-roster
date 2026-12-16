@@ -21,8 +21,8 @@ Each index is first rescaled to the mean and standard deviation of the overall s
 ## Price: the eighth weight
 
 - Effective cost `C = 0.75·input + 0.25·output` ($ per million tokens; the 0.75 is the input share, adjustable per slot).
-- Free models: the $0.10 floor, whatever the list price of their paid twin.
-- Price score `E = 1 − log(C / 0.10) / log(600)`, clamped to [0, 1].
+- Free models: cost equal to the floor, whatever the list price of their paid twin.
+- Price score `E = 1 − log(C / floor) / log(ceiling / floor)`, clamped to [0, 1], with floor $0.10 and ceiling $60 (served by `GET /api/state` as `cost_floor` and `cost_ceil`).
 
 ## The blended score
 
@@ -42,7 +42,7 @@ For a profile, the incumbents of all aliases are chosen **together** to maximise
 
 ## Auxiliary slots
 
-Each slot has its own weights and a **sufficient quality** `sat`: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins. Each slot also gets a **fallback**: an equivalent model from another publisher when one exists. The `sat` defaults are hand-picked, not measured.
+Each slot has its own weights and a **sufficient quality** `sat`: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins. Each slot gets a **fallback chain**. First come the **twins** of the incumbent: the same model (free and paid are kept apart) at the other enabled providers, only when their prices are exactly the same (a promotion or any other price difference makes it another offer, not a fallback). Then a **fallback** from another publisher: a paid model when the incumbent is free and a free one when it is paid, so a quota or credit limit on one side does not leave the slot without a model. When no model of the opposite kind is eligible (for example `approval` and `mcp` never use free models), it is an equivalent model from another publisher. The `sat` defaults are hand-picked, not measured.
 
 ## Equivalence
 
@@ -52,8 +52,8 @@ Model A rules out B only if A is at least as good and as cheap, and either the q
 
 | File | Content |
 |---|---|
-| `data/llmstats.txt` | LLM Stats scores, 13 columns: `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health`. Input of `refresh`. |
-| `data/data.json`, `data/data-openrouter.json` | Built data: scored models with price, capabilities, context length, plus the build date. |
+| `data/llmstats.txt` | LLM Stats scores you provide, not versioned, 13 columns: `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health`. Input of `refresh`. |
+| `data/data-<provider>.json` (`data-nous.json`, `data-openrouter.json`) | Built data, not versioned: scored models with price, capabilities, context length, plus the build date. |
 | `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
 
 Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. Scores are **not** fetched automatically; replace `llmstats.txt` and run `refresh`.
@@ -68,4 +68,4 @@ Calculations read only `data*.json`: after `refresh`, reload the page to see the
 
 ## Credits
 
-Scores: [LLM Stats](https://llm-stats.com), methodology at <https://llm-stats.com/methodology/llm-stats-score>. Prices: the Nous portal and the OpenRouter API.
+Scores: [LLM Stats](https://llm-stats.com), methodology at <https://llm-stats.com/methodology/llm-stats-score>. Prices: the Nous portal and the OpenRouter API; for Anthropic, OpenAI, Mistral, Google and OpenCode, the [models.dev](https://models.dev) catalog.

@@ -1,8 +1,10 @@
 """Selection engine: weighted quality, cost, aliases, auxiliary slots."""
 import math
+from collections import defaultdict
 
 CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
            NOTABLE=math.sqrt(2)*2.5, TOL=1.25)
+COST_FLOOR, COST_CEIL = 0.10, 60.0
 TORD = []
 ORDER = []
 DEFAULT_ALIASES = [('small', 25), ('medium', 40), ('deep', 50), ('frontier', 58)]
@@ -16,6 +18,36 @@ ANAME = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
 DEFAULT_AUX = ['vision', 'compression', 'skills_hub', 'approval', 'review', 'mcp', 'title_generation', 'memory_query_rewrite', 'tts_audio_tags', 'triage_specifier',
                'kanban_decomposer', 'profile_describer', 'goal_judge', 'curator', 'monitor', 'background_review', 'moa_reference', 'moa_aggregator']
 GENERIC_AUX = [.2, .3, .2, .3, .75, 25, 40]
+PROFILE_SPECS = {
+    'ada': [0.6, 0.1, 0.2, 0.7],
+    'dewey': [0.5, 0.3, 0.1, 0.6],
+    'domo': [0.1, 0.2, 0.5, 0.55],
+    'hopper': [0.4, 0.2, 0.3, 0.7],
+    'jan': [0.2, 0.6, 0.1, 0.65],
+    'dieter': [0.2, 0.4, 0.2, 0.55],
+    'default': [0.1, 0.6, 0.2, 0.7],
+}
+AUX_SPECS = {
+    'vision': [0.6, 0.1, 0.1, 0.2, 0.75, 25, 48],
+    'web_extract': [0.3, 0.3, 0.3, 0.1, 0.95, 25, 40],
+    'compression': [0.5, 0, 0.1, 0.4, 0.95, 25, 40],
+    'skills_hub': [0.1, 0.2, 0.5, 0.2, 0.75, 25, 48],
+    'approval': [0.2, 0.4, 0.1, 0.3, 0.75, 40, 48],
+    'mcp': [0, 0.2, 0.6, 0.2, 0.75, 40, 48],
+    'title_generation': [0, 0.5, 0, 0.5, 0.6, 25, 40],
+    'tts_audio_tags': [0.1, 0.4, 0, 0.5, 0.6, 25, 40],
+    'triage_specifier': [0.4, 0.3, 0.1, 0.2, 0.75, 25, 40],
+    'kanban_decomposer': [0.1, 0.2, 0.5, 0.2, 0.75, 25, 48],
+    'profile_describer': [0, 0.4, 0, 0.6, 0.6, 25, 40],
+    'curator': [0.4, 0.4, 0, 0.2, 0.75, 25, 40],
+    'monitor': [0, 0.2, 0.2, 0.6, 0.75, 25, 40],
+    'review': [0.5, 0.2, 0.2, 0.1, 0.75, 40, 52],
+    'memory_query_rewrite': [0, 0.4, 0, 0.6, 0.6, 25, 40],
+    'goal_judge': [0.4, 0.3, 0.1, 0.2, 0.75, 40, 48],
+    'background_review': [0.2, 0.2, 0.3, 0.3, 0.95, 40, 48],
+    'moa_reference': [0.5, 0.3, 0.1, 0.1, 0.75, 40, 52],
+    'moa_aggregator': [0.5, 0.2, 0.2, 0.1, 0.75, 50, 56],
+}
 
 
 def legacy_w(w, vis):
@@ -29,7 +61,9 @@ def rd4(x): return math.floor(x*1e4 + 0.5)/1e4
 
 class Engine:
     def __init__(self, data):
-        self.PW, self.AUX, self.M = dict(data['prof']), data['auxspec'], [dict(m) for m in data['models']]
+        self.PW, self.AUX, self.M = {k: list(v) for k, v in PROFILE_SPECS.items()}, AUX_SPECS, [dict(m) for m in data['models']]
+        self.by_offer = defaultdict(list)
+        for m in self.M: self.by_offer[(m['name'], m['free'])].append(m)
         self.set_aliases(DEFAULT_ALIASES)
 
     def set_aliases(self, pairs):
@@ -46,7 +80,6 @@ class Engine:
             cs = sorted(self.ceff(m, .75) for m in self.M if m['tier'] == t)
             self.P75[t] = cs[math.floor(.75*(len(cs)-1))] if cs else None
 
-    # ---- briques ----
     @staticmethod
     def qtask(m, w):
         num = den = 0
@@ -57,14 +90,14 @@ class Engine:
 
     @staticmethod
     def ceff(m, r):
-        if m['free']: return 0.10
-        return max(r*m['pin'] + (1-r)*m['pout'], 0.10)
+        if m['free']: return COST_FLOOR
+        return max(r*m['pin'] + (1-r)*m['pout'], COST_FLOOR)
 
     @staticmethod
     def rawc(m, r): return 0 if m['free'] else r*m['pin'] + (1-r)*m['pout']
 
     @staticmethod
-    def ef(c): return max(0, min(1, 1 - math.log(c/0.10)/math.log(600)))
+    def ef(c): return max(0, min(1, 1 - math.log(c/COST_FLOOR)/math.log(COST_CEIL/COST_FLOOR)))
 
     @staticmethod
     def dominated(e, ev):
@@ -134,10 +167,9 @@ class Engine:
         def dom_count(c):
             return sum(1 for i, e in enumerate(c) if any(o is not e and o['q'] >= e['q'] and o['raw'] <= e['raw']
                                                          and (o['q'] > e['q'] or o['raw'] < e['raw']) for o in evs[ORDER[i]]))
-        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))  # min() keeps the first of equal candidates, like the JS
+        best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))
         return dict(zip(ORDER, best))
 
-    # ---- calculs ----
     def compute_profile(self, w, sep):
         qw, al = w[:NQ], 1 - w[ECO]
         evs = {t: self.evaluate(self.tier_pool(t, qw), lambda m: self.qtask(m, qw), al, .75) for t in ORDER}
@@ -165,20 +197,28 @@ class Engine:
             if slot == 'compression' and m['ctx'] < 128000: return False
             if slot in ('approval', 'mcp') and m['free']: return False
             return True
-        ev = self.evaluate([m for m in self.M if ok(m)], lambda m: self.qtask(m, qw), al, r, w[SAT])
+        pool = [m for m in self.M if ok(m)]
+        score = lambda ms: self.evaluate(ms, lambda m: self.qtask(m, qw), al, r, w[SAT])
+        ev = score(pool)
         if not ev: return None
         top = ev[0]; plat = self.plateau(top, ev)
-        fb = next((e for e in plat if e['m']['prov'] != top['m']['prov']), None) or next((e for e in ev[1:] if e['m']['prov'] != top['m']['prov']), None)
-        return dict(m=top['m'], q=top['qr'], co=top['co'], fb=fb['m']['name'] if fb else None, fb_id=fb['m']['id'] if fb else None, fb_src=fb['m'].get('src') if fb else None)
+        flipped = score([m for m in pool if m['free'] != top['m']['free'] and m['prov'] != top['m']['prov']])
+        other = lambda e: e['m']['prov'] != top['m']['prov']
+        fb = (flipped[0] if flipped else None) or next((e for e in plat if other(e)), None) or next((e for e in ev[1:] if other(e)), None)
+        return dict(m=top['m'], q=top['qr'], co=top['co'], twins=[t for t in self.twins(top['m']) if ok(t)], fb=fb['m']['name'] if fb else None, fb_id=fb['m']['id'] if fb else None, fb_src=fb['m'].get('src') if fb else None)
+
+    def twins(self, m):
+        """The same model (same name, free or paid) at another provider for the very same prices, in data order. A different price (promotion, tier) makes it another offer, not a twin."""
+        price = lambda x: (round(x['pin'], 6), round(x['pout'], 6))
+        return [t for t in self.by_offer[(m['name'], m['free'])] if t is not m and t.get('src') != m.get('src') and price(t) == price(m)]
 
     def spec_of(self, id): return self.AUX.get(id, GENERIC_AUX)
 
     @staticmethod
     def lam_of(al):
         """Quality points accepted in exchange for a price doubling, for the quality share al = 1 - economy."""
-        return 100*(1-al)/(al*math.log2(600)*CFG['QS'])
+        return 100*(1-al)/(al*math.log2(COST_CEIL/COST_FLOOR)*CFG['QS'])
 
-    # ---- poids ----
     def add_profiles(self, names):
         """Uncalibrated Hermes profile: gets the weights of the "default" profile."""
         for n in names:
@@ -272,5 +312,6 @@ class Engine:
             if has_free: out['profiles'][id]['free'] = self.best_free(W('p', id))
         for id in aux_list:
             r = self.compute_aux(id, W('a', id))
-            out['auxiliary'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src']) if r else None
+            out['auxiliary'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src'],
+                chain=[dict(id=t['id'], src=t.get('src'), name=t['name']) for t in r['twins']] + ([dict(id=r['fb_id'], src=r['fb_src'], name=r['fb'])] if r['fb_id'] else [])) if r else None
         return out

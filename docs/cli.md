@@ -1,41 +1,41 @@
 # Command line
 
-```powershell
-python src/roster.py <command> [options]
+```bash
+uv run roster <command> [options]
 ```
 
-Python 3, standard library only. File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
+Run from a clone of the repository: `uv run` creates the environment and installs `ruamel.yaml` on the first call. Plain Python works too: `python -m pip install ruamel.yaml`, then use `python src/roster.py <command>` wherever this page says `uv run roster <command>`. Without `ruamel.yaml` everything runs, but writes into Hermes use one `hermes config set` per setting and the preview cannot show the current values (see `update`). File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
 
 ## select: compute and print
 
-```powershell
-python src/roster.py select                    # JSON
-python src/roster.py select --format hermes    # config.yaml-style snippet
+```bash
+uv run roster select                    # JSON
+uv run roster select --format hermes    # config.yaml-style snippet
 ```
 
 Writes nothing.
 
 | Option | Meaning |
 |---|---|
-| `--weights FILE` | Weights file. |
-| `--data FILE` | Data file (default: `data/data.json` for Nous, `data/data-<provider>.json` otherwise). |
-| `--provider P` | `nous`, `openrouter` or `all`; repeatable. Default: the `providers` of the weights file, else `nous`. |
+| `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), `data/roster-weights.json` if none is found. |
+| `--data FILE` | Data file (default: `data/data-<provider>.json`). |
+| `--providers A,B,C` | Comma-separated list of `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go`, or `all` (those whose data file exists). Default: the `providers` of the weights file, else the providers of the Hermes config that have a data file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
 | `--format` | `json` or `hermes`. |
 
 ## update: save, and optionally write to Hermes
 
-```powershell
-python src/roster.py update                                        # writes live.json only
-python src/roster.py update --apply --dry-run --profile default    # preview
-python src/roster.py update --apply --profile default --profile ada
-python src/roster.py update --apply --all                          # every detected profile
+```bash
+uv run roster update                                        # writes live.json only
+uv run roster update --apply --dry-run --profile default    # preview
+uv run roster update --apply --profile default --profile ada
+uv run roster update --apply --all                          # every detected profile
 ```
 
 Two levels:
 
 - **live** (default): writes `live.json` (weights and selection). Does not touch Hermes.
-- **permanent** (`--apply`): also writes into Hermes via `hermes config set`, only if the `hermes` CLI is found. Each `config.yaml` is backed up first. `--dry-run` prints the changes without writing.
+- **permanent** (`--apply`): also writes into Hermes, only if the `hermes` CLI is found. Each `config.yaml` is backed up first. `--dry-run` prints the changes without writing.
 
 | Option | Meaning |
 |---|---|
@@ -47,61 +47,70 @@ Two levels:
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
 
-Also accepts `--weights`, `--data`, `--provider`, `--delta` as in `select`.
+Also accepts `--weights`, `--data`, `--providers`, `--delta` as in `select`.
 
-How it is written: for each profile, one process started with Hermes's own Python (`<Hermes root>/hermes-agent/venv`) applies every setting with Hermes's config functions and saves `config.yaml` once, atomically. If that fails (other install layout, Hermes version change), nothing was written and Roster falls back to one `hermes config set` per setting (about a second each). Profiles are written in parallel.
+How it is written: the current values are read from each `config.yaml`, and only the settings that differ are written; a profile with no difference is neither backed up nor touched. With `ruamel.yaml` installed, each profile's `config.yaml` is edited in place (comments and order kept), atomically, and checked by reading it back; profiles are written in parallel. Without it, or when a setting cannot be written that way, Roster falls back to one `hermes config set` per setting (about a second each) and every setting counts as changed, since the current values cannot be read.
 
 What gets written, per profile:
 
 - `model_aliases.<alias>.model` and `.provider`
-- `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (one fallback model from another vendor, with its provider)
+- `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (the same model at the other enabled providers when they ask the very same prices, then one fallback model from another vendor, with its provider; free incumbent: paid fallback, paid incumbent: free fallback when one is eligible)
 
-A removed alias is not deleted from Hermes. A profile Hermes Roster has no weights for starts from the default profile's weights.
+A removed alias is not deleted from Hermes by `update`; use `remove`. A profile Hermes Roster has no weights for starts from the default profile's weights.
 
 ## revert: undo weight changes
 
-```powershell
-python src/roster.py revert                              # everything
-python src/roster.py revert --profile ada --slot vision  # only these
+```bash
+uv run roster revert                              # everything
+uv run roster revert --profile ada --slot vision  # only these
 ```
 
-Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `data/roster-weights.saved.json`. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
+Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `roster-weights.saved.json`, next to the weights file. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, not aliases or slots lists. Exit code 3 if nothing was ever written. In the page: **Revert to saved** in the Weights section, for the selected entity.
+
+## remove: delete an alias or a slot from Hermes
+
+```bash
+uv run roster remove alias tiny --all
+uv run roster remove aux monitor --profile ada
+```
+
+Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page calls the same code when you delete an alias or slot and confirm.
 
 ## profiles: detect Hermes profiles
 
-```powershell
-python src/roster.py profiles --out hermes-profiles.json
+```bash
+uv run roster profiles --out hermes-profiles.json
 ```
 
 Reads `<Hermes root>/profiles/*` and the default profile. Description = `description:` in `profile.yaml`, else the first paragraph of `SOUL.md`. Import the file in the page (**Import**) to make its profile list Hermes's.
 
 ## refresh: rebuild the model data
 
-```powershell
-python src/roster.py refresh                      # every provider
-python src/roster.py refresh --provider openrouter
+```bash
+uv run roster refresh                      # every provider
+uv run roster refresh --providers openrouter
 ```
 
-Rebuilds `data/data*.json` from the provider catalog and `data/llmstats.txt`, and stamps the date shown by the page.
+Rebuilds `data/data-<provider>.json` from the provider catalog and the LLM Stats scores file, and stamps the date shown by the page. Nothing under `data/` is versioned except `weights.example.json`: run `refresh` once after cloning (every other command says so when a data file is missing).
 
-- Without `--provider`, all providers are refreshed; one failure does not stop the others (exit code 1 if any failed).
-- `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)).
-- `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require `--provider`.
+- `--providers A,B,C` limits the refresh to the given providers. Without it, the providers found in the Hermes config are refreshed (every `provider:` value of `config.yaml` in the Hermes root and its profiles that matches a known provider; `--hermes-home DIR` to choose the root), else all known providers. One failure does not stop the others (exit code 1 if any failed).
+- `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)); default `data/llmstats.txt`. Exit code 3 when it does not exist.
+- `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require a single provider in `--providers`.
 - Catalogs: Nous and OpenRouter. Keys, if needed, come from `NOUS_API_KEY` / `OPENROUTER_API_KEY`. OpenRouter's catalog can also be read without a key.
 
 `refresh` does not rewrite your Hermes config. To go from new data to Hermes:
 
-```powershell
-python src/roster.py refresh
-python src/roster.py update --apply --all --dry-run   # check
-python src/roster.py update --apply --all
+```bash
+uv run roster refresh
+uv run roster update --apply --all --dry-run   # check
+uv run roster update --apply --all
 ```
 
 ## serve and stop: the web page
 
-```powershell
-python src/roster.py serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
-python src/roster.py stop
+```bash
+uv run roster serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
+uv run roster stop
 ```
 
 - `--background` starts the server detached and returns at once. Output goes to `data/serve.log`; the pid and port to `data/serve.json`. If one is already running, nothing new starts.
@@ -109,7 +118,7 @@ python src/roster.py stop
 
 - Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
 - All computation happens in Python; the page sends its state and displays the result.
-- Routes: `GET /api/state`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write).
+- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.txt`).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
 
 ## Weights file
@@ -134,6 +143,18 @@ See `data/weights.example.json` for a full example.
 
 Enabled providers compete together. The same model offered by two providers: the cheaper wins (cost tolerance 1.25). Each incumbent and fallback carries its provider into `model_aliases` and `auxiliary`. Enable only providers whose key Hermes has.
 
+## Adding a provider
+
+Each provider is an adapter in `src/providers.py` (interface: `Provider`):
+
+- Attributes: `name` (the `--providers` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env` (`None` when no key is needed), `label` and `source` (shown in the page), `url`, optional `list_prices` (promotional prices).
+- Providers read from [models.dev](https://models.dev/api.json) (Anthropic, OpenAI, Mistral, Google, OpenCode Zen and Go) subclass `ModelsDev` and only set `name`, `hermes`, `label`, `source_id` (their key in that file) and `publisher`. No key; the file is downloaded once per `refresh`. Deprecated, non-text and unpriced models are skipped; a price of 0 is only trusted on `-free` ids. Mistral is written as `custom:mistral` for Hermes: it has no native Hermes provider, so a `custom_providers` entry named `mistral` is needed (not checked).
+- `entries(raw)`: turns the raw catalog into dicts `id, name, pin, pout, free, tools, vision, ctx, skip`, prices in $ per million tokens; `skip` is the reason a model is left out, or `None`.
+- `fetch(key, timeout)`: default is a GET of `url` with an optional bearer key; override it for another protocol.
+- Catalogs shaped like OpenAI-style `/v1/models` subclass `OpenAIStyle` and only set the attributes.
+- Register the instance in `PROVIDERS`; the CLI, `refresh` and the page pick it up with no other change.
+- Source order: prefer the provider's own catalog (a direct adapter, like Nous and OpenRouter) and use models.dev only when the provider has no catalog of its own, or as a fallback. models.dev is community-maintained, so it can lag or differ from the provider's own prices.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -142,4 +163,6 @@ Enabled providers compete together. The same model offered by two providers: the
 | 1 | `refresh`: at least one provider failed |
 | 2 | Invalid option combination |
 | 3 | Hermes CLI or profiles not found |
-| 4, 5 | A `hermes config set` call failed during `--apply` |
+| 4 | A profile's `config.yaml` was not found during `--apply`; nothing was written |
+| 5 | A `hermes config set` call failed during `--apply` (fallback path) |
+| 6 | `remove` needs `ruamel.yaml` |
