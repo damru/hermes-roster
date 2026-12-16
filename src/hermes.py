@@ -53,7 +53,7 @@ def hermes_root(explicit=None):
 
 
 def hermes_provider(r):
-    return catalog.PROVIDERS[r['src']]['hermes']
+    return catalog.PROVIDERS[r['src']].hermes
 
 
 def config_file(root, profile):
@@ -98,7 +98,7 @@ def discover_aux(root):
 
 def chain(r):
     """JSON value of fallback_chain (a list read as YAML by `hermes config set`)."""
-    return json.dumps([{'provider': catalog.PROVIDERS[r['fallback_src']]['hermes'], 'model': r['fallback_id']}])
+    return json.dumps([{'provider': catalog.PROVIDERS[r['fallback_src']].hermes, 'model': r['fallback_id']}])
 
 
 def plan(res, profiles):

@@ -1,24 +1,17 @@
-"""Model catalog: a provider API (Nous, OpenRouter) + LLM-Stats scores -> data-<provider>.json."""
-import json, math, re, statistics as st, urllib.request
+"""Model catalog: a provider adapter (see providers.py) + LLM-Stats scores -> data-<provider>.json."""
+import math, re, statistics as st
 from collections import defaultdict
 
 from engine import Engine
+from providers import PROVIDERS
 
-PROVIDERS = {
-    'nous': dict(url='https://inference-api.nousresearch.com/v1/models', key_env='NOUS_API_KEY', hermes='nous'),
-    'openrouter': dict(url='https://openrouter.ai/api/v1/models?limit=500', key_env='OPENROUTER_API_KEY', hermes='openrouter'),
-}
-NOUS_LIST = {'upstage/solar-mini-4-5': (0.10, 0.40), 'tencent/hy4': (0.83, 2.50), 'upstage/solar-pro-4-contributor': (0.30, 1.20),
-             'google/gemini-3.7-flash': (1.50, 7.50), 'upstage/solar-pro4': (0.30, 1.20)}
 ALIASES = {'amazonergo': 'ergo10'}
 norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
 
 
 def fetch(provider, key=None, timeout=60):
-    """GET the catalog. The key (Authorization: Bearer) is optional: the header is only sent when one is provided."""
-    p = PROVIDERS[provider]
-    req = urllib.request.Request(p['url'], headers={'Accept': 'application/json', **({'Authorization': f'Bearer {key}'} if key else {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r: return json.load(r)
+    """GETs the raw catalog of `provider` (a name of PROVIDERS)."""
+    return PROVIDERS[provider].fetch(key, timeout)
 
 
 COLS = ['score', 'reas', 'code', 'agents', 'math', 'search', 'writing', 'vision', 'tools', 'longctx', 'finance', 'legal', 'health']
@@ -54,26 +47,21 @@ def tier_of(q): return 'frontier' if q >= 58 else 'deep' if q >= 50 else 'medium
 def build(provider, catalog, scores_text, list_prices=None):
     """Kept models (prices, capabilities, quality axes, alias), in the data-<provider>.json format."""
     rows = read_scores(scores_text)
-    LIST = list_prices if list_prices is not None else (NOUS_LIST if provider == 'nous' else {})
-    data = catalog['data']; log = defaultdict(list); cands = {}
-    for m in data:
-        mid = m['id']
-        if 'embeddings' in m['architecture']['modality']: log['embeddings excluded'].append(mid); continue
-        if mid.endswith(':batch') or mid.startswith('~'): log['aliases/batch merged'].append(mid); continue
-        if re.search(r'\((US|EU|TEE)\)', m['name']) or re.search(r':(US|EU|tee)$', mid) or (':' in mid and not mid.endswith(':free')):
-            log['region/TEE variant merged'].append(mid); continue
-        name = re.sub(r'\s*\((free)\)', '', m['name'].split(': ', 1)[-1], flags=re.I)
-        k = ALIASES.get(norm(name), norm(name))
+    adapter = PROVIDERS[provider]
+    LIST = list_prices if list_prices is not None else adapter.list_prices
+    entries = adapter.entries(catalog); log = defaultdict(list); cands = {}
+    for e in entries:
+        mid = e['id']
+        if e['skip']: log[e['skip']].append(mid); continue
+        k = ALIASES.get(norm(e['name']), norm(e['name']))
         if k not in rows: log['no score'].append(mid); continue
-        pin, pout = float(m['pricing'].get('prompt') or 0)*1e6, float(m['pricing'].get('completion') or 0)*1e6
-        free = mid.endswith(':free'); base = mid.replace(':free', '')
-        rec = dict(id=mid, key=k, name=rows[k]['name'], pin=pin, pout=pout, free=free,
-                   tools='tools' in (m.get('supported_parameters') or []), vision='image' in m['architecture']['input_modalities'],
-                   ctx=m.get('context_length') or 0, prov=mid.split('/')[0], promo=(base in LIST and not free), r=rows[k])
-        ck = (k, free)
+        base = mid.replace(':free', '')
+        rec = dict(id=mid, key=k, name=rows[k]['name'], pin=e['pin'], pout=e['pout'], free=e['free'], tools=e['tools'], vision=e['vision'],
+                   ctx=e['ctx'], prov=mid.split('/')[0], promo=(base in LIST and not e['free']), r=rows[k])
+        ck = (k, e['free'])
         if ck in cands:
             log['duplicate (same model)'].append(f"{mid} vs {cands[ck]['id']}")
-            if pin+pout >= cands[ck]['pin']+cands[ck]['pout']: continue
+            if e['pin']+e['pout'] >= cands[ck]['pin']+cands[ck]['pout']: continue
         cands[ck] = rec
     for c in cands.values():
         c['tier'] = tier_of(c['r']['score'])
@@ -81,7 +69,7 @@ def build(provider, catalog, scores_text, list_prices=None):
     models = [dict(id=c['id'], name=c['name'], prov=c['prov'], tier=c['tier'], score=c['r']['score'], Sx=n(c['r']['S']), P=n(c['r']['P']),
                    Cd=n(c['r']['C']), Ag=n(c['r']['Ag']), V=n(c['r']['V']), Lc=n(c['r']['Lc']), Dm=n(c['r']['Dm']), pin=round(c['pin'], 6), pout=round(c['pout'], 6),
                    ceff=round(Engine.ceff(c, .75), 4), free=c['free'], promo=c['promo'], tools=c['tools'], vision=c['vision'], ctx=c['ctx']) for c in cands.values()]
-    return dict(models=models, n_nous=len(data), n_scored=len(models), log={k: len(v) for k, v in log.items()}, provider=provider)
+    return dict(models=models, n_nous=len(entries), n_scored=len(models), log={k: len(v) for k, v in log.items()}, provider=provider)
 
 
 def merge(parts):

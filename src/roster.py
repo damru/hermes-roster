@@ -53,7 +53,7 @@ def fragment(res):
     for slot, r in res['auxiliary'].items():
         if slot not in hermes.SKIP_SLOTS and r:
             out += [f'  {slot}:', f'    provider: {hermes.hermes_provider(r)}', f"    model: {r['id']}"]
-            if r.get('fallback_id'): out += ['    fallback_chain:', f"      - provider: {catalog.PROVIDERS[r['fallback_src']]['hermes']}", f"        model: {r['fallback_id']}"]
+            if r.get('fallback_id'): out += ['    fallback_chain:', f"      - provider: {catalog.PROVIDERS[r['fallback_src']].hermes}", f"        model: {r['fallback_id']}"]
     for p, t in res['profiles'].items():
         out += ['', f'# profile {p}', 'model_aliases:']
         for tier in res['aliases']:
@@ -131,8 +131,8 @@ def refresh_provider(a, provider):
     p = catalog.PROVIDERS[provider]
     if a.catalog_file: cat = json.loads(Path(a.catalog_file).read_text(encoding='utf-8'))
     else:
-        key = os.environ.get(p['key_env'])
-        print(f"GET {p['url']} " + ('with key' if key else f"without key ({p['key_env']} not set)"))
+        key = os.environ.get(p.key_env)
+        print(f"GET {p.url} " + ('with key' if key else f"without key ({p.key_env} not set)"))
         cat = catalog.fetch(provider, key)
     d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'))
     d['fetched_at'] = time.strftime('%Y-%m-%d')

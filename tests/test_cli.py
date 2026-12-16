@@ -124,6 +124,15 @@ assert h.main(['refresh', '--scores', SCORES, '--provider', 'openrouter', '--cat
 assert h.main(['refresh', '--scores', str(out_t.with_name('absent.txt'))]) == 3
 print('ok provider')
 import shutil, catalog
+import providers
+class Flat(providers.Provider):
+    name, hermes, key_env, url = 'flat', 'flat', 'FLAT_KEY', 'http://flat.invalid/models'
+    def entries(self, raw): return [dict(id='x/' + m['n'], name=m['n'], pin=m['in'], pout=m['out'], free=False, tools=True, vision=False, ctx=1000, skip=None) for m in raw]
+providers.PROVIDERS['flat'] = Flat()
+first = next(iter(h.catalog.read_scores(Path(SCORES).read_text(encoding='utf-8')).values()))['name']
+built = h.catalog.build('flat', [{'n': first, 'in': 1.0, 'out': 2.0}, {'n': 'unscored-model-zzz', 'in': 1.0, 'out': 2.0}], Path(SCORES).read_text(encoding='utf-8'))
+assert [m['name'] for m in built['models']] == [first] and built['models'][0]['pin'] == 1.0 and built['log'] == {'no score': 1} and built['n_nous'] == 2, built
+del providers.PROVIDERS['flat']
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
 fetched, old_data, old_fetch = [], store.DATA, catalog.fetch

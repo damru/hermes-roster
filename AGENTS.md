@@ -8,7 +8,8 @@
 ## Layout
 
 - `src/engine.py`: selection maths, no I/O
-- `src/catalog.py`: builds `data/data-<provider>.json` from a provider catalog and the LLM Stats scores file
+- `src/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
+- `src/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
 - `src/store.py`: data files, weights file, saved snapshot
 - `src/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
 - `src/roster.py`: the CLI, the entry point

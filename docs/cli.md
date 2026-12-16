@@ -143,6 +143,16 @@ See `data/weights.example.json` for a full example.
 
 Enabled providers compete together. The same model offered by two providers: the cheaper wins (cost tolerance 1.25). Each incumbent and fallback carries its provider into `model_aliases` and `auxiliary`. Enable only providers whose key Hermes has.
 
+## Adding a provider
+
+Each provider is an adapter in `src/providers.py` (interface: `Provider`):
+
+- Attributes: `name` (the `--provider` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env`, `url`, optional `list_prices` (promotional prices).
+- `entries(raw)`: turns the raw catalog into dicts `id, name, pin, pout, free, tools, vision, ctx, skip`, prices in $ per million tokens; `skip` is the reason a model is left out, or `None`.
+- `fetch(key, timeout)`: default is a GET of `url` with an optional bearer key; override it for another protocol.
+- Catalogs shaped like OpenAI-style `/v1/models` subclass `OpenAIStyle` and only set the attributes.
+- Register the instance in `PROVIDERS`; the CLI, `refresh` and the page pick it up with no other change.
+
 ## Exit codes
 
 | Code | Meaning |

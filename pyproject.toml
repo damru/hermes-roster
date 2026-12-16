@@ -15,4 +15,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["roster", "engine", "catalog", "store", "hermes", "server"]
+py-modules = ["roster", "engine", "catalog", "providers", "store", "hermes", "server"]
