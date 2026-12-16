@@ -230,9 +230,9 @@ details .body{padding:8px 0 4px;color:var(--ink)}
 .funnel span{display:block;height:100%}
 .search{font:inherit;font-size:13px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);margin:6px 0;width:min(100%,260px)}
 th[data-k]{cursor:pointer}
-.footact{margin:14px 0 0}
-.footact .btn{color:var(--on-bg);background:transparent;border-color:var(--on-bg-line)}
-.footact .btn:hover:not([disabled]),.footact .btn:focus-visible{border-color:var(--on-bg);background:rgba(255,255,255,.12)}
+#screfresh{font:inherit;font-size:inherit;letter-spacing:0;text-transform:none;display:inline-flex;gap:4px;align-items:center;padding:0 6px;margin-left:4px;color:var(--on-bg);background:transparent;border:1px solid var(--on-bg-line);border-radius:2px;cursor:pointer;vertical-align:baseline}
+#screfresh .ic{width:11px;height:11px}
+#screfresh:hover:not([disabled]),#screfresh:focus-visible{border-color:var(--on-bg);background:rgba(255,255,255,.12)}
 #screfresh[disabled]{cursor:progress;opacity:.6}
 ul.tight{margin:6px 0;padding-left:20px}
 ul.tight li{margin:3px 0}
@@ -509,9 +509,8 @@ dialog h2{margin:0}
   <div id="toasts" aria-live="polite"></div>
   <p class="foot">Prices in dollars per million tokens, from the provider catalogs.<br>
   Data snapshot: <span class="snapdate"></span>.<br>
-  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.<br>
+  Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution. <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
   Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
-  <p class="footact"><button type="button" class="btn tert" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh LLM Stats scores</span></button></p>
 </div>
 
 <div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
