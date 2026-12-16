@@ -52,11 +52,11 @@ Model A rules out B only if A is at least as good and as cheap, and either the q
 
 | File | Content |
 |---|---|
-| `data/llmstats.txt` | LLM Stats scores, versioned, rewritten daily by CI or by `refresh-scores`, 13 columns: `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health`. Input of `refresh`. |
+| `data/llmstats.json` | LLM Stats scores, versioned, rewritten daily by CI or by `refresh-scores`: `models` with `id`, `name`, `ratings` (the `conservative_rating` of every category the API gives) and `evaluated` (benchmarks behind each rating). The 13 columns below are chosen when the file is read (`catalog.pick_categories`), so a new column needs no API call. The older text format `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health` is still read. Input of `refresh`. |
 | `data/data-<provider>.json` (`data-nous.json`, `data-openrouter.json`) | Built data, not versioned: scored models with price, capabilities, context length, plus the build date. |
 | `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
 
-Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) rewrites `llmstats.txt`, or replace it by hand, then run `refresh`.
+Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) rewrites `llmstats.json`, or replace it by hand, then run `refresh`.
 
 ## Limits
 

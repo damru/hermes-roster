@@ -19,15 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Rewrite data/llmstats.txt from the LLM Stats API
+      - name: Rewrite data/llmstats.json from the LLM Stats API
         env:
           LLMSTATS_API_KEY: ${{ secrets.LLMSTATS_API_KEY }}
         run: uv run roster refresh-scores
       - name: Commit the scores when they changed
         run: |
-          if git diff --quiet -- data/llmstats.txt; then echo "no change"; exit 0; fi
+          if git diff --quiet -- data/llmstats.json; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/llmstats.txt
+          git add data/llmstats.json
           git commit -m "chore(scores): refresh the LLM Stats scores"
           git push

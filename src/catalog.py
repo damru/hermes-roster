@@ -1,5 +1,5 @@
 """Model catalog: a provider adapter (see providers.py) + LLM-Stats scores -> data-<provider>.json."""
-import math, re, statistics as st
+import json, math, re, statistics as st
 from collections import defaultdict
 
 from engine import Engine
@@ -18,8 +18,27 @@ COLS = ['score', 'reas', 'code', 'agents', 'math', 'search', 'writing', 'vision'
 GROUPS = dict(S=('reas', 'math'), C=('code',), Ag=('agents', 'tools', 'search'), V=('vision',), Lc=('longctx',), Dm=('writing', 'finance', 'legal', 'health'))
 
 
+WANT = dict(score=('general', 'overall'), reas=('reasoning',), code=('coding', 'code'), agents=('agent',), math=('math',), search=('search',), writing=('writing',), vision=('vision',), tools=('tool',), longctx=('longcontext',), finance=('finance',), legal=('legal',), health=('health',))
+
+
+def pick_categories(ids):
+    """Column of COLS -> category id among `ids`: the first id whose normalized name matches the column's wanted names (exactly for `score`, by substring for the others); columns without one are left out."""
+    out = {}
+    for col, names in WANT.items():
+        for i in ids:
+            n = norm(i)
+            if any(n == w if col == 'score' else w in n for w in names): out[col] = i; break
+    return out
+
+
+def json_scores(doc):
+    """`data/llmstats.json` (`models`: id, name, `ratings` by category) -> the rows of `parse_scores`; the columns are chosen here, from the categories the file holds."""
+    cats = pick_categories(sorted({c for m in doc['models'] for c in m['ratings']}))
+    return {norm(m['name']): dict(name=m['name'], **{col: m['ratings'].get(cats.get(col)) for col in COLS}) for m in doc['models']}
+
+
 def parse_scores(text):
-    """llmstats.txt : name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health -> {normalized name: {name, one float or None per COLS}}."""
+    """The older scores text file: name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health -> {normalized name: {name, one float or None per COLS}}."""
     rows = {}
     for l in text.splitlines()[1:]:
         c = l.split('|')
@@ -28,9 +47,9 @@ def parse_scores(text):
     return rows
 
 
-def read_scores(text):
-    """The scores of `parse_scores`, each index aligned to the overall score scale, then grouped into axes (GROUPS) by averaging the available indices."""
-    rows = parse_scores(text)
+def read_scores(text):
+    """The scores of the file (the JSON of `json_scores`, or the older `name|score|...` text of `parse_scores`), each index aligned to the overall score scale, then grouped into axes (GROUPS) by averaging the available indices."""
+    rows = json_scores(json.loads(text)) if text.lstrip().startswith('{') else parse_scores(text)
 
     def align(key):
         pairs = [(r[key], r['score']) for r in rows.values() if r[key] is not None and r['score'] is not None]

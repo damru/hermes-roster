@@ -130,8 +130,8 @@ def web_remove(doc, hermes_home):
 
 
 def web_refresh(a, names):
-    """Refreshes the given providers for the page (scores file `a.scores`, else data/llmstats.txt); returns what the CLI printed. A failure raises RuntimeError with its reason."""
-    scores = Path(getattr(a, 'scores', None) or DATA/'llmstats.txt')
+    """Refreshes the given providers for the page (scores file `a.scores`, else data/llmstats.json); returns what the CLI printed. A failure raises RuntimeError with its reason."""
+    scores = Path(getattr(a, 'scores', None) or DATA/'llmstats.json')
     if not scores.is_file(): raise RuntimeError(f'scores file not found: {scores} (LLM Stats scores, see docs/cli.md)')
     ns = argparse.Namespace(scores=str(scores), catalog_file=None, out=None)
     buf = io.StringIO()
@@ -144,7 +144,7 @@ def web_refresh(a, names):
 
 def web_refresh_scores(a):
     """Refreshes the scores file from the LLM Stats API, then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
-    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.txt'))
+    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'))
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         if cmd_refresh_scores(ns): raise RuntimeError(buf.getvalue().strip() or 'LLM Stats refresh failed')
@@ -284,11 +284,11 @@ def main(argv=None):
     rf = sub.add_parser('refresh', help='rebuild the catalog of the given providers, by default those the Hermes config uses')
     rf.add_argument('--providers', type=provider_list, help='comma-separated providers to refresh, or "all" (default: providers found in the Hermes config, else all)')
     rf.add_argument('--hermes-home', help='Hermes root to read the providers from (default: detected)')
-    rf.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='LLM Stats scores file, not versioned (name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health)')
+    rf.add_argument('--scores', default=str(DATA/'llmstats.json'), help='LLM Stats scores file (data/llmstats.json; the older name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health text is read too)')
     rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires one provider')
     rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires one provider')
     rs = sub.add_parser('refresh-scores', help='rewrite the LLM Stats scores file from the LLM Stats API (key LLMSTATS_API_KEY, e.g. in .env), then run `refresh`')
-    rs.add_argument('--scores', default=str(DATA/'llmstats.txt'), help='scores file to rewrite (the previous one is kept as .bak)')
+    rs.add_argument('--scores', default=str(DATA/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')
