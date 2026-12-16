@@ -29,7 +29,7 @@ def weights_file(a):
     """Weights file of the CLI options `a`: --weights, else `.roster/roster-weights.json` in the Hermes root (--hermes-home or detected), else data/roster-weights.json."""
     if a.weights: return Path(a.weights)
     root = hermes.hermes_root(getattr(a, 'hermes_home', None))
-    return root/'.roster'/WEIGHTS.name if root else WEIGHTS
+    return root/'.roster'/'roster-weights.json' if root else WEIGHTS
 
 
 def load(a, extra=(), aux=()):
