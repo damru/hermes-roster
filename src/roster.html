@@ -90,6 +90,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wsub{font-size:13px;color:var(--ink);font-weight:400;margin:0 0 12px;padding:8px 12px;background:var(--soft);border-left:3px solid var(--head-ink)}
 .wsub:empty{display:none}
+.wid{font-family:var(--head);font-size:20px;font-weight:300;color:var(--head-ink);margin:0 0 8px}
 #p-weights .lead{font-size:12.5px;color:var(--muted);font-style:italic}
 #aladd{flex-wrap:nowrap}
 #aladd input{flex:0 1 auto;min-width:0}
@@ -108,7 +109,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 #p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
-.help::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
+.help::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
 .help:hover::after,.help:focus::after{display:block}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
@@ -277,7 +278,8 @@ dialog h2{margin:0}
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
-    <div class="ph"><h2 id="wtitle">Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
+    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
+    <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
     <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
     <div class="editor">
@@ -667,7 +669,7 @@ function renderEditor(light){
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
   }
   $('#wres').innerHTML = h;
-  $('#wtitle').textContent = 'Weights · ' + id;
+  $('#wtitle').textContent = (k === 'p' ? 'Profile ' : 'Auxiliary slot ') + id;
 }
 function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
@@ -998,6 +1000,14 @@ function renderCopyTargets(){
 }
 $('#wimp').onclick = () => $('#cfgin').click();
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
+document.addEventListener('pointerover', e => placeTip(e.target.closest && e.target.closest('.help')));
+document.addEventListener('focusin', e => placeTip(e.target.closest && e.target.closest('.help')));
+function placeTip(h){
+  if(!h) return;
+  const r = h.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
+  h.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
+  h.style.setProperty('--ty', (r.bottom + 6) + 'px');
+}
 const wp = $('#p-weights'), wsc = $('#wscrim');
 const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); };
 $('#wclose').onclick = () => wOpen(false); wsc.onclick = () => wOpen(false);
