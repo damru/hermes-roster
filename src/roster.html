@@ -95,6 +95,14 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 #alfloor{width:110px !important;flex:0 0 auto}
 #aladd button{flex:0 0 auto}
 #almsg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60}
+.modal.show{display:flex}
+.modal-card{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px 20px;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.modal-card{position:relative}
+.delx{display:inline-flex;position:absolute;top:10px;right:12px;padding:6px 8px;border-color:transparent}
+#delq{margin:22px 0 14px;padding-right:30px}
+.modal-card p{margin:0 0 14px}
+.modal-row{display:flex;gap:8px;justify-content:flex-end}
 #p-weights .ph{position:sticky;top:0;z-index:3;background:var(--surface);padding:14px 0 8px;margin:0 0 8px}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
@@ -263,7 +271,7 @@ dialog h2{margin:0}
     <div class="ctl"><span class="lab" id="provlab">Providers</span><details class="msel" id="provsel"><summary id="provsum" aria-labelledby="provlab provsum"></summary><div class="menu" id="provmenu" role="group" aria-label="Active providers"></div></details></div>
     <div class="ctl"><label for="psel">Highlighted profile</label><select id="psel"></select></div>
     </div>
-    <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button></div>
+    <div class="ctl"><span class="lab">Custom weights</span><button class="btn" id="resetall" type="button">Reset all</button><button class="btn tert" id="resetsaved" type="button">Reset to saved</button></div>
     <div class="ctl" style="margin-left:auto"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button></div>
   </div>
 
@@ -333,26 +341,12 @@ dialog h2{margin:0}
     <div class="ph"><h2>Aliases</h2><span class="help" tabindex="0" data-tip="Each alias is a Hermes model_aliases key. Its floor is the minimum LLM-Stats score of the band. The free alias has no floor: it is the profile's best free model.">?</span></div>
     <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. Add or remove rows; the floor decides which models enter the alias. At least one alias with a floor must remain.</p>
     <div class="scroll"><table id="alt"></table></div>
-    <div class="muted" style="font-size:13px;margin-bottom:6px">Add an alias</div>
-    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:nowrap" autocomplete="off">
-      <input id="alname" placeholder="name, e.g. tiny" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:160px">
-      <input id="alfloor" type="number" min="0" max="100" step="1" placeholder="floor" aria-label="Floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);width:110px">
-      <button class="btn" type="submit">Add</button>
-      <span id="almsg" class="muted" style="font-size:12.5px"></span>
-    </form>
   </section>
 
   <section class="panel" id="p-aux">
     <div class="ph"><h2>Auxiliary slots</h2><span class="help" tabindex="0" data-tip="λ = quality points one accepts to pay for a doubling of the price, computed from the task's “economy” weight: 100·w / ((1−w)·9.23·1.67). Under each task: reasoning · human preference · agents · economy. Click a row to open it in the weight editor.">?</span></div>
     <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected by the CLI (`profiles` file), otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
     <div class="scroll"><table id="auxt"></table></div>
-    <div class="muted" style="font-size:13px;margin-bottom:6px">Add a slot</div>
-    <form id="auxadd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
-      <input id="auxname" list="auxpre" placeholder="key, e.g. approval" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:200px">
-      <datalist id="auxpre"></datalist>
-      <button class="btn" type="submit">Add</button>
-      <span id="auxmsg" class="muted" style="font-size:12.5px"></span>
-    </form>
   </section>
 
   <section class="panel" id="p-method">
@@ -458,6 +452,7 @@ dialog h2{margin:0}
 
   <dialog id="appdlg" aria-labelledby="appdlgt">
     <h2 id="appdlgt">Save to Hermes</h2>
+    
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
       <span class="muted" id="tgtlab" style="font-size:12.5px">Target</span>
       <details class="msel" id="tgtsel"><summary id="tgtsum" aria-labelledby="tgtlab tgtsum"></summary><div class="menu" id="tgtmenu" role="group" aria-label="Profiles to write"></div></details>
@@ -475,6 +470,7 @@ dialog h2{margin:0}
   Scores: &copy; <a href="https://llm-stats.com" target="_blank" rel="noopener">LLM Stats</a> (llm-stats.com), used with attribution.</p>
 </div>
 
+<div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
 <script>
 const NQ = 7, ECO = 7, SAT = 8;
 const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
@@ -622,6 +618,7 @@ function renderControls(){
   }
   sel.value = PR; $('#wsel').value = EDIT.k+':'+EDIT.id;
   $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
+$('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
 /* ---------------- tiles ---------------- */
 function renderTiles(){
@@ -836,29 +833,51 @@ function renderAux(){
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
+  $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
+    if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
+    if(AUXL.includes(id)){ msg.textContent = id + ' is already in the list.'; return; }
+    AUXL = AUXL.concat(id); inp.value = ''; msg.textContent = id in AUX ? '' : id + ': generic weights, adjust them in the editor.';
+    EDIT = {k:'a', id}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
   tb.querySelectorAll('tr[data-a]').forEach(r => r.onclick = () => { EDIT = {k:'a', id:r.dataset.a}; renderAll(); if(narrow()) wOpen(true); });
-  tb.querySelectorAll('.auxdel').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.d;
+  tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
+    const r = await askRemove('the auxiliary slot ' + id);
+    if(r === 'cancel') return;
+    if(r === 'yes'){ const ok = await removeFromConfig('aux', id);
+      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
     AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
 }
-$('#auxadd').onsubmit = e => {
-  e.preventDefault();
-  const inp = $('#auxname'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
-  if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
-  if(AUXL.includes(id)){ msg.textContent = id + ' is already in the list.'; return; }
-  AUXL = AUXL.concat(id); inp.value = ''; msg.textContent = id in AUX ? '' : id + ': generic weights, adjust them in the editor.';
-  EDIT = {k:'a', id}; fillSelects(); renderAll(); if(narrow()) wOpen(true);
-};
+
 
 /* ---------------- aliases ---------------- */
+function bindModalX(modal, onClose){
+  let x = modal.querySelector('.modal-x');
+  if(!x){ x = document.createElement('button'); x.className = 'btn wclose delx modal-x'; x.type = 'button'; x.setAttribute('aria-label','Close'); x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>'; (modal.querySelector('.modal-card')||modal).appendChild(x); }
+  x.onclick = () => onClose();
+  modal.addEventListener('click', e => { if(e.target === modal) onClose(); });
+  if(modal.tagName !== 'DIALOG'){ const h = e => { if(e.key === 'Escape'){ document.removeEventListener('keydown', h); onClose(); } }; document.addEventListener('keydown', h); }
+}
+function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); bindModalX(m, () => done('cancel')); }); }
+async function removeFromConfig(kind, id){ const r = await api('POST', '/api/remove', {type: kind, name: id, all: true}); return r.ok; }
 function renderAlias(){
   const cnt = t => M.filter(m => m.tier === t).length;
   let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Models</th><th></th></tr>';
   if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
   ORDER.forEach(t => { h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">${cnt(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
+  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>';
   const tb = $('#alt'); tb.innerHTML = h;
-  tb.querySelectorAll('.aldel').forEach(b => b.onclick = () => { const id = b.dataset.d;
+  $('#aladdbtn').onclick = () => { const id = $('#alnew').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor2').value, msg = $('#almsg');
+    if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
+    if(id === 'free'){ if(HASFREE){ msg.textContent = 'free is already in the list.'; return; } HASFREE = true; }
+    else { const v = fv === '' ? NaN : +fv; if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; return; } if(ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; return; } ALIASL = ALIASL.concat({id, floor:v}); }
+    $('#alnew').value = ''; $('#alfloor2').value = ''; msg.textContent = ''; aliasChanged(); };
+  tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
+    const r = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
+    if(r === 'cancel') return;
+    if(r === 'yes'){ const ok = await removeFromConfig('alias', id);
+      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
     if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id);
     $('#almsg').textContent = ''; aliasChanged(); });
   tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
@@ -866,20 +885,7 @@ function renderAlias(){
     if(ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; renderAlias(); return; }
     ALIASL = ALIASL.map(a => a.id === id ? {id, floor:v} : a); msg.textContent = ''; aliasChanged(); });
 }
-$('#aladd').onsubmit = e => {
-  e.preventDefault();
-  const id = $('#alname').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor').value, msg = $('#almsg');
-  if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
-  if(id === 'free'){ if(HASFREE){ msg.textContent = 'free is already in the list.'; return; } HASFREE = true; }
-  else {
-    const v = fv === '' ? NaN : +fv;
-    if(ALIASL.some(a => a.id === id)){ msg.textContent = id + ' is already in the list.'; return; }
-    if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; return; }
-    if(ALIASL.some(a => a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; return; }
-    ALIASL = ALIASL.concat({id, floor:v});
-  }
-  $('#alname').value = ''; $('#alfloor').value = ''; msg.textContent = ''; aliasChanged();
-};
+
 
 /* ---------------- method ---------------- */
 function renderMethod(){
@@ -969,6 +975,8 @@ const showPreview = async () => {
   }catch(e){ $('#appcmd').innerHTML = ''; cfgMsg('Preview refused: ' + e.message, true); }
 };
 const openSave = () => { $('#appdlg').showModal(); showPreview(); };
+$('#appdlg').addEventListener('click', e => { if(e.target === $('#appdlg')) $('#appdlg').close(); });
+$('#appdlg').addEventListener('cancel', e => {}); bindModalX($('#appdlg'), () => $('#appdlg').close());
 $('#save').onclick = openSave; $('#wsave').onclick = openSave;
 $('#appdlgx').onclick = () => $('#appdlg').close();
 $('#appgo').onclick = async () => {

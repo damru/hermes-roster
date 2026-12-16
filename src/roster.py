@@ -577,6 +577,38 @@ def cmd_update(a, run=run_quiet):
     return 0
 
 
+def remove_key(path, section, name):
+    """Supprime config[section][name] d'un fichier YAML, avec sauvegarde."""
+    import ruamel.yaml
+    p = Path(path)
+    if not p.is_file(): return False
+    y = ruamel.yaml.YAML(typ='rt')
+    data = y.load(p.read_text(encoding='utf-8')) or {}
+    if section not in data or name not in data[section]: return False
+    bak = p.with_name(p.name + '.roster.bak-' + time.strftime('%Y%m%dT%H%M%S'))
+    shutil.copy2(p, bak)
+    del data[section][name]
+    tmp = p.with_name(p.name + '.tmp')
+    with open(tmp, 'w', encoding='utf-8') as f: y.dump(data, f)
+    os.replace(tmp, p)
+    return True
+
+
+def cmd_remove(a):
+    root = Path(a.hermes_home) if a.hermes_home else Path(os.environ.get('HERMES_HOME') or (Path.home() / '.hermes'))
+    if a.all: profs = [x['name'] for x in discover_profiles(root)]
+    else: profs = a.profile or ['default']
+    section = 'model_aliases' if a.type == 'alias' else 'auxiliary'
+    done = 0
+    for p in profs:
+        path = root / 'config.yaml' if p == 'default' else root / 'profiles' / p / 'config.yaml'
+        if not path.is_file(): print(f'  [{p}] no config'); continue
+        if remove_key(path, section, a.name): done += 1; print(f'  [{p}] removed {section}.{a.name}')
+        else: print(f'  [{p}] {section}.{a.name} not found')
+    print(f'{done} profile(s) updated')
+    return 0 if done else 1
+
+
 def cmd_revert(a):
     """Puts the weights of the given profiles and slots, in the weights file, back to the values saved by the last write to Hermes (see `server.snapshot_path`). An entity missing from that snapshot returns to its default. With no --profile and no --slot, every profile and slot is reverted. Exit code 3 when nothing was ever saved."""
     import server
@@ -631,11 +663,17 @@ def main(argv=None):
     rv.add_argument('--weights', help='weights file (default: data/roster-weights.json)')
     rv.add_argument('--profile', action='append', help='profile to revert (repeatable)')
     rv.add_argument('--slot', action='append', help='auxiliary slot to revert (repeatable)')
+    rm = sub.add_parser('remove', help='remove an alias or an auxiliary slot from the Hermes configs (with backup)')
+    rm.add_argument('type', choices=['alias', 'aux'])
+    rm.add_argument('name')
+    rm.add_argument('--profile', action='append')
+    rm.add_argument('--all', action='store_true')
+    rm.add_argument('--hermes-home')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop, 'revert': cmd_revert}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'serve': cmd_serve, 'stop': cmd_stop, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 
