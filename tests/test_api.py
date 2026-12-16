@@ -2,7 +2,8 @@
 import json, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
-import hermes, server, store
+import hermes, server, store, support
+support.use_fixture_data()
 
 tmp = Path(tempfile.mkdtemp())
 page = tmp/'page.html'; page.write_text('<html>ok</html>', encoding='utf-8')

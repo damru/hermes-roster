@@ -8,13 +8,14 @@
 ## Layout
 
 - `src/engine.py`: selection maths, no I/O
-- `src/catalog.py`: builds `data/data*.json` from a provider catalog and `data/llmstats.txt`
+- `src/catalog.py`: builds `data/data-<provider>.json` from a provider catalog and the LLM Stats scores file
 - `src/store.py`: data files, weights file, saved snapshot
 - `src/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
 - `src/roster.py`: the CLI, the entry point
 - `src/server.py`: HTTP API, never imports the CLI
 - `src/roster.html`: the whole page, one file, no build step
-- `docs/`: `cli.md`, `method.md`; `tests/`: see Verify
+- `docs/`: `cli.md`, `method.md`; `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
+- `data/`: only `weights.example.json` is versioned; everything else is generated or provided (see `.agents/rules/code.md`)
 
 ## Verify
 

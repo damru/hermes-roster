@@ -18,7 +18,7 @@ Writes nothing.
 | Option | Meaning |
 |---|---|
 | `--weights FILE` | Weights file. |
-| `--data FILE` | Data file (default: `data/data.json` for Nous, `data/data-<provider>.json` otherwise). |
+| `--data FILE` | Data file (default: `data/data-<provider>.json`). |
 | `--provider P` | `nous`, `openrouter` or `all`; repeatable. Default: the `providers` of the weights file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
 | `--format` | `json` or `hermes`. |
@@ -91,10 +91,10 @@ uv run roster refresh                      # every provider
 uv run roster refresh --provider openrouter
 ```
 
-Rebuilds `data/data*.json` from the provider catalog and `data/llmstats.txt`, and stamps the date shown by the page.
+Rebuilds `data/data-<provider>.json` from the provider catalog and the LLM Stats scores file, and stamps the date shown by the page. Nothing under `data/` is versioned except `weights.example.json`: run `refresh` once after cloning (every other command says so when a data file is missing).
 
 - Without `--provider`, all providers are refreshed; one failure does not stop the others (exit code 1 if any failed).
-- `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)).
+- `--scores FILE`: the LLM Stats scores file (13 columns, see [method.md](method.md)); default `data/llmstats.txt`. Exit code 3 when it does not exist.
 - `--catalog-file FILE` and `--out FILE`: use an already downloaded catalog / choose the output. They require `--provider`.
 - Catalogs: Nous and OpenRouter. Keys, if needed, come from `NOUS_API_KEY` / `OPENROUTER_API_KEY`. OpenRouter's catalog can also be read without a key.
 

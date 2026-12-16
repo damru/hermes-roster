@@ -51,8 +51,8 @@ def read_scores(text):
 def tier_of(q): return 'frontier' if q >= 58 else 'deep' if q >= 50 else 'medium' if q >= 40 else 'small'
 
 
-def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
-    """Kept models (prices, capabilities, quality axes, alias), in the data.json format."""
+def build(provider, catalog, scores_text, list_prices=None):
+    """Kept models (prices, capabilities, quality axes, alias), in the data-<provider>.json format."""
     rows = read_scores(scores_text)
     LIST = list_prices if list_prices is not None else (NOUS_LIST if provider == 'nous' else {})
     data = catalog['data']; log = defaultdict(list); cands = {}
@@ -81,7 +81,7 @@ def build(provider, catalog, scores_text, prof, auxspec, list_prices=None):
     models = [dict(id=c['id'], name=c['name'], prov=c['prov'], tier=c['tier'], score=c['r']['score'], Sx=n(c['r']['S']), P=n(c['r']['P']),
                    Cd=n(c['r']['C']), Ag=n(c['r']['Ag']), V=n(c['r']['V']), Lc=n(c['r']['Lc']), Dm=n(c['r']['Dm']), pin=round(c['pin'], 6), pout=round(c['pout'], 6),
                    ceff=round(Engine.ceff(c, .75), 4), free=c['free'], promo=c['promo'], tools=c['tools'], vision=c['vision'], ctx=c['ctx']) for c in cands.values()]
-    return dict(models=models, n_nous=len(data), n_scored=len(models), log={k: len(v) for k, v in log.items()}, prof=prof, auxspec=auxspec, provider=provider)
+    return dict(models=models, n_nous=len(data), n_scored=len(models), log={k: len(v) for k, v in log.items()}, provider=provider)
 
 
 def merge(parts):

@@ -3,7 +3,8 @@ import json, sys, tempfile
 from pathlib import Path
 SRC = Path(__file__).resolve().parent.parent/'src'
 sys.path.insert(0, str(SRC))
-import server, store
+import server, store, support
+support.use_fixture_data()
 
 req = json.load(sys.stdin)
 tmp = Path(tempfile.gettempdir())/'roster-test-weights.json'
