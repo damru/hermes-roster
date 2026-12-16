@@ -118,7 +118,7 @@ uv run roster stop
 
 - Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
 - All computation happens in Python; the page sends its state and displays the result.
-- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs).
+- Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.txt`).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
 
 ## Weights file

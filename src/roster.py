@@ -14,7 +14,7 @@ Two save levels:
   revert    puts weights back to those of the last write to Hermes.
   remove    removes an alias or an auxiliary slot from the Hermes configs.
 """
-import argparse, json, os, signal, subprocess, sys, time, urllib.request
+import argparse, contextlib, io, json, os, signal, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -128,6 +128,19 @@ def web_remove(doc, hermes_home):
     return {'ok': done > 0, 'out': '\n'.join(lines)}
 
 
+def web_refresh(a, names):
+    """Refreshes the given providers for the page (scores file `a.scores`, else data/llmstats.txt); returns what the CLI printed. A failure raises RuntimeError with its reason."""
+    scores = Path(getattr(a, 'scores', None) or DATA/'llmstats.txt')
+    if not scores.is_file(): raise RuntimeError(f'scores file not found: {scores} (LLM Stats scores, see docs/cli.md)')
+    ns = argparse.Namespace(scores=str(scores), catalog_file=None, out=None)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        for k in names:
+            try: refresh_provider(ns, k)
+            except Exception as e: raise RuntimeError(f'{k}: refresh failed: {e}') from e
+    return buf.getvalue()
+
+
 def cmd_serve(a):
     """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
     if a.background: return start_background(a)
@@ -135,7 +148,7 @@ def cmd_serve(a):
     root = hermes.hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home))
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names))
     server.serve(api, a.port, a.host, a.lan)
     return 0
 

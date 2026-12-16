@@ -624,13 +624,17 @@ function renderProviders(){
     const row = (v, t) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = v; l.append(c, ' ' + t); menu.appendChild(l); return c; };
     row('*', 'All');
     all.forEach(k => row(k, PROVN[k] || k));
-    menu.onchange = e => {
+    menu.onchange = async e => {
       const v = e.target.value, on = e.target.checked;
+      if(on && v !== '*' && (PINFO[v] || {}).ready === false){
+        toast('Downloading ' + esc(PROVN[v]) + '…');
+        try{ PINFO = (await api('POST', '/api/refresh', {providers:[v]})).provider_info; }catch(err){ toast(esc(err.message), true); renderProviders(); return; }
+      }
       const next = v === '*' ? (on ? all.filter(k => (PINFO[k] || {}).ready !== false) : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
       setProviders(next.length ? next : PROVS); renderAll();
     };
   }
-  menu.querySelectorAll('input').forEach(c => { const ready = c.value === '*' || (PINFO[c.value] || {}).ready !== false; c.checked = c.value === '*' ? PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length : PROVS.includes(c.value); c.disabled = !ready || (c.value !== '*' && PROVS.length === 1 && c.checked); c.parentElement.title = ready ? '' : 'No data yet: run roster refresh --provider ' + c.value; c.parentElement.style.opacity = ready ? '' : '.5'; });
+  menu.querySelectorAll('input').forEach(c => { const ready = c.value === '*' || (PINFO[c.value] || {}).ready !== false; c.checked = c.value === '*' ? PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; c.parentElement.title = ready ? '' : 'No data yet: checking it downloads its catalog'; c.parentElement.style.opacity = ready ? '' : '.6'; });
   $('#provsum').textContent = PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length ? 'All (' + provLabel() + ')' : provLabel();
 }
 function renderControls(){

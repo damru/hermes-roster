@@ -26,8 +26,8 @@ class Api:
     `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes, `remove(doc)` removes an alias or slot from the Hermes configs. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
     """
 
-    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None):
-        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn = merged, hermes_info, pick, apply, remove
+    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None):
+        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn = merged, hermes_info, pick, apply, remove, refresh
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
@@ -45,11 +45,11 @@ class Api:
             if method == 'GET' and path == '/api/snapshot':
                 cfg = self.applied()
                 return self.reply({'ok': True, 'cfg': cfg} if cfg else {'ok': False, 'out': 'no saved snapshot yet'})
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -73,11 +73,23 @@ class Api:
         if not self.remove_fn: raise ApiError(404, 'removing from Hermes is not available')
         return self.remove_fn(doc)
 
+    def provider_info(self):
+        """Per provider: label, source sentence, catalog URL and whether its data file exists."""
+        return {k: {'label': p.label, 'source': p.source, 'url': p.url, 'ready': data_path(k).is_file()} for k, p in PROVIDERS.items()}
+
+    def refresh(self, doc):
+        """Downloads and rebuilds the data of the given providers (`providers`: list of names), then returns the new `provider_info`. 404 when the server cannot refresh."""
+        if not self.refresh_fn: raise ApiError(404, 'refreshing is not available')
+        names = doc.get('providers')
+        if not isinstance(names, list) or not names or any(n not in PROVIDERS for n in names): raise ApiError(400, 'providers: list of known provider names expected')
+        out = self.refresh_fn(names)
+        return {'ok': True, 'out': out, 'provider_info': self.provider_info()}
+
     def state(self):
         """What the page needs before any computation: providers, Hermes detection, saved weights, defaults and the cost constants of the economy formula."""
         return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
-                'provider_info': {k: {'label': p.label, 'source': p.source, 'url': p.url, 'ready': data_path(k).is_file()} for k, p in PROVIDERS.items()},
+                'provider_info': self.provider_info(),
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
 
     @staticmethod

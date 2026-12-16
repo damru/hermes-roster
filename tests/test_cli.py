@@ -157,6 +157,9 @@ try:
     assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == sorted(h.catalog.PROVIDERS), fetched
     fetched.clear(); assert h.main(['refresh', '--scores', scores, '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['nous', 'openrouter', 'anthropic'], fetched
     fetched.clear(); assert h.main(['refresh', '--scores', scores, '--providers', 'google,mistral', '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['google', 'mistral'], fetched
+    assert 'data-google.json' in h.web_refresh(argparse.Namespace(scores=scores), ['google']) and (sandbox/'data-google.json').is_file()
+    try: h.web_refresh(argparse.Namespace(scores=str(sandbox/'missing.txt')), ['google']); raise SystemExit('missing scores accepted')
+    except RuntimeError: pass
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally: store.DATA, catalog.fetch = old_data, old_fetch
