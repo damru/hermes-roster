@@ -342,12 +342,6 @@ dialog h2{margin:0}
     <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. Add or remove rows; the floor decides which models enter the alias. At least one alias with a floor must remain.</p>
     <div class="scroll"><table id="alt"></table></div>
     <div class="muted" style="font-size:13px;margin-bottom:6px">Add an alias</div>
-    <form id="aladd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:nowrap" autocomplete="off">
-      <input id="alname" placeholder="name, e.g. tiny" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:160px">
-      <input id="alfloor" type="number" min="0" max="100" step="1" placeholder="floor" aria-label="Floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);width:110px">
-      <button class="btn" type="submit">Add</button>
-      <span id="almsg" class="muted" style="font-size:12.5px"></span>
-    </form>
   </section>
 
   <section class="panel" id="p-aux">
@@ -355,12 +349,6 @@ dialog h2{margin:0}
     <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected by the CLI (`profiles` file), otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
     <div class="scroll"><table id="auxt"></table></div>
     <div class="muted" style="font-size:13px;margin-bottom:6px">Add a slot</div>
-    <form id="auxadd" style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap" autocomplete="off">
-      <input id="auxname" list="auxpre" placeholder="key, e.g. approval" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);min-width:200px">
-      <datalist id="auxpre"></datalist>
-      <button class="btn" type="submit">Add</button>
-      <span id="auxmsg" class="muted" style="font-size:12.5px"></span>
-    </form>
   </section>
 
   <section class="panel" id="p-method">
@@ -847,7 +835,13 @@ function renderAux(){
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="slot key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"></td><td colspan="6"><button class="btn" id="auxaddbtn" type="button">Add</button> <span id="auxmsg" class="muted" style="font-size:12.5px"></span></td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
+  $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
+    if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
+    if(AUXL.includes(id)){ msg.textContent = id + ' is already in the list.'; return; }
+    AUXL = AUXL.concat(id); inp.value = ''; msg.textContent = id in AUX ? '' : id + ': generic weights, adjust them in the editor.';
+    EDIT = {k:'a', id}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
   tb.querySelectorAll('tr[data-a]').forEach(r => r.onclick = () => { EDIT = {k:'a', id:r.dataset.a}; renderAll(); if(narrow()) wOpen(true); });
   tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
     const r = await askRemove('the auxiliary slot ' + id);
@@ -857,14 +851,7 @@ function renderAux(){
     AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
 }
-$('#auxadd').onsubmit = e => {
-  e.preventDefault();
-  const inp = $('#auxname'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
-  if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
-  if(AUXL.includes(id)){ msg.textContent = id + ' is already in the list.'; return; }
-  AUXL = AUXL.concat(id); inp.value = ''; msg.textContent = id in AUX ? '' : id + ': generic weights, adjust them in the editor.';
-  EDIT = {k:'a', id}; fillSelects(); renderAll(); if(narrow()) wOpen(true);
-};
+
 
 /* ---------------- aliases ---------------- */
 function bindModalX(modal, onClose){
@@ -881,7 +868,13 @@ function renderAlias(){
   let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Models</th><th></th></tr>';
   if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
   ORDER.forEach(t => { h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td><td class="mono">${cnt(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
+  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"></td><td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:84px"></td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>';
   const tb = $('#alt'); tb.innerHTML = h;
+  $('#aladdbtn').onclick = () => { const id = $('#alnew').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor2').value, msg = $('#almsg');
+    if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
+    if(id === 'free'){ if(HASFREE){ msg.textContent = 'free is already in the list.'; return; } HASFREE = true; }
+    else { const v = fv === '' ? NaN : +fv; if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; return; } if(ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; return; } ALIASL = ALIASL.concat({id, floor:v}); }
+    $('#alnew').value = ''; $('#alfloor2').value = ''; msg.textContent = ''; aliasChanged(); };
   tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
     const r = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
     if(r === 'cancel') return;
@@ -894,20 +887,7 @@ function renderAlias(){
     if(ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; renderAlias(); return; }
     ALIASL = ALIASL.map(a => a.id === id ? {id, floor:v} : a); msg.textContent = ''; aliasChanged(); });
 }
-$('#aladd').onsubmit = e => {
-  e.preventDefault();
-  const id = $('#alname').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor').value, msg = $('#almsg');
-  if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
-  if(id === 'free'){ if(HASFREE){ msg.textContent = 'free is already in the list.'; return; } HASFREE = true; }
-  else {
-    const v = fv === '' ? NaN : +fv;
-    if(ALIASL.some(a => a.id === id)){ msg.textContent = id + ' is already in the list.'; return; }
-    if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; return; }
-    if(ALIASL.some(a => a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; return; }
-    ALIASL = ALIASL.concat({id, floor:v});
-  }
-  $('#alname').value = ''; $('#alfloor').value = ''; msg.textContent = ''; aliasChanged();
-};
+
 
 /* ---------------- method ---------------- */
 function renderMethod(){
