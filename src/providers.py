@@ -3,7 +3,7 @@
 An adapter knows where its catalog is, how to fetch it, and how to turn its raw payload into `Entry` dicts
 (id, name, pin/pout in $ per million tokens, free, tools, vision, ctx, skip, optionally prov). Everything after that (scores, tiers, cost, selection) is provider-agnostic.
 """
-import json, re, urllib.request
+import gzip, json, re, urllib.request
 
 
 class Provider:
@@ -12,9 +12,11 @@ class Provider:
     list_prices = {}
 
     def fetch(self, key=None, timeout=60):
-        """GETs the raw catalog. The key (Authorization: Bearer) is optional: the header is only sent when one is provided."""
-        req = urllib.request.Request(self.url, headers={'Accept': 'application/json', **({'Authorization': f'Bearer {key}'} if key else {})})
-        with urllib.request.urlopen(req, timeout=timeout) as r: return json.load(r)
+        """GETs the raw catalog, gzip-compressed on the wire. The key (Authorization: Bearer) is optional: the header is only sent when one is provided."""
+        req = urllib.request.Request(self.url, headers={'Accept': 'application/json', 'Accept-Encoding': 'gzip', 'User-Agent': 'hermes-roster', **({'Authorization': f'Bearer {key}'} if key else {})})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read()
+            return json.loads(gzip.decompress(body) if r.headers.get('Content-Encoding') == 'gzip' else body)
 
     def entries(self, raw):
         """Raw catalog -> list of Entry dicts: id, name, pin, pout, free, tools, vision, ctx, skip (None, or the reason the model is left out)."""
