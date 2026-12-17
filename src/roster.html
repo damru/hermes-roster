@@ -381,7 +381,7 @@ dialog h2{margin:0}
 
   <section class="panel" id="p-alias">
     <div class="ph"><h2>Aliases</h2><span class="help" tabindex="0" data-tip="Each alias is a Hermes model_aliases key, defined by a floor: above 0 it is a band of the minimum gap, 0 makes it an open rule — the best model of the whole catalog for its weights, outside the gap. The free alias has no floor: it is the profile's best free model.">?</span></div>
-    <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier. The floor decides which models enter a band; a floor of 0 turns the alias into an open rule and lets you pick the axis it maximises (or all of them, with the profile's weights).</p>
+    <p class="lead">One row per <span class="mono">model_aliases.&lt;name&gt;</span> key written into each profile. Default: free, small, medium, deep, frontier, and <span class="mono">balanced</span> — an open rule (floor 0) on the profile's own weights. The floor decides which models enter a band; a floor of 0 turns the alias into an open rule and lets you pick the axis it maximises (or all of them, with the profile's weights).</p>
     <div class="scroll"><table id="alt"></table></div>
   </section>
 

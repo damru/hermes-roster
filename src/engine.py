@@ -7,7 +7,7 @@ CFG = dict(QS=100/60, FLOORS={}, MD=3, DMAX=10, EPS=0.01,
 COST_FLOOR, COST_CEIL = 0.10, 60.0
 TORD = []
 ORDER = []
-DEFAULT_ALIASES = [('small', 25), ('medium', 40), ('deep', 50), ('frontier', 58)]
+DEFAULT_ALIASES = [('small', 25), ('medium', 40), ('deep', 50), ('frontier', 58), ('balanced', 0)]
 CFG_VERSION = 2
 QF = ['Sx', 'P', 'Cd', 'Ag', 'V', 'Lc', 'Dm']
 NQ = len(QF)
