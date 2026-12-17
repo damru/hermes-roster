@@ -80,4 +80,32 @@ removed = []
 api3 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w3.json', page, None, lambda doc: removed.append(doc) or {'ok': True, 'out': ''})
 st, ct, data = api3.handle('POST', '/api/remove', json.dumps({'type': 'alias', 'name': 'x', 'all': True}).encode()); assert st == 200 and json.loads(data)['ok'] and removed == [{'type': 'alias', 'name': 'x', 'all': True}]
 assert api3.handle('GET', '/api/snapshot')[0] == 200 and not json.loads(api3.handle('GET', '/api/snapshot')[2])['ok']
+
+# Autopilot: off by default, its period validated, driven through a daemon, and a pass that writes once then skips an unchanged selection.
+import time
+import autopilot
+assert call('GET', '/api/state')[1]['autopilot']['enabled'] is False
+assert call('POST', '/api/autopilot', {'minutes': 5})[0] == 400
+assert call('POST', '/api/autopilot', {'minutes': 2000})[0] == 400
+assert call('POST', '/api/autopilot', {'profiles': ['Bad Name']})[0] == 400
+assert call('POST', '/api/autopilot', {'enabled': True})[0] == 404, 'a server without the daemon handler cannot enable the mode'
+assert call('POST', '/api/autopilot', {'minutes': 20, 'enabled': False})[0] == 200
+seen_daemon, wrote, pulled = [], [], []
+api6 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w6.json', page,
+                  lambda res, profs, dry: wrote.append((profs, dry)), None, lambda names: pulled.append(list(names)), None,
+                  lambda action: (seen_daemon.append(action), True, action)[1:])
+(tmp/'w6.json').write_text(json.dumps(b['config']), encoding='utf-8')
+st, _ct, s6 = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': True, 'minutes': 15, 'profiles': ['default']}).encode())
+s6 = json.loads(s6); assert st == 200 and s6['autopilot']['enabled'] and s6['autopilot']['minutes'] == 15 and seen_daemon == ['start'], (st, s6, seen_daemon)
+st, _ct, body = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': False}).encode())
+assert st == 200 and seen_daemon == ['start', 'stop'], seen_daemon
+sp = api6.autopilot_path
+ap = autopilot.read(sp); ap['enabled'] = True; autopilot.write(sp, ap)
+sel = lambda cfg, names: server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w6.json', page).engine_for(names, []).run_selection({**cfg, 'providers': names})
+ap = autopilot.pass_once(sp, tmp/'w6.json', lambda names: pulled.append(list(names)), sel, lambda res, profs: wrote.append((profs, False)))
+assert pulled and wrote == [(['default'], False)] and ap['last_result'].startswith(time.strftime('%Y-%m-%d')), (pulled, wrote, ap['last_result'])
+ap2 = autopilot.pass_once(sp, tmp/'w6.json', lambda names: None, sel, lambda res, profs: wrote.append((profs, False)))
+assert len(wrote) == 1 and 'unchanged' in ap2['last_result'], (wrote, ap2['last_result'])
+assert autopilot.tick(sp, tmp/'w6.json', lambda n: None, sel, lambda r, p: None) is None, 'a tick before the period must not run'
+assert autopilot.read(sp)['next_run'] > time.time()
 print('ok api')

@@ -2,13 +2,16 @@
 import json
 import sys
 import threading
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+import autopilot
 from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
 from providers import PROVIDERS
 from store import atomic_json, data_path, snapshot_path
+import store
 
 MAX_BODY = 1 << 20
 
@@ -26,14 +29,20 @@ class Api:
     `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes, `remove(doc)` removes an alias or slot from the Hermes configs. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
     """
 
-    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None, scores=None):
-        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn, self.scores_fn = merged, hermes_info, pick, apply, remove, refresh, scores
+    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None, scores=None, daemon=None):
+        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn, self.scores_fn, self.daemon_fn = merged, hermes_info, pick, apply, remove, refresh, scores, daemon
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
+        self.autopilot_path = self.weights_path.with_name('autopilot.json')
+        self.lock = threading.RLock()
 
     def handle(self, method, path, body=b''):
-        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400."""
+        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: the scheduler thread of the autopilot shares the alias ladder with the page."""
+        with self.lock:
+            return self._handle(method, path, body)
+
+    def _handle(self, method, path, body=b''):
         try:
             if method == 'GET' and path == '/':
                 return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
@@ -45,11 +54,11 @@ class Api:
             if method == 'GET' and path == '/api/snapshot':
                 cfg = self.applied()
                 return self.reply({'ok': True, 'cfg': cfg} if cfg else {'ok': False, 'out': 'no saved snapshot yet'})
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores', '/api/autopilot'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores, '/api/autopilot': self.set_autopilot}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -91,11 +100,38 @@ class Api:
         return {'ok': True, 'out': self.scores_fn(), 'provider_info': self.provider_info()}
 
     def state(self):
-        """What the page needs before any computation: providers, Hermes detection, saved weights, defaults and the cost constants of the economy formula."""
+        """What the page needs before any computation: providers, Hermes detection, saved weights, defaults, the cost constants of the economy formula and the autopilot settings."""
         return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
                 'provider_info': self.provider_info(),
+                'autopilot': self.autopilot(),
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
+
+    AP_MIN, AP_MAX = 15, 1440
+
+    def autopilot(self):
+        """The autopilot state (enabled, period, profiles, last pass, next pass, daemon alive), read from the file next to the weights file."""
+        return autopilot.read(self.autopilot_path)
+
+    def set_autopilot(self, doc):
+        """Saves the autopilot settings — `enabled`, `minutes` (15 to 1440), `profiles` (Hermes profile names written at each pass) — then starts or stops its daemon. The page only drives it: the passes run in that process, with or without `serve`."""
+        st = autopilot.read(self.autopilot_path)
+        if 'enabled' in doc: st['enabled'] = bool(doc['enabled'])
+        if doc.get('minutes') is not None:
+            m = doc['minutes']
+            if isinstance(m, bool) or not isinstance(m, (int, float)) or not self.AP_MIN <= m <= self.AP_MAX: raise ApiError(400, f'minutes: number {self.AP_MIN}..{self.AP_MAX}')
+            st['minutes'] = int(m)
+        if doc.get('profiles') is not None:
+            p = doc['profiles']
+            if not (isinstance(p, list) and p and all(isinstance(x, str) and PNAME.match(x) for x in p)): raise ApiError(400, 'profiles: list of Hermes profile names')
+            st['profiles'] = p
+        if doc.get('providers') is not None: st['providers'] = self.pick(doc['providers'])
+        if st['enabled'] and self.daemon_fn is None: raise ApiError(404, 'this server cannot start the autopilot daemon')
+        autopilot.write(self.autopilot_path, st)
+        if self.daemon_fn is not None and (st['enabled'] or doc.get('enabled') is False):
+            ok, msg = self.daemon_fn('start' if st['enabled'] else 'stop')
+            if not ok: raise ApiError(500, msg)
+        return {'ok': True, 'out': (msg if self.daemon_fn is not None and ('start' if st['enabled'] else 'stop') else ''), 'autopilot': self.autopilot()}
 
     @staticmethod
     def clean_profiles(hp):
@@ -236,7 +272,7 @@ def make_handler(api):
 
 
 def serve(api, port, host='127.0.0.1', lan=False):
-    """Listens on `host` (all interfaces with lan=True), single thread (the engine shares the alias ladder state). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
+    """Listens on `host` (all interfaces with lan=True), single thread (the engine shares the alias ladder state, the autopilot takes the same lock). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
     api.hosts = None if lan else {f'127.0.0.1:{port}', f'localhost:{port}'}
     httpd = QuietServer(('0.0.0.0' if lan else host, port), make_handler(api))
     print(f'Hermes Roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')

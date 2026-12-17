@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import catalog
 import hermes
 import llmstats
+import autopilot
 import store
 from engine import Engine
 from store import DATA, WEIGHTS
@@ -83,6 +84,7 @@ def cmd_select(a):
 
 
 PIDFILE = DATA/'serve.json'
+APLOG = DATA/'autopilot.log'
 LOGFILE = DATA/'serve.log'
 
 
@@ -121,6 +123,84 @@ def cmd_stop(a, kill=os.kill, up=serving):
     finally: PIDFILE.unlink(missing_ok=True)
     return 0
 
+def autopilot_ops(a):
+    """(refresh, select, apply) for an autopilot pass: the same three steps as `refresh` and `update --apply`."""
+    root = hermes.hermes_root(a.hermes_home)
+    def select(cfg, names):
+        eng = Engine(store.merged_data(names))
+        eng.add_profiles([p['name'] for p in ((cfg.get('hermes_profiles') or hermes.discover_profiles(root)))])
+        return eng.run_selection({**cfg, 'providers': names})
+    return (lambda names: web_refresh(a, names)), select, (lambda res, profiles: hermes.apply_selection(res, profiles, a.hermes_home, None, False))
+
+
+def start_autopilot(a, quiet=False, popen=subprocess.Popen, wait=5.0):
+    """Starts the autopilot as a detached process of its own: output in data/autopilot.log, pid in the state file (`autopilot.json` next to the weights). Returns an exit code."""
+    st_path = autopilot.state_path(weights_file(a))
+    st = autopilot.read(st_path)
+    if st['running']:
+        if not quiet: print(f"autopilot already running (pid {st['pid']}); stop it with: roster autopilot --stop")
+        return 0
+    st['enabled'] = True; autopilot.write(st_path, st)
+    cmd = [sys.executable, str(Path(__file__).resolve()), 'autopilot', '--weights', str(weights_file(a))] + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
+    with open(APLOG, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
+    deadline = time.time() + wait
+    while proc.poll() is None and time.time() < deadline:
+        if autopilot.alive(proc.pid):
+            if not quiet: print(f'autopilot running in the background (pid {proc.pid}, log {APLOG}); stop it with: roster autopilot --stop')
+            return 0
+        time.sleep(.1)
+    if proc.poll() is None: proc.terminate()
+    print(f'error: the autopilot did not start, see {APLOG}', file=sys.stderr); return 1
+
+
+def autopilot_daemon(action, a):
+    """Starts or stops the autopilot daemon on behalf of the page; returns (ok, message) for the API."""
+    st_path = autopilot.state_path(weights_file(a))
+    st = autopilot.read(st_path)
+    if action == 'start':
+        if st['running']: return True, f'autopilot already running (pid {st["pid"]})'
+        ok = start_autopilot(a, quiet=True) == 0
+        return ok, 'autopilot started' if ok else f'the autopilot did not start, see {APLOG}'
+    if not st['running']: return True, 'autopilot was not running'
+    pid = st['pid']
+    try: os.kill(int(pid), signal.SIGTERM)
+    except OSError as e: return False, f'cannot stop the autopilot: {e}'
+    st = autopilot.read(st_path); st['pid'] = None; st['enabled'] = False; autopilot.write(st_path, st)
+    return True, f'autopilot stopped (pid {pid})'
+
+
+def cmd_autopilot(a):
+    """Runs the autopilot: `--status` prints its state, `--stop` stops the daemon, `--background` starts it detached, otherwise it runs the loop in the foreground. It needs neither `serve` nor the page."""
+    st_path = autopilot.state_path(weights_file(a))
+    if a.status:
+        st = autopilot.read(st_path)
+        print(f"autopilot: {'on' if st['enabled'] else 'off'}, every {st['minutes']} min, profiles {', '.join(st['profiles']) or '-'}, daemon {('alive (pid %s)' % st['pid']) if st['running'] else 'not running'}")
+        print(f"  last pass: {st['last_result'] or 'none'}")
+        print(f"  next pass: {time.strftime('%Y-%m-%d %H:%M', time.localtime(st['next_run'])) if st['enabled'] else 'not scheduled'}")
+        return 0
+    if a.stop:
+        st = autopilot.read(st_path)
+        if not st['running']: print('no autopilot daemon'); return 0
+        pid = st['pid']
+        try: os.kill(int(pid), signal.SIGTERM)
+        except OSError as e: print(f'error: {e}', file=sys.stderr); return 1
+        st = autopilot.read(st_path); st['pid'] = None; st['enabled'] = False; autopilot.write(st_path, st)
+        print(f'stopped (pid {pid})')
+        return 0
+    st = autopilot.read(st_path)
+    if a.minutes is not None:
+        if not autopilot.MIN_MINUTES <= a.minutes <= autopilot.MAX_MINUTES:
+            print(f'error: --minutes must be {autopilot.MIN_MINUTES}..{autopilot.MAX_MINUTES}', file=sys.stderr); return 2
+        st['minutes'] = a.minutes
+    if a.profiles: st['profiles'] = [x.strip() for x in a.profiles.split(',') if x.strip()] or st['profiles']
+    st['enabled'] = True; autopilot.write(st_path, st)
+    if a.background: return start_autopilot(a)
+    refresh, select, apply = autopilot_ops(a)
+    autopilot.loop(st_path, weights_file(a), refresh, select, apply, every=a.every, log=lambda m: print(m, flush=True))
+    return 0
+
+
 def web_remove(doc, hermes_home):
     """Handler of the web app's remove route: {type, name, profiles?, all?} -> {ok, out}."""
     root = hermes.hermes_root(hermes_home)
@@ -158,7 +238,7 @@ def cmd_serve(a):
     root = hermes.hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a))
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a))
     server.serve(api, a.port, a.host, a.lan)
     return 0
 
@@ -309,6 +389,15 @@ def main(argv=None):
     sv.add_argument('--host', default='127.0.0.1', help='interface to bind (default: 127.0.0.1)')
     sv.add_argument('--lan', action='store_true', help='listen on all interfaces (unauthenticated: the bind is the exposure control)')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
+    au = sub.add_parser('autopilot', help='run the autopilot (rebuild the data and write the saved plan on a period), with or without `serve`')
+    au.add_argument('--weights', help='weights file whose plan is written (default: .roster/roster-weights.json in the Hermes root)')
+    au.add_argument('--hermes-home', help='Hermes root (default: detected)')
+    au.add_argument('--every', type=int, default=30, help='seconds between two checks of the period (default: 30)')
+    au.add_argument('--minutes', type=int, help='period between two passes, in minutes (15 to 1440; default: the saved period)')
+    au.add_argument('--profiles', help='comma-separated Hermes profiles written at each pass (default: the saved list)')
+    au.add_argument('--background', action='store_true', help='start detached instead of blocking (log in data/autopilot.log)')
+    au.add_argument('--status', action='store_true', help='print the state of the autopilot and exit')
+    au.add_argument('--stop', action='store_true', help='stop the running autopilot daemon')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
     rv.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root)')
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
@@ -325,7 +414,7 @@ def main(argv=None):
     store.load_env(DATA.parent/'.env')
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'revert': cmd_revert}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'autopilot': cmd_autopilot, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

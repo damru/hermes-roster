@@ -197,6 +197,23 @@ finally: H.subprocess.run = real_run
 assert ('creationflags' in seen) == (h.os.name == 'nt') and seen.get('capture_output'), seen
 print('ok quiet run')
 
+# autopilot: headless, its state lives next to the weights, --status and --stop work without `serve`
+apw = tmp/'ap-weights.json'; apw.write_text(json.dumps({'version': 2, 'delta': 3.5, 'aliases': {'small': {'floor': 25}}}), encoding='utf-8')
+def apstatus(*args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf): rc = h.main(['autopilot', *args, '--weights', str(apw)])
+    return rc, buf.getvalue()
+(tmp/'autopilot.json').write_text(json.dumps({'enabled': False, 'minutes': 60, 'profiles': ['default']}), encoding='utf-8')
+rc, out = apstatus('--status')
+assert rc == 0 and 'autopilot: off' in out and 'daemon not running' in out, out
+apst = json.loads((tmp/'autopilot.json').read_text(encoding='utf-8'))
+apst.update({'enabled': True, 'minutes': 30, 'profiles': ['default']}); (tmp/'autopilot.json').write_text(json.dumps(apst), encoding='utf-8')
+rc, out = apstatus('--status')
+assert rc == 0 and 'autopilot: on' in out and 'every 30 min' in out and 'next pass:' in out, out
+rc, out = apstatus('--stop')
+assert rc == 0 and 'no autopilot daemon' in out, out
+print('ok autopilot')
+
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
 wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
 rv = lambda *x: h.main(['revert', '--weights', str(wf), *x])

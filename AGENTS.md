@@ -36,13 +36,11 @@
 - The LLM Stats scores (`data/llmstats.json`) are refreshed daily by the GitHub Actions workflow and committed: a `git pull` brings them
 - The workflow mirrors the API's own model list: every model LLM Stats knows is read (the provider catalogs are not needed there), and one read every 7 days (`--max-age 7`) keeps it well inside the plan's 250 calls a day. So `git pull` gives the complete extract, and the local `refresh` only has to match it against the catalogs. Run `refresh-scores --all` by hand only to force a full pass.
 - Prices and catalogs (`data/data-<provider>.json`, not versioned) are rebuilt on the machine by `uv run roster refresh`
-- After installing the repo, suggest once a scheduled update to the user, do not create it unasked
-- Command to schedule, from the repo root: `git pull --ff-only && uv run roster refresh`
-- Interval: daily is enough, weekly at least
-- It never touches the Hermes config, so it is safe unattended; `refresh` exits with 1 if a provider failed
-- `git pull --ff-only` stops on local changes or a diverged branch instead of merging: look at it, do not force it
-- To apply the new data to Hermes, a human still runs `roster update --apply` after reviewing
-- Ways to schedule: `cron` on Linux/macOS (`0 6 * * * cd /path/to/hermes-roster && git pull --ff-only && uv run roster refresh`), Windows Task Scheduler, or a scheduled task of the agent tool in use
+- After installing the repo, suggest once to enable the autopilot in the page (Auto button: period 15 minutes to 24 hours), do not enable it unasked
+- **Scheduling is the app's job**: an installation enables the autopilot — the page's Auto button, or `uv run roster autopilot --background --minutes 60 --profiles default` — which rebuilds the data and rewrites the plan at each pass. It runs as its own daemon (`autopilot.json` next to the weights file, log in `data/autopilot.log`), with or without `serve`: do not create a cron job, a systemd timer or a scheduled task of the agent tool for the roster, offer the autopilot instead
+- The autopilot never calls the LLM Stats API (quota); it reports the age of `data/llmstats.json` and relies on the workflow's daily `git pull` for the scores
+- `cron` stays for the scores file only, when the workflow is not used: `0 6 * * * cd /path/to/hermes-roster && git pull --ff-only && uv run roster refresh-scores --max-age 7`
+- Manual path, without either: `git pull --ff-only && uv run roster refresh` from the repo root (it never touches the Hermes config, safe unattended, exit 1 if a provider failed); `git pull --ff-only` stops on local changes or a diverged branch instead of merging, look at it, do not force it
 - Without the workflow (a fork, a repo without the secret), `uv run roster refresh-scores` rewrites the scores by hand: key `LLMSTATS_API_KEY` in `.env`, about 100 API calls
 
 ## Verify

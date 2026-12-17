@@ -73,6 +73,7 @@ All settings of a profile are written in one go, with Hermes's own config code (
 | `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
 | `serve` | Serve the page and its local API. `--background` runs it detached. |
 | `stop` | Stop the background server. |
+| `autopilot` | Run the schedule in its own daemon: rebuild the data and write the saved plan every 15 minutes to 24 hours. `--background`, `--minutes`, `--profiles`, `--status`, `--stop`. Needs neither `serve` nor the page. |
 
 Every file option has a default, so `uv run roster update` just works. Full reference: [docs/cli.md](docs/cli.md).
 
