@@ -63,7 +63,7 @@ Calculations read only `data*.json`: after `refresh`, reload the page to see the
 - Several indices (Math, Search, Long Ctx, Finance, Legal, Health) are missing for many models; Finance, Legal and Health are often almost identical for one model.
 - Scores published by the labs depend on their own evaluation choices.
 - Nothing here validates the choice on your own tasks.
-- The Preference axis uses the overall score as a proxy: LMArena could not be retrieved.
+- The Preference axis uses the overall score as a proxy: LLM Stats publishes no arena ranking.
 - Models without a score cannot be incumbents.
 
 ## Credits
