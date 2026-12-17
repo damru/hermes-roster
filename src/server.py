@@ -2,6 +2,7 @@
 import json
 import sys
 import threading
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
 from providers import PROVIDERS
 from store import atomic_json, data_path, snapshot_path
+import store
 
 MAX_BODY = 1 << 20
 
@@ -31,9 +33,15 @@ class Api:
         self.weights_path, self.page_path = Path(weights_path), Path(page_path)
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
+        self.autopilot_path = self.weights_path.with_name('autopilot.json')
+        self.lock = threading.RLock()
 
     def handle(self, method, path, body=b''):
-        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400."""
+        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: the scheduler thread of the autopilot shares the alias ladder with the page."""
+        with self.lock:
+            return self._handle(method, path, body)
+
+    def _handle(self, method, path, body=b''):
         try:
             if method == 'GET' and path == '/':
                 return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
@@ -45,11 +53,11 @@ class Api:
             if method == 'GET' and path == '/api/snapshot':
                 cfg = self.applied()
                 return self.reply({'ok': True, 'cfg': cfg} if cfg else {'ok': False, 'out': 'no saved snapshot yet'})
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores', '/api/autopilot'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores, '/api/autopilot': self.set_autopilot}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -91,11 +99,83 @@ class Api:
         return {'ok': True, 'out': self.scores_fn(), 'provider_info': self.provider_info()}
 
     def state(self):
-        """What the page needs before any computation: providers, Hermes detection, saved weights, defaults and the cost constants of the economy formula."""
+        """What the page needs before any computation: providers, Hermes detection, saved weights, defaults, the cost constants of the economy formula and the autopilot settings."""
         return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
                 'provider_info': self.provider_info(),
+                'autopilot': self.autopilot(),
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
+
+    AP_MIN, AP_MAX = 15, 1440
+
+    def autopilot(self):
+        """The autopilot settings and its last pass: {enabled, minutes, profiles, providers, last_run, last_result, next_run}; off by default, every 60 minutes, on the default profile and every provider."""
+        st = {'enabled': False, 'minutes': 60, 'profiles': ['default'], 'providers': [], 'last_run': None, 'last_result': '', 'last_selection': ''}
+        if self.autopilot_path.is_file():
+            try: st.update(json.loads(self.autopilot_path.read_text(encoding='utf-8')) or {})
+            except (OSError, ValueError): pass
+        st['minutes'] = max(self.AP_MIN, min(self.AP_MAX, int(st.get('minutes') or 60)))
+        st['next_run'] = (st.get('last_run') or 0) + st['minutes']*60
+        return st
+
+    def set_autopilot(self, doc):
+        """Saves the autopilot settings: `enabled`, `minutes` (15 to 1440), `profiles` (Hermes profile names written at each pass) and `providers`."""
+        st = self.autopilot()
+        if 'enabled' in doc: st['enabled'] = bool(doc['enabled'])
+        if doc.get('minutes') is not None:
+            m = doc['minutes']
+            if isinstance(m, bool) or not isinstance(m, (int, float)) or not self.AP_MIN <= m <= self.AP_MAX: raise ApiError(400, f'minutes: number {self.AP_MIN}..{self.AP_MAX}')
+            st['minutes'] = int(m)
+        if doc.get('profiles') is not None:
+            p = doc['profiles']
+            if not (isinstance(p, list) and p and all(isinstance(x, str) and PNAME.match(x) for x in p)): raise ApiError(400, 'profiles: list of Hermes profile names')
+            st['profiles'] = p
+        if doc.get('providers') is not None: st['providers'] = self.pick(doc['providers'])
+        if st['enabled'] and not (self.apply_fn and self.refresh_fn): raise ApiError(404, 'the autopilot needs the write and refresh handlers')
+        atomic_json(self.autopilot_path, st)
+        return {'ok': True, 'autopilot': self.autopilot()}
+
+    def run_autopilot(self):
+        """One autopilot pass: rebuild the provider data from the local LLM Stats file, then write the last saved plan to the Hermes profiles. The LLM Stats API is never called (`refresh-scores`): a pass every 15 minutes would burn the daily quota, the scores file comes from the scheduled job. The write is skipped when the selection did not change since the previous pass."""
+        st = self.autopilot()
+        out = []
+        try:
+            cfg = self.saved()
+            if not cfg: raise ApiError(400, 'no saved weights: save the plan once before enabling the autopilot')
+            names = st['providers'] or cfg.get('providers') or list(PROVIDERS)
+            if self.refresh_fn:
+                try: self.refresh_fn(names); out.append('data rebuilt')
+                except RuntimeError as e: out.append(f'data not rebuilt: {e}')
+            age = self.scores_age()
+            if age is not None: out.append(f'scores file {age} day(s) old')
+            hp = self.clean_profiles(cfg.get('hermes_profiles'))
+            res = self.engine_for(names, hp).run_selection({**cfg, 'providers': names})
+            key = json.dumps([res['aliases'], res['profiles'], res['auxiliary']], sort_keys=True)
+            if key == st.get('last_selection'):
+                out.append('selection unchanged: nothing written')
+            else:
+                self.apply_fn(res, st['profiles'], False)
+                st['last_selection'] = key
+                out.append('written to ' + ', '.join(st['profiles']))
+        except Exception as e:
+            out.append('failed: ' + (str(e) or type(e).__name__))
+        st['last_run'] = time.time()
+        st['last_result'] = time.strftime('%Y-%m-%d %H:%M') + ' · ' + ' · '.join(x for x in out if x)[:2000]
+        atomic_json(self.autopilot_path, st)
+        return st
+
+    def scores_age(self):
+        """Whole days since the local LLM Stats file was last written, or None when it is missing."""
+        p = store.DATA/'llmstats.json'
+        return int((time.time() - p.stat().st_mtime) // 86400) if p.is_file() else None
+
+    def tick(self):
+        """Runs one autopilot pass when it is enabled and its period elapsed; True when it ran. Takes the engine lock, so a pass never interleaves with a page request."""
+        with self.lock:
+            st = self.autopilot()
+            if not st['enabled'] or time.time() < st['next_run']: return False
+            self.run_autopilot()
+            return True
 
     @staticmethod
     def clean_profiles(hp):
@@ -235,10 +315,19 @@ def make_handler(api):
     return Handler
 
 
+def scheduler(api, every=30):
+    """Wakes every `every` seconds and lets the API run an autopilot pass when its period elapsed; a failing pass never kills the loop."""
+    while True:
+        time.sleep(every)
+        try: api.tick()
+        except Exception: pass
+
+
 def serve(api, port, host='127.0.0.1', lan=False):
-    """Listens on `host` (all interfaces with lan=True), single thread (the engine shares the alias ladder state). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
+    """Listens on `host` (all interfaces with lan=True), single thread (the engine shares the alias ladder state, the autopilot takes the same lock). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
     api.hosts = None if lan else {f'127.0.0.1:{port}', f'localhost:{port}'}
     httpd = QuietServer(('0.0.0.0' if lan else host, port), make_handler(api))
+    threading.Thread(target=scheduler, args=(api,), daemon=True).start()
     print(f'Hermes Roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass

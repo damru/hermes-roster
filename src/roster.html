@@ -318,6 +318,7 @@ dialog h2{margin:0}
         <button class="btn tert" type="button" role="menuitem" id="resetsaved" title="Revert all to saved" aria-label="Revert all to saved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="bt">Revert all to saved</span></button>
         <button class="btn danger" type="button" role="menuitem" id="resetall" title="Reset all weights" aria-label="Reset all weights"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span class="bt">Reset all weights</span></button>
       </div></div><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
+    <div class="ctl"><span class="lab">&nbsp;</span><button class="btn" id="apbtn" type="button" title="Autopilot: rebuild the data and write the saved plan at each period" aria-label="Autopilot" aria-haspopup="dialog"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 3.5a8.5 8.5 0 0 0-5.4 2.2L12 8.8l-3.2-1-2.3 2.3 2.7 1.6-4 4H2.6l2.2 2.2 1.6-1.6 1.5 2.7 2.3-2.3-1-3.2 3.1-3.1a8.5 8.5 0 0 0 2.2-5.4V3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="bt">Auto</span></button></div>
     <div class="ctl"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
   </div>
 
@@ -504,6 +505,26 @@ dialog h2{margin:0}
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn" id="appdlgx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
       <button class="btn primary" id="appgo" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Write to Hermes</button>
+    </div>
+  </dialog>
+  <dialog id="apdlg" aria-labelledby="apdlgt">
+    <h2 id="apdlgt">Autopilot</h2>
+    <p class="lead" style="margin-top:-4px">At each period the server rebuilds the provider data from the local LLM Stats file, then writes the saved plan to the Hermes profiles. Nothing is written when the selection did not change since the previous pass. It never calls the LLM Stats API: a pass every 15 minutes would burn the daily quota, so the scores file comes from its own scheduled job. The pass runs inside the server: no cron job, no timer to install.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin:14px 0 10px;font-size:13px"><input type="checkbox" id="apen"> Enabled</label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label for="apmin" style="font-size:13px">Every</label>
+      <input id="apmin" type="number" min="15" max="1440" step="15" value="60" aria-label="Period in minutes" style="width:100px;font:inherit;font-family:var(--mono);font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">
+      <span class="muted" style="font-size:12.5px">minutes, 15 to 1440</span>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      <label for="approf" style="font-size:13px">Profiles</label>
+      <input id="approf" type="text" spellcheck="false" aria-label="Hermes profiles to write" style="width:280px;font:inherit;font-family:var(--mono);font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">
+      <span class="muted" style="font-size:12.5px">comma separated</span>
+    </div>
+    <p class="muted" id="apst" role="status" style="font-size:12.5px;margin:14px 0 0;line-height:1.5"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" id="apx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
+      <button class="btn primary" id="apgo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
@@ -1182,6 +1203,28 @@ function fillConstants(){
   const f = {'k-floor': fx(COSTK.cost_floor, 2), 'k-ceil': fx(COSTK.cost_ceil, 0), 'k-log2': fx(Math.log2(COSTK.cost_ceil / COSTK.cost_floor), 2)};
   for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
 }
+let AP = {enabled: false, minutes: 60, profiles: ['default'], last_run: null, last_result: ''};
+function apShow(){
+  const st = AP || {};
+  $('#apbtn').classList.toggle('on', !!st.enabled);
+  $('#apbtn').title = st.enabled ? `Autopilot on, every ${st.minutes} min` : 'Autopilot: rebuild the data and write the saved plan at each period';
+  $('#apen').checked = !!st.enabled; $('#apmin').value = st.minutes || 60;
+  $('#approf').value = (st.profiles || ['default']).join(', ');
+  const nx = st.enabled ? (st.next_run && st.next_run * 1000) : null;
+  const due = nx ? (nx <= Date.now() ? 'due now' : 'Next pass: ' + esc(new Date(nx).toLocaleString())) : '';
+  $('#apst').innerHTML = (st.last_result ? esc(st.last_result) : 'No pass yet.') + (due ? '<br>' + due : '');
+}
+$('#apbtn').onclick = () => { apShow(); $('#apdlg').showModal(); };
+$('#apx').onclick = () => $('#apdlg').close();
+$('#apgo').onclick = async () => {
+  const profs = $('#approf').value.split(',').map(s => s.trim()).filter(Boolean), m = +$('#apmin').value;
+  if(!(m >= 15 && m <= 1440)){ toast('Period: 15 to 1440 minutes.', true); return; }
+  if(!profs.length){ toast('At least one profile.', true); return; }
+  try{ const r = await api('POST', '/api/autopilot', {enabled: $('#apen').checked, minutes: m, profiles: profs});
+    AP = r.autopilot; apShow(); $('#apdlg').close();
+    toast(AP.enabled ? `Autopilot on, every ${AP.minutes} min.` : 'Autopilot off.');
+  }catch(err){ toast(esc(err.message), true); }
+};
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
@@ -1194,6 +1237,7 @@ function fillConstants(){
     if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
     if(st.hermes.profiles.length){ HP = st.hermes.profiles; fillSelects(); }
     try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
+    AP = st.autopilot || AP; apShow();
     renderAll();
   }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>uv run roster serve</code>.</p>'); }
 })();

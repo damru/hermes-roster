@@ -134,6 +134,19 @@ uv run roster stop
 - All computation happens in Python; the page sends its state and displays the result.
 - Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults and the cost constants `cost_floor` and `cost_ceil` of the price formula), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh-scores` (the `refresh-scores` command, then a rebuild of every provider that has a data file; the small ↻ next to the LLM Stats credit in the page footer; needs the key in `.env`), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.json`).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
+- `POST /api/autopilot` sets the autopilot (`enabled`, `minutes` from 15 to 1440, `profiles` to write); `GET /api/state` returns it under `autopilot`, with the last pass and its result.
+
+## Autopilot: the schedule lives in the server
+
+The page's **Auto** button enables an autopilot pass every 15 minutes to 24 hours. A pass, inside `serve`, does three things and nothing else:
+
+- rebuilds the data of the plan's providers from the local `data/llmstats.json` (the `refresh` command);
+- writes the saved weights to the listed Hermes profiles (the `update --apply` path) — skipped when the selection did not change since the previous pass, so an idle period writes nothing;
+- records the pass in `autopilot.json` next to the weights file (`last_run`, `last_result`), which the page shows.
+
+It **never calls the LLM Stats API**: a pass every 15 minutes would burn the 250 daily calls within the hour. The scores file keeps its own slow schedule — the GitHub workflow (`refresh-scores --max-age 7`) or the footer's *Refresh scores* button — and the pass reports the file's age.
+
+An installation does not need a cron job, a systemd timer or an agent-scheduled task for the roster: enable the autopilot instead, with the period wanted. `cron` is only for the scores file, if the workflow is not used.
 
 ## Weights file
 

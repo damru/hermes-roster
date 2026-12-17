@@ -80,4 +80,23 @@ removed = []
 api3 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w3.json', page, None, lambda doc: removed.append(doc) or {'ok': True, 'out': ''})
 st, ct, data = api3.handle('POST', '/api/remove', json.dumps({'type': 'alias', 'name': 'x', 'all': True}).encode()); assert st == 200 and json.loads(data)['ok'] and removed == [{'type': 'alias', 'name': 'x', 'all': True}]
 assert api3.handle('GET', '/api/snapshot')[0] == 200 and not json.loads(api3.handle('GET', '/api/snapshot')[2])['ok']
+
+# Autopilot: off by default, its period validated, and a pass that refreshes, writes once, then skips an unchanged selection.
+import time
+assert call('GET', '/api/state')[1]['autopilot']['enabled'] is False
+assert call('POST', '/api/autopilot', {'minutes': 5})[0] == 400
+assert call('POST', '/api/autopilot', {'minutes': 2000})[0] == 400
+assert call('POST', '/api/autopilot', {'profiles': ['Bad Name']})[0] == 400
+assert call('POST', '/api/autopilot', {'minutes': 20, 'enabled': False})[0] == 200
+wrote, pulled, ran = [], [], []
+api6 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w6.json', page,
+                  lambda res, profs, dry: wrote.append((profs, dry)), None, lambda names: pulled.append(list(names)) or 'ok', lambda: ran.append(1) or 'ok')
+(tmp/'w6.json').write_text(json.dumps(b['config']), encoding='utf-8')
+st, _ct, s6 = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': True, 'minutes': 15, 'profiles': ['default']}).encode())
+s6 = json.loads(s6); assert st == 200 and s6['autopilot']['enabled'] and s6['autopilot']['minutes'] == 15, (st, s6)
+ap = api6.autopilot(); assert ap['next_run'] < time.time(), 'the first pass is due right after enabling'
+api6.run_autopilot(); assert pulled and wrote == [(['default'], False)] and not ran, (pulled, ran, wrote)
+assert api6.autopilot()['next_run'] > time.time(), 'the next pass waits one period'
+api6.run_autopilot(); assert len(wrote) == 1 and 'unchanged' in api6.autopilot()['last_result'], api6.autopilot()['last_result']
+assert api6.tick() is False
 print('ok api')
