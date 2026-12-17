@@ -254,6 +254,9 @@ try:
     sf = tmp/'llmstats.json'; sf.write_text(old_text, encoding='utf-8')
     os.environ['LLMSTATS_API_KEY'] = 'k'
     assert h.main(['refresh-scores', '--scores', str(sf)]) == 0 and sf.read_text(encoding='utf-8') == text and sf.with_name('llmstats.json.bak').read_text(encoding='utf-8') == old_text
+    n_hist = len([a for a in asked if a[0].endswith('/history')])
+    assert h.main(['refresh-scores', '--scores', str(sf), '--all']) == 0
+    assert len([a for a in asked if a[0].endswith('/history')]) > n_hist, '--all did not read the models again'
     del os.environ['LLMSTATS_API_KEY']; real_env, store.load_env = store.load_env, lambda p: None
     try:
         with contextlib.redirect_stderr(io.StringIO()): assert h.main(['refresh-scores', '--scores', str(sf)]) == 1 and sf.read_text(encoding='utf-8') == text

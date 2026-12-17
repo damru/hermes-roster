@@ -87,13 +87,13 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 ## refresh-scores: rewrite the LLM Stats scores file from the API
 
 ```bash
-uv run roster refresh-scores [--scores data/llmstats.json]
+uv run roster refresh-scores [--scores data/llmstats.json] [--max-age DAYS | --all]
 uv run roster refresh
 ```
 
 - Needs a free key from [llm-stats.com/developer](https://llm-stats.com/developer) in `LLMSTATS_API_KEY`: put it in the `.env` file at the repository root (`LLMSTATS_API_KEY=...`, not versioned; a variable already in the environment wins). The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
 - Reads, for each model of the file, for the top 50 of the general ranking and for every model the data files list as `unrated` (served by a provider, unknown to the file), its `conservative_rating` (the score the site shows) in every category: one call to `/v1/models/{id}/history?kind=ranking` per model, plus about 5 calls for the ranking, the model ids and the quota. A column the API gives no value for keeps the old value of the same model; a model absent from the API is left out.
-- Coverage is bounded by the plan: `--max-age DAYS` (default 3) reads again only the models older than that, never-read models first, then the oldest (`seen` per entry), and the calls left today cap the run. A catalog larger than the daily quota is therefore covered over a few runs instead of the oldest models being skipped forever; the log ends with how many models are left for a later run.
+- Coverage is bounded by the plan: `--max-age DAYS` (default 3) reads again only the models older than that, never-read models first, then the oldest (`seen` per entry), and the calls left today cap the run; `--all` reads every model whatever its age (`--max-age 0`), still capped by the quota. A catalog larger than the daily quota is therefore covered over a few runs instead of the oldest models being skipped forever; the log ends with how many models are left for a later run.
 - Cost: up to one call per model of the file plus the catalog models, against 250 a day on the Community plan (2026-12-17); the command stops before starting when the remaining quota cannot cover the fixed calls, and spaces the calls (45 a minute, the plan allows bursts of 50).
 - The previous file is kept as `llmstats.json.bak` (not versioned). The file is versioned and a daily GitHub Actions workflow runs this command and commits the result: add the repository secret `LLMSTATS_API_KEY` (Settings, Secrets and variables, Actions). The Community plan forbids redistribution (`redistribution_allowed: false`): keep the repository private. The data files are not rebuilt: run `refresh` after it (the page button does both).
 - Exit code 1 on a missing key or an API error (the message never contains the key).
