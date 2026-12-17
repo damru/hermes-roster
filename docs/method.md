@@ -42,6 +42,14 @@ S = α · Q'/100 + (1 − α) · E        Q' = Q × 100/60
 
 LLM Stats scores top out near 60, so Q is rescaled to 100 inside S. Floors, gaps and thresholds stay in LLM Stats points. `economy = 0` ranks on quality alone; `economy = 1` on price alone.
 
+What the economy weight buys is read as `λ`, the quality points accepted for a doubling of the price:
+
+```
+λ = 60 · (1 − α) / (α · log₂(ceiling / floor))       α = 1 − economy
+```
+
+λ is 0 at economy 0 and grows without bound as economy approaches 1. The page shows it per profile in the *Incumbents* table, so a weight can be chosen by its effect rather than by its number.
+
 ## Aliases and the minimum gap
 
 An alias is a named rule that picks one model: a **floor** on the LLM-Stats score plus, optionally, its **own weights** (the profile's otherwise). The floor decides what kind of rule it is.

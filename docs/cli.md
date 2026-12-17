@@ -21,6 +21,7 @@ Writes nothing.
 | `--data FILE` | Data file (default: `data/data-<provider>.json`). |
 | `--providers A,B,C` | Comma-separated list of `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go`, or `all` (those whose data file exists). Default: the `providers` of the weights file, else the providers of the Hermes config that have a data file, else `nous`. |
 | `--delta N` | Minimum gap between aliases (overrides the file). |
+| `--axis NAME=VALUE` | Sets one weight for this run, on top of the file's weights (`reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`). Repeatable, writes nothing. |
 | `--format` | `json` or `hermes`. |
 
 ## update: save, and optionally write to Hermes
@@ -43,6 +44,7 @@ Two levels:
 | `--dry-run` | With `--apply`: print only. |
 | `--profile NAME` | Target profile, repeatable (default: `default`). |
 | `--all` | All detected profiles. |
+| `--axis NAME=VALUE` | Sets one weight for this run only, for the targeted profiles: `--apply --profile ada --axis economy=0.3`. Repeatable, writes no weights file. |
 | `--live-file FILE` | Where to write the live file. |
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
@@ -191,7 +193,7 @@ uv run roster update --apply --profile ada --axis longctx=0.8
 
 The names are `reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`. Without `--profile`, the override applies to every profile of the run.
 
-See `data/weights.example.json` for a full example.
+`data/weights.example.json` is a minimal file that works as it is; the schema above is the whole format, and the page's *Save* produces the same shape.
 
 - `weights`: eight numbers, in this order: Reasoning, Preference, Coding, Agents & tools, Vision, Long context, Domains, Economy. They are renormalized to sum to 1.
 - `aliases`: default is `free` plus small 25, medium 40, deep 50, frontier 58 and `balanced` (floor 0, the profile's own weights: the best model of the whole catalog for that profile, outside the minimum gap). Add or remove freely (`{"free": {}, "tiny": {"floor": 30}}`). A floor above 0 makes a band of the minimum gap; a floor of 0 makes an open alias — the best model of the whole catalog, outside the gap — and it can carry its own weights: `{"value": {"floor": 0, "weights": [0,0,0,0,0,0,0,1]}}` is the cheapest model, `{"maxdom": {"floor": 0, "weights": [0,0,0,0,0,0,1,0]}}` the best on domains (one number per axis: reasoning, preference, coding, agents, vision, long context, domains, economy; they are normalised).
