@@ -713,9 +713,10 @@ function renderControls(){
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
 function renderProfile(){
-  const res = profRes(PR), tot = ORDER.reduce((k, t) => k + (res[t] ? res[t].co : 0), 0);
+  const res = profRes(PR);
+  const tin = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pin : 0), 0), tout = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pout : 0), 0);
   $('#pdesc').textContent = pdesc(PR);
-  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${fx(x.co,2)} $</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${fx(tot,2)} $</b><div class="muted">per million tokens</div></div>`;
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${fx(x.m.pin,2)} / ${fx(x.m.pout,2)} $</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${fx(tin,2)} / ${fx(tout,2)} $</b><div class="muted">in / out, per million tokens</div></div>`;
 }
 
 const RC = {cx:220, cy:190, k:118};
@@ -935,7 +936,7 @@ function renderMatrix(){
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
-      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.co,2)} $</small></td>`;
+      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)} · score ${fx(x.m.score,1)} · ${fx(x.m.pin,2)} / ${fx(x.m.pout,2)} $ in / out</small></td>`;
     });
     h += '</tr>';
   });
