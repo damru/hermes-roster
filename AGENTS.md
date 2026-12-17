@@ -67,11 +67,6 @@ Details in `.agents/rules/`; each file has a `description` and, when it applies 
 - `code.md`: style, comments, module boundaries, single sources of truth
 - `hermes-safety.md`: what may touch a real Hermes install
 - `page.md`: the web page, themes, text; `docs/DESIGN.md` is the authority for its tokens and components
-- `git.md`: commits and pushing
+- Commits, branches, remotes and secrets are environment tooling: the `git-workflow` skill holds them, this repository holds no git rule
 
 - Skills in `.agents/skills/`: `verify`, `refresh-data`
-
-## Remote
-
-- `origin` is SSH (`git@github.com:damru/hermes-roster.git`), key `~/.ssh/id_ed25519` registered on the `damrubot` account
-- No token in the remote URL, no token in a command output (see `.agents/rules/git.md`)
