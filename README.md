@@ -14,10 +14,10 @@ Hermes lets you name models (`model_aliases`) and give each background task its 
 | Résumés | Quality scores published by [LLM Stats](https://llm-stats.com) |
 | Salary | Price per million tokens |
 | Job description | The weights you set per profile and per slot (reasoning, coding, agents, vision, economy…) |
-| Pay grades | Aliases (`small`, `medium`, `deep`, `frontier`, `free`), each with a quality floor |
+| Pay grades | Aliases: a rule per name — the default set (`free`, `small`, `medium`, `deep`, `frontier`, `balanced`) reads as a scale of pay grades, but an alias can be any rule you need |
 | Org chart | Your Hermes profiles and `auxiliary.<slot>` entries |
 | Hiring decision | The incumbent elected for each alias and slot |
-| Spacing between pay grades | The minimum gap δ between neighbouring aliases |
+| Spacing between pay grades | The minimum gap δ between neighbouring aliases, on the scale of pay grades only |
 | Signed contract | A direct edit of `config.yaml` (or `hermes config set`), after a preview and a backup |
 
 Two ways in, one engine: a **web page** to explore and tweak, and a **command line** to script and automate. Both run on your machine; the only thing that leaves it is the catalog download.
@@ -25,7 +25,10 @@ Two ways in, one engine: a **web page** to explore and tweak, and a **command li
 ## Highlights
 
 - **Reproducible**: same weights, same data, same selection. No favourites, no office politics.
-- **Quality versus price**: one *Economy* weight slides from "best hire, whatever the salary" to "cheapest who is good enough".
+- **Quality versus price**: one *Economy* weight slides from "best hire, whatever the salary" to "cheapest who is good enough"; a hard bound (`max_cost`) refuses a salary outright.
+- **An alias is a rule, not a level**: a quality floor, optionally its own weights, a quality cap and price bounds. The default pay grades are one way to use them — `balanced` ranks the whole catalog with the profile's weights, `value` on price alone, `maxdom` on domains alone.
+- **Scheduled by itself**: the autopilot rebuilds the data and rewrites the plan every 15 minutes to 24 hours, from its own daemon — a systemd user unit if you want it to survive a reboot, no cron entry, no agent task.
+- **Real prices on screen**: every incumbent shows its input and output price per million tokens, not the blended cost the formula uses.
 - **Per profile and per slot**: each Hermes profile and each auxiliary slot (`vision`, `compression`, `title_generation`…) has its own job description.
 - **Several providers at once**: Nous and OpenRouter candidates compete together, each at its own price. The cheaper listing of the same model wins.
 - **Safe writes**: preview first, a backup of each `config.yaml`, then only the settings that changed are written. Nobody is fired without a paper trail.
@@ -44,12 +47,13 @@ uv run roster serve
 
 Prefer plain Python? Install `ruamel.yaml` (`python -m pip install ruamel.yaml`) and replace `uv run roster` with `python src/roster.py` in every command of this page and of [docs/cli.md](docs/cli.md).
 
-Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias, and saves your weights as you move them.
+Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias with its input and output price, and saves your weights as you move them.
 
-No page needed? Compute and print the selection:
+No page needed? Compute and print the selection, and set a single weight for one run without touching any file:
 
 ```bash
 uv run roster select --format hermes
+uv run roster select --axis coding=1 --axis economy=0     # the best coder, whatever it costs
 ```
 
 ## Saving to Hermes
@@ -62,12 +66,21 @@ Your weights are **saved automatically** to `.roster/roster-weights.json` in the
 
 All settings of a profile are written in one go, with Hermes's own config code (a few seconds in total); it runs in the background with a progress count. From the command line, `update --apply` does the same ([docs/cli.md](docs/cli.md)).
 
+## Scheduled updates
+
+```bash
+uv run roster autopilot --install --minutes 360 --profiles default   # systemd user unit, survives a reboot
+uv run roster autopilot --status
+```
+
+At each period the daemon rebuilds the data from the local scores file, then writes the saved plan to the chosen profiles — and writes nothing when the selection did not change. It never calls the LLM Stats API: that file keeps its own daily schedule (the workflow, or `refresh-scores`). The page's **Auto** button drives the same daemon, with a switch, a period preset and the list of profiles to write.
+
 ## Commands at a glance
 
 | Command | Purpose |
 |---|---|
-| `select` | Compute and print the selection (JSON or Hermes format). Writes nothing. |
-| `update` | Write `live.json`; with `--apply`, write into Hermes. |
+| `select` | Compute and print the selection (JSON or Hermes format). Writes nothing. `--axis name=value` sets one weight for the run. |
+| `update` | Write `live.json`; with `--apply`, write into Hermes. Same `--axis` override. |
 | `revert` | Put the weights (all, or some profiles/slots) back to those of the last write to Hermes. |
 | `profiles` | List detected Hermes profiles and their description. |
 | `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
@@ -79,7 +92,9 @@ Every file option has a default, so `uv run roster update` just works. Full refe
 
 ## How the choice is made
 
-Each candidate gets a quality score per task from seven axes (reasoning, preference, coding, agents and tools, vision, long context, domains), averaged with your weights. A price score comes in through the eighth weight, *Economy*. Each alias is a pay grade (a quality band); its incumbent is the model with the best blended score of quality and price in that band, and neighbouring grades are kept at least *δ* quality points apart, so the org chart has no two identical levels. Read the formulas in [docs/method.md](docs/method.md).
+Each candidate gets a quality score per task from seven axes (reasoning, preference, coding, agents and tools, vision, long context, domains), averaged with your weights. A price score comes in through the eighth weight, *Economy*.
+
+An alias is then a rule that picks one model: a quality floor and, optionally, its own weights and bounds. A floor above zero makes a **band** — the default set is a scale of pay grades, its bands kept at least *δ* quality points apart so the org chart has no two identical levels. A floor of zero makes an **open rule** on the whole catalog: the profile's weights (`balanced`), a single axis (`maxdom`), price alone (`value`), or a budget (`max_cost`). Each weight, its origin and its effect is described in [docs/method.md](docs/method.md); the interface rules are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Data and credits
 
