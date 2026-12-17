@@ -240,7 +240,7 @@ try:
     assert len([a for a in asked if a[0].endswith('/history')]) == n_hist, 'a model read today was read again inside max_age'
     llmstats.refresh_scores('k', text, max_age=0)
     assert len([a for a in asked if a[0].endswith('/history')]) > n_hist, 'max_age=0 did not read the models again'
-    assert 'not found in the API' in log and 'OnlyOld' in log, log
+    assert 'unknown to the API' in log and 'OnlyOld' in log, log
     hist = [a for a in asked if a[0] == '/models/gamma/history']
     pages = [a[2] for a in asked if a[0] == '/models']
     assert hist and hist[-1][2]['kind'] == 'ranking' and 'from' in hist[-1][2] and pages[:2] == [{'limit': 200}, {'limit': 200, 'cursor': 'c2'}] and all(a[1] == 'k' for a in asked), asked

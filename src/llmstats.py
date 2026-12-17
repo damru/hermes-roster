@@ -32,11 +32,11 @@ def load(text):
 
 
 def model_ids(key):
-    """{normalized name: model id} of every model of the API (pages of 200)."""
+    """{normalized name: (model id, name)} of every model of the API (pages of 200)."""
     out, cursor = {}, None
     while True:
         page = get('/models', key, limit=200, **({'cursor': cursor} if cursor else {}))
-        out.update({norm(m['name']): m['id'] for m in page['models']})
+        out.update({norm(m['name']): (m['id'], m['name']) for m in page['models']})
         cursor = page.get('next_cursor')
         if not cursor: return out
 
@@ -69,19 +69,16 @@ def _stale(seen, today, max_age):
     except (ValueError, OverflowError): return True
 
 
-def fetch_models(key, names, budget=None, old=None, max_age=0):
-    """The top of the general ranking plus the models called `names` read from their history:
+def fetch_models(key, names, budget=None, old=None, max_age=0, unrated=None):
+    """The top of the general ranking plus every model the API knows, read from their history:
     ({normalized name: {id, name, ratings, evaluated, seen}}, names the API does not know, ids whose history call failed, the names left for a later run).
-    `names` carries the models of the provider catalogs, so a model outside every ranking is covered too. A model read less than `max_age` days ago is skipped, `budget` caps the history calls and they go to the models never read, then the ones read longest ago (`seen`), so a catalog larger than the daily quota is still covered over a few runs."""
+    `names` is only used to report the ones the API does not know: the API's own model list is the source, so the file ends up holding every rated model. A model read less than `max_age` days ago is skipped, `old` gives the `seen` of the models in the file and `unrated` that of the ones read and found without a general rating, `budget` caps the history calls and they go to the models never read, then the ones read longest ago."""
     out = top_models(key)
     known = model_ids(key)
     today = time.strftime('%Y-%m-%d')
-    todo = []
-    for n in names:
-        k = norm(n)
-        if k not in known or not _stale(((old or {}).get(k) or {}).get('seen'), today, max_age): continue
-        todo.append((k, known[k], n))
-    todo.sort(key=lambda t: (1 if t[0] in (old or {}) else 0, ((old or {}).get(t[0]) or {}).get('seen') or ''))
+    seen = lambda k: ((old or {}).get(k) or {}).get('seen') or (unrated or {}).get(k)
+    todo = [(k, mid, name) for k, (mid, name) in known.items() if _stale(seen(k), today, max_age)]
+    todo.sort(key=lambda t: (1 if t[0] in (old or {}) or t[0] in (unrated or {}) else 0, seen(t[0]) or ''))
     keep, later = (todo, []) if budget is None else (todo[:max(budget, 0)], todo[max(budget, 0):])
     failed = []
     for k, mid, name in keep:
@@ -107,21 +104,33 @@ def merge(old, new):
     return sorted(out.values(), key=lambda m: (-m['ratings']['general'], m['name']))
 
 
+def load_unrated(text):
+    """{normalized name: date} of the models already read and found without a general rating, so they are not read again before `max_age` days."""
+    if not text.strip().startswith('{'): return {}
+    return {norm(n): d for n, d in (json.loads(text).get('unrated') or {}).items()}
+
+
 def refresh_scores(key, old_text, today=None, extra_names=(), max_age=0):
-    """New scores file text from the API and the log of what was fetched. `extra_names` are the models a provider serves that the file does not know yet (the `unrated` lists of the data files): they are covered when the plan has calls left for them. A model read less than `max_age` days ago is left alone, so the daily cost stays under the plan's quota. The text is the old one, date included, when no model changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
+    """New scores file text from the API and the log of what was fetched. The file mirrors the API's model list: every model it knows is read, without waiting for a provider catalog to mention it, and the ones without a general rating are kept in `unrated` with their read date. `extra_names` are models a provider serves that the API does not list; they cost nothing, only reported. A model read less than `max_age` days ago is left alone, so the daily cost stays under the plan's quota. The text is the old one, date included, when nothing changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
     if not key: raise RuntimeError('LLMSTATS_API_KEY is not set (put it in the .env file at the repository root)')
-    old = load(old_text)
+    old, unr = load(old_text), load_unrated(old_text)
     names = sorted({m['name'] for m in old.values()} | {n for n in extra_names if n})
     left = get('/account', key)['usage'].get('remaining')
     fixed = FIXED_CALLS
     budget = None if left is None else left - fixed
     if budget is not None and budget < 0: raise RuntimeError(f'LLM Stats quota: {left} calls left today, {fixed} needed for the ranking and the model list')
-    new, missing, failed, later = fetch_models(key, names, budget=budget, old=old, max_age=max_age)
+    new, missing, failed, later = fetch_models(key, names, budget=budget, old=old, max_age=max_age, unrated=unr)
     models = merge(old, new)
-    same = old_text.lstrip().startswith('{') and json.loads(old_text)['models'] == models
-    text = old_text if same else json.dumps({'schema': SCHEMA, 'fetched_at': today or time.strftime('%Y-%m-%d'), 'source': 'LLM Stats API (conservative_rating)', 'models': models}, ensure_ascii=False, indent=1) + '\n'
-    log = f"LLM Stats: {len(new)} models read from the API, {len(models)} in the file" + ('' if not same else ', no change')
-    if missing: log += f"; {len(missing)} not found in the API, old values kept ({', '.join(missing[:5])}{'…' if len(missing) > 5 else ''})"
+    rated = {norm(m['name']) for m in models}
+    unrated = {k: d for k, d in unr.items() if k not in rated}
+    unrated.update({k: v['seen'] for k, v in new.items() if v.get('seen') and 'general' not in (v.get('ratings') or {})})
+    label = {k: m['name'] for k, m in old.items()}; label.update({k: v['name'] for k, v in new.items()})
+    doc = {'schema': SCHEMA, 'fetched_at': today or time.strftime('%Y-%m-%d'), 'source': 'LLM Stats API (conservative_rating)',
+           'models': models, 'unrated': {label.get(k, k): d for k, d in sorted(unrated.items())}}
+    same = old_text.lstrip().startswith('{') and {k: v for k, v in json.loads(old_text).items() if k != 'fetched_at'} == {k: v for k, v in doc.items() if k != 'fetched_at'}
+    text = old_text if same else json.dumps(doc, ensure_ascii=False, indent=1) + '\n'
+    log = f"LLM Stats: {len(new)} models read from the API, {len(models)} rated in the file, {len(unrated)} read without a rating" + ('' if not same else ', no change')
+    if missing: log += f"; {len(missing)} served by a provider but unknown to the API, old values kept ({', '.join(missing[:5])}{'…' if len(missing) > 5 else ''})"
     if failed: log += f"; {len(failed)} calls failed, old values kept"
     if later: log += f"; {len(later)} models left for a later run (plan quota)"
     return text, log

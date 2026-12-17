@@ -179,7 +179,7 @@ def refresh_provider(a, provider):
 
 
 def scores_extra_names():
-    """Names of the models a provider catalog serves but the scores file has no rating for: the `unrated` lists of the data files, so a model outside every ranking is still looked up."""
+    """Names of the models the provider catalogs serve, taken from the `unrated` lists of the data files: the API's own list drives the refresh, these are only reported when LLM Stats does not know them."""
     names = []
     for f in sorted(store.DATA.glob('data-*.json')):
         try: names += [u['name'] for u in json.loads(f.read_text(encoding='utf-8')).get('unrated') or []]
