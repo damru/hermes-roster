@@ -14,7 +14,7 @@ Two save levels:
   revert    puts weights back to those of the last write to Hermes.
   remove    removes an alias or an auxiliary slot from the Hermes configs.
 """
-import argparse, contextlib, io, json, os, signal, subprocess, sys, time, urllib.request
+import argparse, contextlib, io, json, os, shutil, signal, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -133,6 +133,76 @@ def autopilot_ops(a):
     return (lambda names: web_refresh(a, names)), select, (lambda res, profiles: hermes.apply_selection(res, profiles, a.hermes_home, None, False))
 
 
+UNIT_NAME = 'roster-autopilot.service'
+
+
+def unit_path():
+    """The user unit that keeps the autopilot alive across reboots: ~/.config/systemd/user/roster-autopilot.service."""
+    return Path.home()/'.config/systemd/user'/UNIT_NAME
+
+
+def has_systemd():
+    """True when this machine can supervise the daemon with a user unit."""
+    return bool(shutil.which('systemctl')) and Path('/run/systemd/system').is_dir()
+
+
+def systemd_user(*args, run=subprocess.run):
+    """Runs `systemctl --user ...` and returns (ok, message)."""
+    try: p = run(['systemctl', '--user', *args], capture_output=True, text=True)
+    except OSError as e: return False, str(e)
+    return p.returncode == 0, (p.stderr or p.stdout or '').strip()
+
+
+def install_unit(a):
+    """Installs and starts the user unit that runs the autopilot, so it survives a reboot without `serve`; returns an exit code."""
+    if not has_systemd():
+        print('error: no systemd on this machine, run the daemon with --background and a supervisor of your own', file=sys.stderr); return 1
+    weights = weights_file(a).resolve()
+    py = Path(__file__).resolve().parent.parent/'.venv/bin/python'
+    exe = str(py) if py.is_file() else sys.executable
+    env = [f'Environment=PATH={os.environ.get("ROSTER_UNIT_PATH") or "/home/" + os.environ.get("USER", "") + "/.local/bin:/usr/local/bin:/usr/bin:/bin"}']
+    home = hermes.hermes_root(a.hermes_home)
+    if home: env.append(f'Environment=HERMES_HOME={home}')
+    text = f"""[Unit]
+Description=Hermes Roster autopilot
+After=network.target
+
+[Service]
+Type=simple
+{chr(10).join(env)}
+WorkingDirectory={Path(__file__).resolve().parent.parent}
+ExecStart={exe} {Path(__file__).resolve()} autopilot --weights {weights}{f' --hermes-home {a.hermes_home}' if a.hermes_home else ''}
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+"""
+    p = unit_path(); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(text, encoding='utf-8')
+    ok, msg = systemd_user('daemon-reload')
+    if not ok: print(f'error: {msg}', file=sys.stderr); return 1
+    ok, msg = systemd_user('enable', '--now', UNIT_NAME)
+    if not ok: print(f'error: {msg}', file=sys.stderr); return 1
+    linger = subprocess.run(['loginctl', 'show-user', os.environ.get('USER', ''), '-p', 'Linger', '--value'], capture_output=True, text=True).stdout.strip()
+    if linger != 'yes':
+        r = subprocess.run(['loginctl', 'enable-linger', os.environ.get('USER', '')], capture_output=True, text=True)
+        print('linger: ' + ('enabled' if r.returncode == 0 else 'could not be enabled (' + (r.stderr or '').strip() + '): the unit will start at your next login, not at boot'))
+    print(f'{UNIT_NAME} installed and started ({p}); it now survives a reboot, with or without `serve`')
+    return 0
+
+
+def uninstall_unit():
+    """Stops and removes the user unit; returns an exit code."""
+    p = unit_path()
+    if p.is_file():
+        systemd_user('disable', '--now', UNIT_NAME)
+        p.unlink()
+        systemd_user('daemon-reload')
+        print(f'{UNIT_NAME} removed')
+    else: print('no autopilot unit installed')
+    return 0
+
+
 def start_autopilot(a, quiet=False, popen=subprocess.Popen, wait=5.0):
     """Starts the autopilot as a detached process of its own: output in data/autopilot.log, pid in the state file (`autopilot.json` next to the weights). Returns an exit code."""
     st_path = autopilot.state_path(weights_file(a))
@@ -140,6 +210,10 @@ def start_autopilot(a, quiet=False, popen=subprocess.Popen, wait=5.0):
     if st['running']:
         if not quiet: print(f"autopilot already running (pid {st['pid']}); stop it with: roster autopilot --stop")
         return 0
+    if unit_path().is_file() and has_systemd():
+        ok, msg = systemd_user('start', UNIT_NAME)
+        if not quiet: print(msg or ('autopilot started by ' + UNIT_NAME if ok else msg))
+        return 0 if ok else 1
     st['enabled'] = True; autopilot.write(st_path, st)
     cmd = [sys.executable, str(Path(__file__).resolve()), 'autopilot', '--weights', str(weights_file(a))] + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
     detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
@@ -158,6 +232,9 @@ def autopilot_daemon(action, a):
     """Starts or stops the autopilot daemon on behalf of the page; returns (ok, message) for the API."""
     st_path = autopilot.state_path(weights_file(a))
     st = autopilot.read(st_path)
+    if unit_path().is_file() and has_systemd():
+        ok, msg = systemd_user('start' if action == 'start' else 'stop', UNIT_NAME)
+        return ok, msg or ('autopilot started' if action == 'start' else 'autopilot stopped')
     if action == 'start':
         if st['running']: return True, f'autopilot already running (pid {st["pid"]})'
         ok = start_autopilot(a, quiet=True) == 0
@@ -175,11 +252,18 @@ def cmd_autopilot(a):
     st_path = autopilot.state_path(weights_file(a))
     if a.status:
         st = autopilot.read(st_path)
-        print(f"autopilot: {'on' if st['enabled'] else 'off'}, every {st['minutes']} min, profiles {', '.join(st['profiles']) or '-'}, daemon {('alive (pid %s)' % st['pid']) if st['running'] else 'not running'}")
+        sup = ('unit ' + UNIT_NAME) if unit_path().is_file() and has_systemd() else 'detached process'
+        print(f"autopilot: {'on' if st['enabled'] else 'off'}, every {st['minutes']} min, profiles {', '.join(st['profiles']) or '-'}, daemon {('alive (pid %s)' % st['pid']) if st['running'] else 'not running'}, supervisor {sup}")
         print(f"  last pass: {st['last_result'] or 'none'}")
         print(f"  next pass: {time.strftime('%Y-%m-%d %H:%M', time.localtime(st['next_run'])) if st['enabled'] else 'not scheduled'}")
         return 0
+    if a.install: return install_unit(a)
+    if a.uninstall: return uninstall_unit()
     if a.stop:
+        if unit_path().is_file() and has_systemd():
+            ok, msg = systemd_user('stop', UNIT_NAME)
+            st = autopilot.read(st_path); st['pid'] = None; st['enabled'] = False; autopilot.write(st_path, st)
+            print(msg or ('stopped' if ok else 'error')); return 0 if ok else 1
         st = autopilot.read(st_path)
         if not st['running']: print('no autopilot daemon'); return 0
         pid = st['pid']
@@ -239,7 +323,7 @@ def cmd_serve(a):
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
     api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a))
-    if autopilot.read(autopilot.state_path(weights_file(a)))['enabled']: start_autopilot(a, quiet=True)
+    if autopilot.read(autopilot.state_path(weights_file(a)))['enabled']: start_autopilot(a, quiet=True)  # no-op under the unit
     server.serve(api, a.port, a.host, a.lan)
     return 0
 
@@ -399,6 +483,8 @@ def main(argv=None):
     au.add_argument('--background', action='store_true', help='start detached instead of blocking (log in data/autopilot.log)')
     au.add_argument('--status', action='store_true', help='print the state of the autopilot and exit')
     au.add_argument('--stop', action='store_true', help='stop the running autopilot daemon')
+    au.add_argument('--install', action='store_true', help='install and start a systemd user unit, so the autopilot survives a reboot without `serve`')
+    au.add_argument('--uninstall', action='store_true', help='remove that unit')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
     rv.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root)')
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')

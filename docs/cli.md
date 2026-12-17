@@ -139,10 +139,14 @@ uv run roster stop
 ## Autopilot: a daemon of its own
 
 ```bash
-uv run roster autopilot [--background] [--every SECONDS] [--weights FILE] [--hermes-home DIR]
+uv run roster autopilot [--background] [--every SECONDS] [--minutes N] [--profiles a,b] [--weights FILE]
+uv run roster autopilot --install      # a systemd user unit, for a machine without `serve`
+uv run roster autopilot --uninstall
 uv run roster autopilot --status
 uv run roster autopilot --stop
 ```
+
+`--install` is the answer for a headless machine: it writes `~/.config/systemd/user/roster-autopilot.service` (Restart=always, `WantedBy=default.target`), enables it, starts it, and enables linger so the unit comes back at boot without a login. The daemon then lives on its own — no `serve`, no cron — and `--stop`, the page, and `serve`'s startup check all go through systemd when the unit is installed. `--uninstall` removes it.
 
 The page's **Auto** button enables an autopilot pass every 15 minutes to 24 hours, but the mode does not need the page and does not need `serve`: it is a separate process, started by the button or by the command above, with its own pid in `autopilot.json` next to the weights file (the state: `enabled`, `minutes`, `profiles`, last pass, next pass, pid). The page only reads that state and asks for a start or a stop through `POST /api/autopilot`; nothing runs inside `serve`.
 
