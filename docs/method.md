@@ -43,6 +43,8 @@ An alias is a named rule that picks one model: a **floor** on the LLM-Stats scor
 
 `free` is neither: the best free model of the profile.
 
+Either kind can carry bounds, applied before the score: a quality cap `sat` (beyond it, quality stops counting and the cheaper model wins, as for an auxiliary slot) and effective-cost bounds `min_cost` / `max_cost`, a hard filter — a weight trades quality against price, a bound refuses the model outright.
+
 ## Auxiliary slots
 
 Each slot has its own weights and a **sufficient quality** `sat`: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins. Each slot gets a **fallback chain**. First come the **twins** of the incumbent: the same model (free and paid are kept apart) at the other enabled providers, only when their prices are exactly the same (a promotion or any other price difference makes it another offer, not a fallback). Then a **fallback** from another publisher: a paid model when the incumbent is free and a free one when it is paid, so a quota or credit limit on one side does not leave the slot without a model. When no model of the opposite kind is eligible (for example `approval` and `mcp` never use free models), it is an equivalent model from another publisher. The `sat` defaults are hand-picked, not measured.

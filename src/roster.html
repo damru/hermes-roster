@@ -437,7 +437,7 @@ dialog h2{margin:0}
         <p><b>Dominance with tolerance.</b> A rules out B only if A is at least as good and as cheap, and the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise A and B are equivalent.</p>
         <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback chain starts with the same model at the other providers when they ask the very same prices (a different price, such as a promotion, makes it another offer), then an equivalent model from another publisher when one exists.</p>
         <p><b>Free.</b> Effective cost = the $<span class="k-floor"></span> floor, whatever the list price of a paid twin.</p>
-        <p><b>Aliases.</b> An alias is a rule that picks one model: a floor on the LLM-Stats score and, optionally, its own weights. A floor above 0 makes a <b>band</b>: a model takes the band with the highest floor it reaches (frontier from 58, deep 50 to 57, medium 40 to 49, small below 40, by default), and the bands of a profile are chosen together under the minimum gap. A floor of 0 makes an <b>open rule</b>: no band, no minimum gap, the best S over the whole catalog with the alias weights (the profile's when it has none) — 100 % domains takes the best model for that axis, 100 % economy the cheapest, and the profile's weights the best model of everything at once. <span class="mono">free</span> is neither: the best free model of the profile. A band T also accepts a model from the band above whose cost does not exceed the 75th percentile of T, and a model from the band below whose Q stays within 3 points of the floor.</p>
+        <p><b>Aliases.</b> An alias is a rule that picks one model: a floor on the LLM-Stats score and, optionally, its own weights. A floor above 0 makes a <b>band</b>: a model takes the band with the highest floor it reaches (frontier from 58, deep 50 to 57, medium 40 to 49, small below 40, by default), and the bands of a profile are chosen together under the minimum gap. A floor of 0 makes an <b>open rule</b>: no band, no minimum gap, the best S over the whole catalog with the alias weights (the profile's when it has none) — 100 % domains takes the best model for that axis, 100 % economy the cheapest, and the profile's weights the best model of everything at once. <span class="mono">free</span> is neither: the best free model of the profile. A band T also accepts a model from the band above whose cost does not exceed the 75th percentile of T, and a model from the band below whose Q stays within 3 points of the floor. Either kind can carry a quality cap (<span class="mono">sat</span>: beyond it, quality stops counting and the cheaper model wins) and effective-cost bounds (<span class="mono">min_cost</span>, <span class="mono">max_cost</span>): a hard filter, where a weight only trades quality against price.</p>
       </div>
     </details>
 
@@ -937,19 +937,26 @@ function renderAlias(){
       + `<option value=""${one === '' ? ' selected' : ''}>profile weights</option>`
       + AXN.map((n, i) => `<option value="${i}"${one === String(i) ? ' selected' : ''}>${esc(n)} only</option>`).join('') + '</select>';
   };
-  let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Rule</th><th>Models</th><th></th></tr>';
-  if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="muted">—</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
+  let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Rule</th><th>Max $/M · Q cap</th><th>Models</th><th></th></tr>';
+  if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="muted">—</td><td class="muted">—</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
+  const num = (id, kind, v, ph, wd) => `<input class="${kind}" data-a="${esc(id)}" type="number" min="0" step="0.1" value="${v == null ? '' : v}" placeholder="${ph}" aria-label="${ph} of ${esc(id)}" style="width:${wd}px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">`;
   ORDER.forEach(t => { const a = ALIASL.find(x => x.id === t) || {id: t, floor: FLOORS[t]};
     h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td>`
       + `<td>${FLOORS[t] > 0 ? '<span class="muted">band</span>' : axisSel(t, a.weights)}</td>`
+      + `<td>${num(t, 'almx', a.max_cost, 'no limit', 70)} ${num(t, 'alsat', a.sat, 'no cap', 62)}</td>`
       + `<td class="mono">${FLOORS[t] > 0 ? cnt(t) : M.length}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
   h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td>'
     + '<td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td>'
-    + `<td>${axisSel('', null)}</td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>`;
+    + `<td>${axisSel('', null)}</td><td class="muted">after adding</td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>`;
   const tb = $('#alt'); tb.innerHTML = h;
   const wsel = el => { const v = el.value; if(v === '') return null; const w = new Array(ECO+1).fill(0); w[+v] = 1; return w; };
   tb.querySelectorAll('.alw').forEach(s => s.onchange = () => { const id = s.dataset.a, w = wsel(s);
-    ALIASL = ALIASL.map(a => a.id === id ? (w ? {id, floor: a.floor, weights: w} : {id, floor: a.floor}) : a); aliasChanged(); });
+    ALIASL = ALIASL.map(a => { if(a.id !== id) return a; const b = Object.assign({}, a); if(w) b.weights = w; else delete b.weights; return b; }); aliasChanged(); });
+  const setNum = (cls, key) => tb.querySelectorAll('.' + cls).forEach(i => i.onchange = () => { const id = i.dataset.a, raw = i.value.trim(), v = raw === '' ? null : +raw;
+    if(v !== null && !(v >= 0)) return;
+    ALIASL = ALIASL.map(a => { if(a.id !== id) return a; const b = Object.assign({}, a); if(v === null) delete b[key]; else b[key] = v; return b; });
+    aliasChanged(); });
+  setNum('almx', 'max_cost'); setNum('alsat', 'sat');
   $('#aladdbtn').onclick = () => { const id = $('#alnew').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor2').value, msg = $('#almsg'), w = wsel($('.alw[data-a=""]'));
     if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
     if(id === 'free'){ if(HASFREE){ msg.textContent = 'free is already in the list.'; return; } HASFREE = true; }

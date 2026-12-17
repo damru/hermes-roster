@@ -69,15 +69,16 @@ class Engine:
     def set_aliases(self, pairs):
         """Alias ladder, as `[(id, floor)]` or alias dicts with optional `weights`: updates TORD/ORDER/FLOORS (module state), recomputes each model's band and the cost P75 per band.
         An alias with a floor of 0 is not a band: it takes the best model of the whole catalog for its weights (the profile's unless it sets its own), outside the minimum gap, which only orders the bands."""
-        l = sorted(((a['id'], a['floor'], a.get('weights')) if isinstance(a, dict) else (a[0], a[1], None) for a in pairs), key=lambda a: a[1])
+        l = sorted(((a['id'], a['floor'], a.get('weights'), a.get('sat'), a.get('min_cost'), a.get('max_cost')) if isinstance(a, dict) else (a[0], a[1], None, None, None, None) for a in pairs), key=lambda a: a[1])
         TORD[:] = [a[0] for a in l]; ORDER[:] = TORD[::-1]
         fl = {a[0]: a[1] for a in l}
         CFG['FLOORS'].clear(); CFG['FLOORS'].update(fl)
         self.ALIAS_W = {a[0]: a[2] for a in l if a[2]}
+        self.ALIAS_B = {a[0]: {'sat': a[3], 'mn': a[4], 'mx': a[5]} for a in l if a[3] is not None or a[4] is not None or a[5] is not None}
         bands = [a for a in l if a[1] > 0]
         for m in self.M:
             m['tier'] = bands[0][0] if bands else None
-            for a, fl, _ in bands:
+            for a, fl, *_ in bands:
                 if m['score'] >= fl: m['tier'] = a
         self.P75 = {}
         for t in TORD:
@@ -131,11 +132,17 @@ class Engine:
             t0 = tie[0]; ev.remove(t0); ev.insert(0, t0)
         return ev
 
+    def in_cost(self, t, m):
+        """True when the model's effective cost sits inside the alias's own bounds (no bound means no filter)."""
+        b = getattr(self, 'ALIAS_B', {}).get(t) or {}
+        c = self.ceff(m, .75)
+        return (b.get('mn') is None or c >= b['mn']) and (b.get('mx') is None or c <= b['mx'])
+
     def tier_pool(self, t, qw):
         i, out = TORD.index(t), []
         for m in self.M:
             q = self.qtask(m, qw)
-            if q is None or q < CFG['FLOORS'][t] - CFG['MD']: continue
+            if q is None or q < CFG['FLOORS'][t] - CFG['MD'] or not self.in_cost(t, m): continue
             ci = TORD.index(m['tier'])
             if ci == i or (ci == i+1 and self.P75[t] is not None and self.ceff(m, .75) <= self.P75[t]) or ci == i-1: out.append(m)
         return out
@@ -198,10 +205,12 @@ class Engine:
         return out
 
     def compute_open(self, t, w):
-        """The alias with a floor of 0: the model that maximises S over the whole catalog, scored with the alias weights when it has some (the profile's otherwise), with no band and no minimum gap."""
-        aw = self.ALIAS_W.get(t) or w
+        """The alias with a floor of 0: the model that maximises S over the whole catalog, scored with the alias weights when it has some (the profile's otherwise), with no band and no minimum gap. The alias's own `sat`, `min_cost` and `max_cost` apply."""
+        a = (getattr(self, 'ALIAS_B', {}) or {}).get(t) or {}
+        aw = (getattr(self, 'ALIAS_W', {}) or {}).get(t) or w
         qw, al = aw[:NQ], 1 - aw[ECO]
-        ev = self.evaluate([m for m in self.M if m['score'] is not None], lambda m: self.qtask(m, qw), al, .75, aw[SAT] if len(aw) > SAT else None)
+        pool = [m for m in self.M if m['score'] is not None and self.in_cost(t, m)]
+        ev = self.evaluate(pool, lambda m: self.qtask(m, qw), al, .75, a.get('sat'))
         return ev[0] if ev else None
 
     def compute_aux(self, slot, w):
@@ -297,6 +306,12 @@ class Engine:
                     if not (isinstance(w, list) and len(w) == NQ+1 and all(not isinstance(x, bool) and isinstance(x, (int, float)) and x >= 0 for x in w)): raise ValueError(f'{id}: weights = {NQ+1} numbers >= 0')
                     if sum(w) <= 0: raise ValueError(f'{id}: weights sum to zero')
                     a['weights'] = [x/sum(w) for x in w]
+                for key, lo, hi in (('sat', 0, 100), ('min_cost', 0, COST_CEIL), ('max_cost', 0, COST_CEIL)):
+                    v = e.get(key) if isinstance(e, dict) else None
+                    if v is None: continue
+                    if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi: raise ValueError(f'{id}: {key} = number {lo}..{hi}')
+                    a[key] = float(v)
+                if a.get('min_cost') is not None and a.get('max_cost') is not None and a['min_cost'] > a['max_cost']: raise ValueError(f'{id}: min_cost above max_cost')
                 alias_list.append(a)
         return custom, delta, aux_list, alias_list, has_free
 
@@ -308,6 +323,8 @@ class Engine:
         for a in sorted(alias_list, key=lambda x: x['floor']):
             e = {'floor': a['floor']}
             if a.get('weights'): e['weights'] = [rd4(x) for x in a['weights']]
+            for key in ('sat', 'min_cost', 'max_cost'):
+                if a.get(key) is not None: e[key] = a[key]
             c['aliases'][a['id']] = e
         if hp: c['hermes_profiles'] = hp
         for key in sorted(custom):

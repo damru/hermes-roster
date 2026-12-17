@@ -43,5 +43,9 @@ assert ro['value']['cost'] == round(cheapest['ceff'], 4) and ro['value']['q'] ==
 assert ro['maxdom']['name'] == max((m for m in e4.M if m['Dm'] is not None), key=lambda m: m['Dm'])['name'], ro['maxdom']
 best = e4.compute_open('best', e4.def_w('p', 'default'))
 assert ro['best']['name'] == best['m']['name'] and ro['best']['cost'] == round(best['co'], 4), (ro['best'], best['m']['name'])
+bndcfg = dict(opencfg, aliases={**opencfg['aliases'], 'budget': {'floor': 0, 'max_cost': 2}, 'capped': {'floor': 0, 'sat': 54}})
+rb = Engine(d).run_selection(bndcfg)['profiles']['default']
+assert rb['budget']['cost'] <= 2, rb['budget']
+assert rb['capped']['q'] <= 54, rb['capped']
 assert ro['small']['name'] and ro['frontier']['name'], 'a band disappeared when an open alias was added'
 print('ok engine')
