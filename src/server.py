@@ -74,8 +74,8 @@ class Api:
         return self.remove_fn(doc)
 
     def provider_info(self):
-        """Per provider: label, source sentence, catalog URL and whether its data file exists."""
-        return {k: {'label': p.label, 'source': p.source, 'url': p.url, 'ready': data_path(k).is_file()} for k, p in PROVIDERS.items()}
+        """Per provider: label, source sentence, platform site, catalog URL and whether its data file exists."""
+        return {k: {'label': p.label, 'source': p.source, 'platform': p.platform, 'url': p.url, 'ready': data_path(k).is_file()} for k, p in PROVIDERS.items()}
 
     def refresh(self, doc):
         """Downloads and rebuilds the data of the given providers (`providers`: list of names), then returns the new `provider_info`. 404 when the server cannot refresh."""

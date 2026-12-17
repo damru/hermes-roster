@@ -507,9 +507,9 @@ dialog h2{margin:0}
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
-  <p class="foot">Prices in dollars per million tokens, from the provider catalogs.<br>
+  <p class="foot">Prices in dollars per million tokens, from the catalogs of <span id="provlinks"></span>. <button type="button" id="catrefresh" title="Download the catalogs of the selected providers and rebuild the data"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh catalog</span></button><br>
   Data snapshot: <span class="snapdate"></span>.<br>
-  &copy; Data by <a href="https://llm-stats.com/" target="_blank" rel="noopener">LLM Stats</a>. <button type="button" id="catrefresh" title="Download the catalogs of the selected providers and rebuild the data"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh catalog</span></button> <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
+  &copy; Data by <a href="https://llm-stats.com/" target="_blank" rel="noopener">LLM Stats</a>. <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
   Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
 </div>
 
@@ -939,6 +939,7 @@ function renderMethod(){
   const seg = [['Kept',SNAP.meta.n_scored,cssv('--mark')]].concat(Object.entries(L).map(([k,v],i) => [LAB[k] || k, v, COL[i % COL.length]]));
   const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
   $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
+  $('#provlinks').innerHTML = PROVS.map(k => { const p = (PINFO[k] || {}).platform; return p ? '<a href="' + esc(p) + '" target="_blank" rel="noopener">' + esc(PROVN[k]) + '</a>' : esc(PROVN[k]); }).join(', ');
   $('#nousnote').hidden = !PROVS.includes('nous');
   $('#modsum').textContent = 'The ' + new Set(M.map(m => m.name + '|' + m.free + '|' + m.pin + '|' + m.pout)).size + ' scored models';
   $('#noscore').textContent = (L['no score'] || 0) + ' entries (' + provLabel() + ") have no score (models too recent or missing from the LLM-Stats extract): they cannot be incumbents.";
