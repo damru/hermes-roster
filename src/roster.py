@@ -143,8 +143,8 @@ def web_refresh(a, names):
 
 
 def web_refresh_scores(a):
-    """Refreshes the scores file from the LLM Stats API, then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
-    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'))
+    """Refreshes the scores file from the LLM Stats API, reading every model whatever its age (the page button is an explicit request), then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
+    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=0, all=True)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         if cmd_refresh_scores(ns): raise RuntimeError(buf.getvalue().strip() or 'LLM Stats refresh failed')
@@ -178,10 +178,20 @@ def refresh_provider(a, provider):
     print(f"{out}: {d['n_scored']} models scored out of {d['n_nous']} entries ({', '.join(f'{k} {v}' for k, v in d['log'].items())})")
 
 
+def scores_extra_names():
+    """Names of the models the provider catalogs serve, taken from the `unrated` lists of the data files: the API's own list drives the refresh, these are only reported when LLM Stats does not know them."""
+    names = []
+    for f in sorted(store.DATA.glob('data-*.json')):
+        try: names += [u['name'] for u in json.loads(f.read_text(encoding='utf-8')).get('unrated') or []]
+        except (OSError, ValueError): continue
+    return names
+
+
 def cmd_refresh_scores(a):
-    """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file); the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
+    """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file), covering the models of the data files too, not only the ones already scored, and reading again only the models older than --max-age days, or every one of them with --all; the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
     f = Path(a.scores)
-    try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '')
+    extra = scores_extra_names()
+    try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra, max_age=0 if a.all else a.max_age)
     except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
     if f.is_file(): f.replace(f.with_name(f.name + '.bak'))
     f.write_text(text, encoding='utf-8')
@@ -289,6 +299,8 @@ def main(argv=None):
     rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires one provider')
     rs = sub.add_parser('refresh-scores', help='rewrite the LLM Stats scores file from the LLM Stats API (key LLMSTATS_API_KEY, e.g. in .env), then run `refresh`')
     rs.add_argument('--scores', default=str(DATA/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
+    rs.add_argument('--max-age', type=int, default=3, metavar='DAYS', help='read a model again only when it was read more than DAYS ago (default: 3), which keeps the run inside the plan quota; a model never read is always read, so a new one is picked up on the next run')
+    rs.add_argument('--all', action='store_true', help='read every model whatever its age, as if --max-age 0: one call per model the API knows, trimmed by the quota left today')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')

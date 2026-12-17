@@ -22,7 +22,7 @@ jobs:
       - name: Rewrite data/llmstats.json from the LLM Stats API
         env:
           LLMSTATS_API_KEY: ${{ secrets.LLMSTATS_API_KEY }}
-        run: uv run roster refresh-scores
+        run: uv run roster refresh-scores --max-age 7
       - name: Commit the scores when they changed
         run: |
           if git diff --quiet -- data/llmstats.json; then echo "no change"; exit 0; fi

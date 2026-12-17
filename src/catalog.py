@@ -73,12 +73,12 @@ def build(provider, catalog, scores_text, list_prices=None):
     rows = read_scores(scores_text)
     adapter = PROVIDERS[provider]
     LIST = list_prices if list_prices is not None else adapter.list_prices
-    entries = adapter.entries(catalog); log = defaultdict(list); cands = {}
-    for e in entries:
-        mid = e['id']
-        if e['skip']: log[e['skip']].append(mid); continue
-        k = ALIASES.get(norm(e['name']), norm(e['name']))
-        if k not in rows or rows[k]['score'] is None: log['no score'].append(mid); continue
+    entries = adapter.entries(catalog); log = defaultdict(list); cands = {}; unrated = []
+    for e in entries:
+        mid = e['id']
+        if e['skip']: log[e['skip']].append(mid); continue
+        k = ALIASES.get(norm(e['name']), norm(e['name']))
+        if k not in rows or rows[k]['score'] is None: log['no score'].append(mid); unrated.append(dict(id=mid, name=e['name'])); continue
         base = mid.replace(':free', '')
         rec = dict(id=mid, key=k, name=rows[k]['name'], pin=e['pin'], pout=e['pout'], free=e['free'], tools=e['tools'], vision=e['vision'],
                    ctx=e['ctx'], prov=e.get('prov') or mid.split('/')[0], promo=(base in LIST and not e['free']), r=rows[k])
@@ -93,7 +93,7 @@ def build(provider, catalog, scores_text, list_prices=None):
     models = [dict(id=c['id'], name=c['name'], prov=c['prov'], tier=c['tier'], score=c['r']['score'], Sx=n(c['r']['S']), P=n(c['r']['P']),
                    Cd=n(c['r']['C']), Ag=n(c['r']['Ag']), V=n(c['r']['V']), Lc=n(c['r']['Lc']), Dm=n(c['r']['Dm']), pin=round(c['pin'], 6), pout=round(c['pout'], 6),
                    ceff=round(Engine.ceff(c, .75), 4), free=c['free'], promo=c['promo'], tools=c['tools'], vision=c['vision'], ctx=c['ctx']) for c in cands.values()]
-    return dict(models=models, n_nous=len(entries), n_scored=len(models), log={k: len(v) for k, v in log.items()}, provider=provider)
+    return dict(models=models, n_nous=len(entries), n_scored=len(models), log={k: len(v) for k, v in log.items()}, unrated=unrated, provider=provider)
 
 
 def merge(parts):

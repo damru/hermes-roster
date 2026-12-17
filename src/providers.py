@@ -15,8 +15,8 @@ def http_json(url, key=None, timeout=60):
 
 
 class Provider:
-    """Interface of a provider. Subclasses set `name`, `hermes` (its name in Hermes configs), `key_env` (None when no key is needed), `label`, `source` (one sentence for the page), `url`, optionally `list_prices`, and implement `entries`."""
-    name = hermes = key_env = label = source = url = None
+    """Interface of a provider. Subclasses set `name`, `hermes` (its name in Hermes configs), `key_env` (None when no key is needed), `label`, `source` (one sentence for the page), `platform` (the site linked in the page footer), `url` (the catalog endpoint), optionally `list_prices`, and implement `entries`."""
+    name = hermes = key_env = label = source = platform = url = None
     list_prices = {}
 
     def fetch(self, key=None, timeout=60):
@@ -55,6 +55,7 @@ class Nous(OpenAIStyle):
     name, hermes, key_env, label = 'nous', 'nous', 'NOUS_API_KEY', 'Nous'
     source = 'Public API of the Nous portal, prices in $ per million tokens; promos flagged.'
     url = 'https://inference-api.nousresearch.com/v1/models'
+    platform = 'https://portal.nousresearch.com/'
     list_prices = {'upstage/solar-mini-4-5': (0.10, 0.40), 'tencent/hy4': (0.83, 2.50), 'upstage/solar-pro-4-contributor': (0.30, 1.20),
                    'google/gemini-3.7-flash': (1.50, 7.50), 'upstage/solar-pro4': (0.30, 1.20)}
 
@@ -63,6 +64,7 @@ class OpenRouter(OpenAIStyle):
     name, hermes, key_env, label = 'openrouter', 'openrouter', 'OPENROUTER_API_KEY', 'OpenRouter'
     source = 'OpenRouter API: per-token prices converted to $ per million, tools and vision read from the catalog.'
     url = 'https://openrouter.ai/api/v1/models?limit=500'
+    platform = 'https://openrouter.ai/'
 
 
 _dump = {}
@@ -103,26 +105,32 @@ class ModelsDev(Provider):
 
 class Anthropic(ModelsDev):
     name, hermes, label, source_id, publisher = 'anthropic', 'anthropic', 'Anthropic', 'anthropic', 'anthropic'
+    platform = 'https://www.anthropic.com/'
 
 
 class OpenAI(ModelsDev):
     name, hermes, label, source_id, publisher = 'openai', 'openai-api', 'OpenAI', 'openai', 'openai'
+    platform = 'https://platform.openai.com/'
 
 
 class Mistral(ModelsDev):
     name, hermes, label, source_id, publisher = 'mistral', 'custom:mistral', 'Mistral', 'mistral', 'mistralai'
+    platform = 'https://console.mistral.ai/'
 
 
 class Google(ModelsDev):
     name, hermes, label, source_id, publisher = 'google', 'gemini', 'Google', 'google', 'google'
+    platform = 'https://aistudio.google.com/'
 
 
 class OpenCodeZen(ModelsDev):
     name, hermes, label, source_id = 'opencode', 'opencode-zen', 'OpenCode Zen', 'opencode'
+    platform = 'https://opencode.ai/'
 
 
 class OpenCodeGo(ModelsDev):
     name, hermes, label, source_id = 'opencode-go', 'opencode-go', 'OpenCode Go', 'opencode-go'
+    platform = 'https://opencode.ai/'
 
 
 PROVIDERS = {p.name: p for p in (Nous(), OpenRouter(), Anthropic(), OpenAI(), Mistral(), Google(), OpenCodeZen(), OpenCodeGo())}

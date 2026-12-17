@@ -87,14 +87,15 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 ## refresh-scores: rewrite the LLM Stats scores file from the API
 
 ```bash
-uv run roster refresh-scores [--scores data/llmstats.json]
+uv run roster refresh-scores [--scores data/llmstats.json] [--max-age DAYS | --all]
 uv run roster refresh
 ```
 
 - Needs a free key from [llm-stats.com/developer](https://llm-stats.com/developer) in `LLMSTATS_API_KEY`: put it in the `.env` file at the repository root (`LLMSTATS_API_KEY=...`, not versioned; a variable already in the environment wins). The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
-- Reads, for each model of the file and for the top 50 of the general ranking, its `conservative_rating` (the score the site shows) in every category: one call to `/v1/models/{id}/history?kind=ranking` per model, plus about 4 calls to find the new top models and the model ids. A column the API gives no value for keeps the old value of the same model; a model absent from the API is kept as it was.
-- Cost: about one call per model of the file (93 on 2026-12-16) against 250 a day on the Community plan; the command stops before starting when the remaining quota is lower, and spaces the calls (45 a minute, the plan allows bursts of 50), so a run lasts about 2 minutes.
-- The previous file is kept as `llmstats.json.bak` (not versioned). The file is versioned and a daily GitHub Actions workflow runs this command and commits the result: add the repository secret `LLMSTATS_API_KEY` (Settings, Secrets and variables, Actions). The Community plan forbids redistribution (`redistribution_allowed: false`): keep the repository private. The data files are not rebuilt: run `refresh` after it (the page button does both).
+- Reads, for every model of the API's own list (`/v1/models`, about 3 pages) and for the top 50 of the general ranking, its `conservative_rating` (the score the site shows) in every category: one call to `/v1/models/{id}/history?kind=ranking` per model. The file therefore mirrors LLM Stats and holds every rated model, whether or not a provider catalog mentions it; the models read without a general rating are kept in `unrated` with their read date. A column the API gives no value for keeps the old value of the same model.
+- Coverage is bounded by the plan: `--max-age DAYS` (default 3) reads again only the models older than that, never-read models first, then the oldest (`seen` per entry), and the calls left today cap the run; `--all` reads every model whatever its age (`--max-age 0`), still capped by the quota. A catalog larger than the daily quota is therefore covered over a few runs instead of the oldest models being skipped forever; the log ends with how many models are left for a later run.
+- Cost: up to one call per model LLM Stats lists (about 440 on 2026-12-17) spread over `--max-age` days, against 250 a day on the Community plan; the command stops before starting when the remaining quota cannot cover the fixed calls, and spaces the calls (45 a minute, the plan allows bursts of 50).
+- The previous file is kept as `llmstats.json.bak` (not versioned). The file is versioned and a daily GitHub Actions workflow runs it and commits the result: add the repository secret `LLMSTATS_API_KEY` (Settings, Secrets and variables, Actions). It reads each model again after 7 days (`--max-age 7`), so the committed file holds the whole extract and a local `refresh` never calls the API. The Community plan forbids redistribution (`redistribution_allowed: false`): keep the repository private. The data files are not rebuilt: run `refresh` after it (the page button does both).
 - Exit code 1 on a missing key or an API error (the message never contains the key).
 
 ## refresh: rebuild the model data
@@ -160,7 +161,7 @@ Enabled providers compete together. The same model offered by two providers: the
 
 Each provider is an adapter in `src/providers.py` (interface: `Provider`):
 
-- Attributes: `name` (the `--providers` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env` (`None` when no key is needed), `label` and `source` (shown in the page), `url`, optional `list_prices` (promotional prices).
+- Attributes: `name` (the `--providers` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env` (`None` when no key is needed), `label` and `source` (shown in the page), `platform` (the site linked in the page footer), `url` (the catalog endpoint), optional `list_prices` (promotional prices).
 - Providers read from [models.dev](https://models.dev/api.json) (Anthropic, OpenAI, Mistral, Google, OpenCode Zen and Go) subclass `ModelsDev` and only set `name`, `hermes`, `label`, `source_id` (their key in that file) and `publisher`. No key; the file is downloaded once per `refresh`. Deprecated, non-text and unpriced models are skipped; a price of 0 is only trusted on `-free` ids. Mistral is written as `custom:mistral` for Hermes: it has no native Hermes provider, so a `custom_providers` entry named `mistral` is needed (not checked).
 - `entries(raw)`: turns the raw catalog into dicts `id, name, pin, pout, free, tools, vision, ctx, skip`, prices in $ per million tokens; `skip` is the reason a model is left out, or `None`.
 - `fetch(key, timeout)`: default is a GET of `url` with an optional bearer key; override it for another protocol.

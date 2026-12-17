@@ -143,7 +143,7 @@ tr.clickable{cursor:pointer}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:8px 0 0}
 #scatter{position:relative}
-#scatter svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+#scatter svg{display:block;width:100%;height:auto;overflow:visible;touch-action:none}
 #scatter text{font-family:var(--font);fill:var(--muted);font-size:11px}
 #scatter .pk{fill:var(--ink);font-size:12px;font-weight:600}
 .tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.55;font-family:var(--font);display:none;z-index:10;width:max-content;max-width:260px}
@@ -214,7 +214,7 @@ tr.clickable{cursor:pointer}
 .sl label{font-weight:600}
 .sl p{grid-column:1/-1;margin:0;font-size:12px;color:var(--muted);line-height:1.35}
 .sl input[type=range]{grid-column:1/-1}
-.sl input[type=range]{width:100%;accent-color:var(--mark);margin:2px 0}
+.sl input[type=range]{width:100%;accent-color:var(--mark);margin:2px 0;touch-action:pan-y}
 .res{width:100%}
 .res td,.res th{font-size:13px}
 .res tr.chg td{background:var(--accent-soft)}
@@ -402,7 +402,7 @@ dialog h2{margin:0}
         <div class="scroll"><table>
           <tr><th>Weight</th><th>LLM-Stats indices grouped</th><th>Source</th><th>Processing</th></tr>
           <tr><td><b>Reasoning</b></td><td>Reasoning, Math</td><td><a href="https://llm-stats.com/leaderboards/best-ai-for-reasoning" target="_blank" rel="noopener">Reasoning page</a>, <a href="https://llm-stats.com/leaderboards/llm-leaderboard" target="_blank" rel="noopener">overall leaderboard</a></td><td>average of the two aligned indices</td></tr>
-          <tr><td><b>Human preference</b></td><td>LLM Stats (overall score)</td><td><a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">LLM Stats Score v3.1</a></td><td>proxy: LMArena could not be retrieved; used as is, it also ranks models by alias</td></tr>
+          <tr><td><b>Human preference</b></td><td>LLM Stats (overall score)</td><td><a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">LLM Stats Score v3.1</a></td><td>proxy: LLM Stats publishes no arena ranking; used as is, it also ranks models by alias</td></tr>
           <tr><td><b>Coding</b></td><td>Coding</td><td>overall leaderboard</td><td>aligned</td></tr>
           <tr><td><b>Agents &amp; outils</b></td><td>Agents, Tools, Search</td><td>overall leaderboard</td><td>average of the aligned indices</td></tr>
           <tr><td><b>Vision</b></td><td>Vision</td><td>overall leaderboard</td><td>aligned; the <span class="mono">vision</span> slot puts its reasoning weight there by default</td></tr>
@@ -412,7 +412,7 @@ dialog h2{margin:0}
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
-        <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool. The extract used does not say which benchmarks exactly make up each index, nor whether Terminal-Bench counts in the Agents index.</p>
+        <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool: the methodology fixes the benchmark set of each index and this tool does not re-derive it.</p>
         <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Data snapshot: <span class="snapdate"></span>.</p>
         <p><b>Limitations.</b> Math, Search, Long Ctx, Finance, Legal and Health are missing for many models; Finance, Legal and Health are often almost identical for a given model, which may indicate a shared value (not verified). Scores published by the labs themselves depend on their evaluation choices (LLM Stats labels them). No validation on the real tasks of your profiles.</p>
         <p><b>Price, capabilities, context.</b> <span id="srcprice2"></span></p>
@@ -433,7 +433,7 @@ dialog h2{margin:0}
 6  max Σ S(alias)   subject to   Q(upper alias) − Q(lower alias) ≥ δ      δ = minimum gap between aliases</div>
         <p><b>Profile weights.</b> The original table gives three quality weights (S, P, A) and a separate α. They are brought down to eight shares summing to 1: reasoning, preference and agents keep their proportion multiplied by α, coding, vision, long context and domains are 0 by default, and economy is 1 − α. The default results are therefore close to those of the table. For the vision slot, the reasoning weight goes to the vision axis. Version 1 weight files (4 weights) are converted the same way. Auxiliary slots use their eight weights directly.</p>
         <p><b>Minimum gap between aliases.</b> The four incumbents of a profile are chosen together: the sum of their S scores is maximised under the constraint Q(upper alias) − Q(lower alias) ≥ δ for each pair of neighbouring aliases. If two incumbents are too close, the solution that maximises the sum moves one up or the other down. Among solutions within 0.01 of the maximum, the one with the fewest dominated incumbents is kept, then the largest sum of S, then the lowest actual cost. Solved exactly by dynamic programming on the chain frontier, deep, medium, small; if no combination satisfies δ, the independent choices are kept.</p>
-        <p><b>Sufficient quality (auxiliary slots).</b> Each slot has a Q_suff level. The quality used in the calculation is min(Q, Q_suff): beyond Q_suff, a better model gains nothing, so the cheaper one wins. The displayed Q stays the real Q. Default values, picked by hand and not measured: 40 (≈ small) for title_generation, tts_audio_tags, profile_describer, monitor, web_extract, compression, triage_specifier, curator; 48 (≈ middle of medium) for vision, skills_hub, approval, mcp, kanban_decomposer, which require more reliability. Adjustable per slot in the editor.</p>
+        <p><b>Sufficient quality (auxiliary slots).</b> Each slot has a Q_suff level. The quality used in the calculation is min(Q, Q_suff): beyond Q_suff, a better model gains nothing, so the cheaper one wins. The displayed Q stays the real Q. The defaults are picked by hand, not measured: 40 (≈ small) for the slots whose output is short and easy to check, 48 (≈ middle of medium) for the ones that need more reliability (vision, skills hub, approval, MCP, kanban decomposition). Adjustable per slot in the editor.</p>
         <p><b>Dominance with tolerance.</b> A rules out B only if A is at least as good and as cheap, and the quality gap is notable (more than 3.5 points) or B costs more than 25% more. Otherwise A and B are equivalent.</p>
         <p><b>Ties.</b> Score tie (ΔS &lt; 0.01): broken by the actual cost before floor (free counts as 0), then by identifier. A slot's fallback chain starts with the same model at the other providers when they ask the very same prices (a different price, such as a promotion, makes it another offer), then an equivalent model from another publisher when one exists.</p>
         <p><b>Free.</b> Effective cost = the $<span class="k-floor"></span> floor, whatever the list price of a paid twin.</p>
@@ -461,10 +461,10 @@ dialog h2{margin:0}
     <details>
       <summary>Data sources and processing</summary>
       <div class="body">
-        <p><b>Price and capabilities</b>: <span id="srcprice"></span> <b>Quality</b>: LLM-Stats, overall score and 12 category indices grouped into 7 axes, aligned to the overall score scale. <b>Preference</b>: LMArena could not be retrieved, the overall score replaces it (proxy).</p>
+        <p><b>Price and capabilities</b>: <span id="srcprice"></span> <b>Quality</b>: LLM-Stats, overall score and 12 category indices grouped into 7 axes, aligned to the overall score scale. <b>Preference</b>: the overall score stands in for an arena ranking (proxy).</p>
         <div class="funnel" id="funnel" role="img" aria-label="Breakdown of catalog entries"></div>
         <div class="legend" id="funnelleg"></div>
-        <p class="muted" id="nousnote">The claude-fable-5.2 duplicate comes from three identifiers on the Nous side: <span class="mono">anthropic/claude-fable-5.2</span>, its <span class="mono">:batch</span> variant and the alias <span class="mono">~anthropic/claude-fable-latest</span>. Aliases, batch variants, regions and TEE are merged on the normalised name.</p>
+        <p class="muted" id="nousnote">Several catalog identifiers can point at the same model: a base id, a <span class="mono">:batch</span> variant, a region or TEE suffix, a <span class="mono">~publisher/model-latest</span> alias. They are merged on the normalised name, so one model counts once.</p>
       </div>
     </details>
 
@@ -485,7 +485,7 @@ dialog h2{margin:0}
           <li>The parameters above are default values, not validated on real tasks.</li>
           <li>Rate limits and data retention of free models are not modelled.</li>
           <li>A single data snapshot, with no price history.</li>
-          <li>A gap δ of 5 points forces very expensive models in frontier and deep; at 7 points no combination exists.</li>
+          <li>A large minimum gap δ can make the constraint unsatisfiable: the independent choices are then kept.</li>
         </ul>
       </div>
     </details>
@@ -507,7 +507,7 @@ dialog h2{margin:0}
     </div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
-  <p class="foot">Prices in dollars per million tokens, from the provider catalogs.<br>
+  <p class="foot">Prices in dollars per million tokens, from the catalogs of <span id="provlinks"></span>. <button type="button" id="catrefresh" title="Download the catalogs of the selected providers and rebuild the data"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh catalog</span></button><br>
   Data snapshot: <span class="snapdate"></span>.<br>
   &copy; Data by <a href="https://llm-stats.com/" target="_blank" rel="noopener">LLM Stats</a>. <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
   Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
@@ -771,6 +771,21 @@ function bindPinch(svg, apply){
   const end = () => { dragI = -1; };
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 })();
+(function bindSliderGuard(){
+  const box = $('#sliders'); let s = null;
+  const down = (t, o) => Math.abs(t.clientY-o.y) > 12 && Math.abs(t.clientY-o.y) > 1.5*Math.abs(t.clientX-o.x);
+  box.addEventListener('touchstart', e => {
+    const i = e.target.closest('input[type=range]'); s = null;
+    if(!i || e.touches.length !== 1) return;
+    const t = e.touches[0]; s = {el:i, x:t.clientX, y:t.clientY, v:i.value, down:false};
+  }, {passive:true});
+  box.addEventListener('touchmove', e => { if(s && e.touches.length === 1 && down(e.touches[0], s)) s.down = true; }, {passive:true});
+  box.addEventListener('touchend', () => {
+    const el = s && document.getElementById(s.el.id);
+    if(s && s.down && el && el.value !== s.v){ el.value = s.v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+    s = null;
+  }, {passive:true});
+})();
 
 function drawScatter(){
   const el = $('#scatter'); const W = Math.max(300, el.clientWidth); const H = Math.round(Math.max(340, Math.min(500, W*0.55)));
@@ -843,7 +858,15 @@ function bindZoom(el, W, H, m){
   svg.addEventListener('pointerdown', e => {
     if(e.button !== 0) return;
     const s = Object.assign({}, ZV), [ax, ay] = frac(e), lx0 = Math.log(s.X0), lx1 = Math.log(s.X1);
-    const move = ev => { if(pinching) return up(); const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0); zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy); };
+    const x0 = e.clientX, y0 = e.clientY, sc = document.scrollingElement || document.documentElement, top0 = sc.scrollTop;
+    let mode = e.pointerType === 'mouse' ? 'pan' : '';
+    const move = ev => {
+      if(pinching) return up();
+      if(!mode && (Math.abs(ev.clientX-x0) > 6 || Math.abs(ev.clientY-y0) > 6)) mode = Math.abs(ev.clientY-y0) > Math.abs(ev.clientX-x0) ? 'scroll' : 'pan';
+      if(mode === 'scroll'){ sc.scrollTop = top0 - (ev.clientY-y0); return; }
+      const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0);
+      zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy);
+    };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   });
@@ -939,6 +962,7 @@ function renderMethod(){
   const seg = [['Kept',SNAP.meta.n_scored,cssv('--mark')]].concat(Object.entries(L).map(([k,v],i) => [LAB[k] || k, v, COL[i % COL.length]]));
   const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
   $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
+  $('#provlinks').innerHTML = PROVS.map(k => { const p = (PINFO[k] || {}).platform; return p ? '<a href="' + esc(p) + '" target="_blank" rel="noopener">' + esc(PROVN[k]) + '</a>' : esc(PROVN[k]); }).join(', ');
   $('#nousnote').hidden = !PROVS.includes('nous');
   $('#modsum').textContent = 'The ' + new Set(M.map(m => m.name + '|' + m.free + '|' + m.pin + '|' + m.pout)).size + ' scored models';
   $('#noscore').textContent = (L['no score'] || 0) + ' entries (' + provLabel() + ") have no score (models too recent or missing from the LLM-Stats extract): they cannot be incumbents.";
@@ -1001,6 +1025,11 @@ const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles
 $('#screfresh').onclick = async e => {
   const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Refreshing the LLM Stats scores (about 2 minutes)…');
   try{ PINFO = (await api('POST', '/api/refresh-scores', {})).provider_info; toast('Scores refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
+  b.disabled = false; t.textContent = label;
+};
+$('#catrefresh').onclick = async e => {
+  const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Downloading the catalogs of the selected providers…');
+  try{ PINFO = (await api('POST', '/api/refresh', {providers: PROVS})).provider_info; if(SNAP) delete SNAP.models_key; toast('Catalog refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
   b.disabled = false; t.textContent = label;
 };
 const toast = (html, bad) => {
