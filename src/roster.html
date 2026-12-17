@@ -1212,7 +1212,8 @@ function apShow(){
   $('#approf').value = (st.profiles || ['default']).join(', ');
   const nx = st.enabled ? (st.next_run && st.next_run * 1000) : null;
   const due = nx ? (nx <= Date.now() ? 'due now' : 'Next pass: ' + esc(new Date(nx).toLocaleString())) : '';
-  $('#apst').innerHTML = (st.last_result ? esc(st.last_result) : 'No pass yet.') + (due ? '<br>' + due : '');
+  const run = st.running ? `daemon alive (pid ${st.pid})` : 'daemon not running';
+  $('#apst').innerHTML = [st.last_result ? esc(st.last_result) : 'No pass yet.', run, due].filter(Boolean).join('<br>');
 }
 $('#apbtn').onclick = () => { apShow(); $('#apdlg').showModal(); };
 $('#apx').onclick = () => $('#apdlg').close();
