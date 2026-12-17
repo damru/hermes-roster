@@ -267,12 +267,25 @@ dialog h2{margin:0}
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
 }
+#apbtn.on{background:var(--on-bg);border-color:var(--on-bg);color:#0000f2}
+#apbtn.on .ic{stroke:currentColor}
 dialog.lite{width:min(340px,92vw);padding:0;border-radius:6px}
 dialog.lite .ahd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 dialog.lite h2{font-size:14px;margin:0;font-weight:600;letter-spacing:.02em;text-transform:none}
 dialog.lite .ahd .x{border:0;background:none;padding:2px 4px;color:var(--muted)}
 dialog.lite .abody{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 10px;align-items:center;padding:10px 12px;font-size:13px}
 dialog.lite .abody .ck{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+dialog.lite .apower{grid-column:1/-1;display:flex;align-items:center;gap:9px}
+dialog.lite .sw{position:relative;flex:0 0 34px;width:34px;height:19px;display:inline-flex}
+dialog.lite .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+dialog.lite .sw .tr{width:34px;height:19px;border-radius:999px;background:var(--line-strong);transition:background .15s}
+dialog.lite .sw .tr::after{content:'';display:block;width:15px;height:15px;margin:2px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+dialog.lite .sw input:checked + .tr{background:#2ea043}
+dialog.lite .sw input:checked + .tr::after{transform:translateX(15px)}
+dialog.lite .sw input:focus-visible + .tr{outline:2px solid #0000f2;outline-offset:2px}
+dialog.lite .segs{display:flex;gap:3px;flex:1;min-width:0;overflow-x:auto;padding:1px 0}
+dialog.lite .seg{flex:0 0 auto;font:inherit;font-size:11px;line-height:1;padding:5px 6px;border:1px solid var(--line);border-radius:999px;background:var(--canvas);color:var(--ink);cursor:pointer}
+dialog.lite .seg[aria-pressed=true]{background:#0000f2;border-color:#0000f2;color:#fff}
 dialog.lite .abody label{white-space:nowrap}
 dialog.lite .abody .f{display:flex;align-items:center;gap:8px}
 dialog.lite .abody input[type=number]{width:66px;font:inherit;font-family:var(--mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
@@ -298,6 +311,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 10-10"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.4 2"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
 </defs></svg>
   <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
@@ -337,7 +351,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
         <button class="btn tert" type="button" role="menuitem" id="resetsaved" title="Revert all to saved" aria-label="Revert all to saved"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span class="bt">Revert all to saved</span></button>
         <button class="btn danger" type="button" role="menuitem" id="resetall" title="Reset all weights" aria-label="Reset all weights"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span class="bt">Reset all weights</span></button>
       </div></div><input type="file" id="cfgin" accept=".json,application/json" hidden></div>
-    <div class="ctl"><span class="lab">&nbsp;</span><button class="btn" id="apbtn" type="button" title="Autopilot: rebuild the data and write the saved plan at each period" aria-label="Autopilot" aria-haspopup="dialog"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 3.5a8.5 8.5 0 0 0-5.4 2.2L12 8.8l-3.2-1-2.3 2.3 2.7 1.6-4 4H2.6l2.2 2.2 1.6-1.6 1.5 2.7 2.3-2.3-1-3.2 3.1-3.1a8.5 8.5 0 0 0 2.2-5.4V3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="bt">Auto</span></button></div>
+    <div class="ctl"><span class="lab">&nbsp;</span><button class="btn" id="apbtn" type="button" title="Autopilot: rebuild the data and write the saved plan at each period" aria-label="Autopilot" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg><span class="bt">Auto</span></button></div>
     <div class="ctl"><span class="lab">&nbsp;</span><button class="btn primary" id="save" type="button"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span class="bt">Save</span></button></div>
   </div>
 
@@ -529,8 +543,11 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   <dialog id="apdlg" class="lite" aria-labelledby="apdlgt">
     <div class="ahd"><h2 id="apdlgt">Autopilot</h2><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="abody">
-      <label class="ck"><input type="checkbox" id="apen"> Enabled <span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></label>
-      <label for="apmin">Every</label><div class="f"><input id="apmin" type="number" min="15" max="1440" step="15" value="60" aria-label="Period in minutes"><span class="dim">min · 15–1440</span></div>
+      <div class="apower">
+        <label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label>
+        <div class="segs" id="apsegs" role="group" aria-label="Period between two passes"></div>
+        <span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span>
+      </div>
       <label id="aprobl">Profiles</label>
       <div class="aprofs" role="group" aria-labelledby="aprobl">
         <div class="apfh"><span class="dim">written at each pass</span><button class="lnk" id="apall" type="button">all</button></div>
@@ -1217,6 +1234,13 @@ function fillConstants(){
   for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
 }
 let AP = {enabled: false, minutes: 60, profiles: ['default'], last_run: null, last_result: ''};
+const AP_SEGS = [[15, '15m'], [30, '30m'], [60, '1h'], [180, '3h'], [360, '6h'], [720, '12h'], [1440, '1d']];
+function apSegs(min){
+  const list = AP_SEGS.slice();
+  if(min && !list.some(([m]) => m === min)) list.push([min, min < 60 ? min + 'm' : (min % 60 ? +(min/60).toFixed(1) : min/60) + 'h']);
+  list.sort((a, b) => a[0] - b[0]);
+  $('#apsegs').innerHTML = list.map(([m, l]) => `<button class="seg" type="button" data-m="${m}" aria-pressed="${m === min}">${l}</button>`).join('');
+}
 function apAll(){
   const bs = [...$('#apfl').querySelectorAll('input')];
   $('#apall').textContent = bs.length && bs.every(b => b.checked) ? 'none' : 'all';
@@ -1232,7 +1256,7 @@ function apShow(){
   const st = AP || {};
   $('#apbtn').classList.toggle('on', !!st.enabled);
   $('#apbtn').title = st.enabled ? `Autopilot on, every ${st.minutes} min` : 'Autopilot: rebuild the data and write the saved plan at each period';
-  $('#apen').checked = !!st.enabled; $('#apmin').value = st.minutes || 60;
+  $('#apen').checked = !!st.enabled; apSegs(st.minutes || 360);
   apProfiles(st.profiles || ['default']);
   const nx = st.enabled ? (st.next_run && st.next_run * 1000) : null;
   const due = nx ? (nx <= Date.now() ? 'due now' : 'next ' + new Date(nx).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})) : '';
@@ -1242,14 +1266,17 @@ function apShow(){
   st_.innerHTML = esc([st.running ? 'running' : 'stopped', due, when ? 'last ' + when + (bad ? ' failed' : ' ok') : 'no pass yet'].filter(Boolean).join(' · '));
   st_.title = lr;
 }
+$('#apsegs').addEventListener('click', e => { const b = e.target.closest('.seg'); if(!b) return;
+  [...$('#apsegs').children].forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
 $('#apall').onclick = () => { const bs = [...$('#apfl').querySelectorAll('input')], on = bs.some(b => !b.checked); bs.forEach(b => { b.checked = on; }); apAll(); };
 $('#apfl').addEventListener('change', apAll);
 $('#apbtn').onclick = () => { apShow(); $('#apdlg').showModal(); };
 $('#apx').onclick = () => $('#apdlg').close();
 $('#apz').onclick = () => $('#apdlg').close();
 $('#apgo').onclick = async () => {
-  const profs = [...$('#apfl').querySelectorAll('input:checked')].map(b => b.value), m = +$('#apmin').value;
-  if(!(m >= 15 && m <= 1440)){ toast('Period: 15 to 1440 minutes.', true); return; }
+  const profs = [...$('#apfl').querySelectorAll('input:checked')].map(b => b.value);
+  const seg = $('#apsegs').querySelector('.seg[aria-pressed="true"]'), m = seg ? +seg.dataset.m : 0;
+  if(!(m >= 15 && m <= 1440)){ toast('Pick a period.', true); return; }
   if(!profs.length){ toast('At least one profile.', true); return; }
   try{ const r = await api('POST', '/api/autopilot', {enabled: $('#apen').checked, minutes: m, profiles: profs});
     AP = r.autopilot; apShow(); $('#apdlg').close();

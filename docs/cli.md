@@ -154,7 +154,7 @@ A pass does three things:
 
 It **never calls the LLM Stats API**: a pass every 15 minutes would burn the 250 daily calls within the hour. The scores file keeps its own slow schedule — the GitHub workflow (`refresh-scores --max-age 7`) or the footer's *Refresh scores* button — and the pass reports the file's age.
 
-`--minutes` sets the period (15 to 1440) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --minutes 60 --profiles default`. `--every` is only how often the daemon looks at the clock (30 s by default). The daemon logs to `data/autopilot.log`.
+`--minutes` sets the period (15 to 1440, 6 hours by default) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --profiles default`. The page offers presets from 15 minutes to a day (15m, 30m, 1h, 3h, 6h, 12h, 1d) next to an on/off switch. `--every` is only how often the daemon looks at the clock (30 s by default). The daemon logs to `data/autopilot.log`.
 
 An installation does not need a cron job, a systemd timer or an agent-scheduled task for the roster: enable the autopilot instead, with the period wanted. `cron` is only for the scores file, if the workflow is not used.
 
