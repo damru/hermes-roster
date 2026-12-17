@@ -139,12 +139,18 @@ uv run roster stop
 ## Autopilot: a daemon of its own
 
 ```bash
-uv run roster autopilot [--background] [--every SECONDS] [--weights FILE] [--hermes-home DIR]
+uv run roster autopilot [--background] [--every SECONDS] [--minutes N] [--profiles a,b] [--weights FILE]
+uv run roster autopilot --install      # a systemd user unit, for a machine without `serve`
+uv run roster autopilot --uninstall
 uv run roster autopilot --status
 uv run roster autopilot --stop
 ```
 
+`--install` is the answer for a headless machine: it writes `~/.config/systemd/user/roster-autopilot.service` (Restart=always, `WantedBy=default.target`), enables it, starts it, and enables linger so the unit comes back at boot without a login. The daemon then lives on its own — no `serve`, no cron — and `--stop`, the page, and `serve`'s startup check all go through systemd when the unit is installed. `--uninstall` removes it.
+
 The page's **Auto** button enables an autopilot pass every 15 minutes to 24 hours, but the mode does not need the page and does not need `serve`: it is a separate process, started by the button or by the command above, with its own pid in `autopilot.json` next to the weights file (the state: `enabled`, `minutes`, `profiles`, last pass, next pass, pid). The page only reads that state and asks for a start or a stop through `POST /api/autopilot`; nothing runs inside `serve`.
+
+Applying the settings — the page's Apply, or `autopilot` on the command line — restarts the schedule: the last run is cleared, so the pass starts within a few seconds and the next one comes a period later. A profile name Hermes does not know is refused at apply time rather than failing in the pass.
 
 A pass does three things:
 
@@ -154,7 +160,9 @@ A pass does three things:
 
 It **never calls the LLM Stats API**: a pass every 15 minutes would burn the 250 daily calls within the hour. The scores file keeps its own slow schedule — the GitHub workflow (`refresh-scores --max-age 7`) or the footer's *Refresh scores* button — and the pass reports the file's age.
 
-`--minutes` sets the period (15 to 1440, 6 hours by default) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --profiles default`. The page offers presets from 15 minutes to a day (15m, 30m, 1h, 3h, 6h, 12h, 1d) next to an on/off switch. `--every` is only how often the daemon looks at the clock (30 s by default). The daemon logs to `data/autopilot.log`.
+`--minutes` sets the period (15 to 1440, 6 hours by default) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --profiles default`. The page offers presets from 15 minutes to a day (15m, 30m, 1h, 3h, 6h, 12h, 1d) next to an on/off switch. `--every` is only how often the daemon looks at the clock (5 s by default). The daemon logs to `data/autopilot.log`.
+
+`serve` reconciles the mode at startup: when `autopilot.json` says enabled and no daemon is alive, it starts one — so the setting survives a restart of the server or of the machine, whatever launched it. The daemon itself is detached (`start_new_session`): stopping `serve` does not stop it.
 
 An installation does not need a cron job, a systemd timer or an agent-scheduled task for the roster: enable the autopilot instead, with the period wanted. `cron` is only for the scores file, if the workflow is not used.
 

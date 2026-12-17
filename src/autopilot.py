@@ -92,7 +92,7 @@ def tick(path, weights_path, refresh, select, apply, log=print):
     return pass_once(path, weights_path, refresh, select, apply, log=log)
 
 
-def loop(path, weights_path, refresh, select, apply, every=30, log=print):
+def loop(path, weights_path, refresh, select, apply, every=5, log=print):
     """The daemon: one tick every `every` seconds; a failing pass is logged and never stops the loop."""
     st = read(path); st['pid'] = os.getpid(); write(path, st)
     log(f'autopilot: pid {os.getpid()}, every {st["minutes"]} min, profiles {", ".join(st["profiles"])}')

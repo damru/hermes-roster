@@ -91,12 +91,14 @@ assert call('POST', '/api/autopilot', {'profiles': ['Bad Name']})[0] == 400
 assert call('POST', '/api/autopilot', {'enabled': True})[0] == 404, 'a server without the daemon handler cannot enable the mode'
 assert call('POST', '/api/autopilot', {'minutes': 20, 'enabled': False})[0] == 200
 seen_daemon, wrote, pulled = [], [], []
-api6 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w6.json', page,
+api6 = server.Api(store.merged_data, lambda: {'detected': True, 'profiles': [{'name': 'default', 'description': ''}, {'name': 'ada', 'description': ''}], 'aux': []}, store.pick_providers, tmp/'w6.json', page,
                   lambda res, profs, dry: wrote.append((profs, dry)), None, lambda names: pulled.append(list(names)), None,
                   lambda action: (seen_daemon.append(action), True, action)[1:])
 (tmp/'w6.json').write_text(json.dumps(b['config']), encoding='utf-8')
 st, _ct, s6 = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': True, 'minutes': 15, 'profiles': ['default']}).encode())
 s6 = json.loads(s6); assert st == 200 and s6['autopilot']['enabled'] and s6['autopilot']['minutes'] == 15 and seen_daemon == ['start'], (st, s6, seen_daemon)
+assert s6['autopilot']['last_run'] is None and s6['autopilot']['next_run'] < time.time(), 'an apply restarts the schedule: the first pass is due at once'
+assert api6.handle('POST', '/api/autopilot', json.dumps({'enabled': True, 'profiles': ['zz-test']}).encode())[0] == 400, 'an unknown profile is refused at apply time'
 st, _ct, body = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': False}).encode())
 assert st == 200 and seen_daemon == ['start', 'stop'], seen_daemon
 sp = api6.autopilot_path
