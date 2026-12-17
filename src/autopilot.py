@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 MIN_MINUTES, MAX_MINUTES = 15, 1440
-DEFAULT = {'enabled': False, 'minutes': 60, 'profiles': ['default'], 'providers': [], 'last_run': None, 'last_result': '', 'last_selection': '', 'pid': None}
+DEFAULT = {'enabled': False, 'minutes': 360, 'profiles': ['default'], 'providers': [], 'last_run': None, 'last_result': '', 'last_selection': '', 'pid': None}
 
 
 def state_path(weights_path):
@@ -25,8 +25,8 @@ def read(path):
     if p.is_file():
         try: st.update(json.loads(p.read_text(encoding='utf-8')) or {})
         except (OSError, ValueError): pass
-    try: st['minutes'] = max(MIN_MINUTES, min(MAX_MINUTES, int(st.get('minutes') or 60)))
-    except (TypeError, ValueError): st['minutes'] = 60
+    try: st['minutes'] = max(MIN_MINUTES, min(MAX_MINUTES, int(st.get('minutes') or 360)))
+    except (TypeError, ValueError): st['minutes'] = 360
     st['next_run'] = (st.get('last_run') or 0) + st['minutes'] * 60
     st['running'] = alive(st.get('pid'))
     return st
