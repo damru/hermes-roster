@@ -276,7 +276,12 @@ dialog.lite .abody .ck{grid-column:1/-1;display:flex;align-items:center;gap:8px}
 dialog.lite .abody label{white-space:nowrap}
 dialog.lite .abody .f{display:flex;align-items:center;gap:8px}
 dialog.lite .abody input[type=number]{width:66px;font:inherit;font-family:var(--mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
-dialog.lite .abody select{width:100%;min-width:0;font:inherit;font-size:13px;padding:3px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
+dialog.lite .aprofs{border:1px solid var(--line);border-radius:4px;background:var(--canvas);overflow:hidden}
+dialog.lite .apfh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 2px 7px;border-bottom:1px solid var(--line);background:var(--soft)}
+dialog.lite .apfl{max-height:104px;overflow:auto;padding:2px 0}
+dialog.lite .apfl label{display:flex;align-items:center;gap:7px;padding:3px 7px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+dialog.lite .apfl label:hover{background:var(--soft)}
+dialog.lite .lnk{border:0;background:none;color:inherit;font:inherit;font-size:11.5px;padding:0 2px;cursor:pointer;text-decoration:underline}
 dialog.lite .dim{color:var(--muted);font-size:12px;white-space:nowrap}
 dialog.lite .ast{margin:0;padding:0 12px 10px;font-size:11.5px;line-height:1.5;color:var(--muted);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 dialog.lite .ast.bad{color:#e5484d}
@@ -526,7 +531,11 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="abody">
       <label class="ck"><input type="checkbox" id="apen"> Enabled <span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></label>
       <label for="apmin">Every</label><div class="f"><input id="apmin" type="number" min="15" max="1440" step="15" value="60" aria-label="Period in minutes"><span class="dim">min · 15–1440</span></div>
-      <label for="approf">Profiles</label><select id="approf" multiple size="4" aria-label="Hermes profiles written at each pass"></select>
+      <label id="aprobl">Profiles</label>
+      <div class="aprofs" role="group" aria-labelledby="aprobl">
+        <div class="apfh"><span class="dim">written at each pass</span><button class="lnk" id="apall" type="button">all</button></div>
+        <div class="apfl" id="apfl"></div>
+      </div>
     </div>
     <p class="ast" id="apst" role="status"></p>
     <div class="aft"><button class="btn" id="apz" type="button">Cancel</button><button class="btn primary" id="apgo" type="button">Apply</button></div>
@@ -1208,12 +1217,16 @@ function fillConstants(){
   for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
 }
 let AP = {enabled: false, minutes: 60, profiles: ['default'], last_run: null, last_result: ''};
+function apAll(){
+  const bs = [...$('#apfl').querySelectorAll('input')];
+  $('#apall').textContent = bs.length && bs.every(b => b.checked) ? 'none' : 'all';
+  $('#apall').hidden = !bs.length;
+}
 function apProfiles(want){
   const known = (HP || []).map(p => typeof p === 'string' ? p : p.name).filter(Boolean);
   const all = [...new Set([...known, ...(want || [])])];
-  const s = $('#approf');
-  s.innerHTML = all.map(n => `<option value="${esc(n)}"${(want || []).includes(n) ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  s.size = Math.max(1, Math.min(all.length, 4));
+  $('#apfl').innerHTML = all.map(n => `<label><input type="checkbox" value="${esc(n)}"${(want || []).includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('');
+  apAll();
 }
 function apShow(){
   const st = AP || {};
@@ -1229,11 +1242,13 @@ function apShow(){
   st_.innerHTML = esc([st.running ? 'running' : 'stopped', due, when ? 'last ' + when + (bad ? ' failed' : ' ok') : 'no pass yet'].filter(Boolean).join(' · '));
   st_.title = lr;
 }
+$('#apall').onclick = () => { const bs = [...$('#apfl').querySelectorAll('input')], on = bs.some(b => !b.checked); bs.forEach(b => { b.checked = on; }); apAll(); };
+$('#apfl').addEventListener('change', apAll);
 $('#apbtn').onclick = () => { apShow(); $('#apdlg').showModal(); };
 $('#apx').onclick = () => $('#apdlg').close();
 $('#apz').onclick = () => $('#apdlg').close();
 $('#apgo').onclick = async () => {
-  const profs = [...$('#approf').selectedOptions].map(o => o.value), m = +$('#apmin').value;
+  const profs = [...$('#apfl').querySelectorAll('input:checked')].map(b => b.value), m = +$('#apmin').value;
   if(!(m >= 15 && m <= 1440)){ toast('Period: 15 to 1440 minutes.', true); return; }
   if(!profs.length){ toast('At least one profile.', true); return; }
   try{ const r = await api('POST', '/api/autopilot', {enabled: $('#apen').checked, minutes: m, profiles: profs});
