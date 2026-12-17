@@ -62,17 +62,24 @@ def top_models(key):
     return out
 
 
-def fetch_models(key, names, budget=None, old=None):
+def _stale(seen, today, max_age):
+    """True when a model read on `seen` (YYYY-MM-DD) is due again: never read, unreadable date, or at least `max_age` days old."""
+    if not seen: return True
+    try: return (time.mktime(time.strptime(today, '%Y-%m-%d')) - time.mktime(time.strptime(seen, '%Y-%m-%d'))) / 86400 >= max_age
+    except (ValueError, OverflowError): return True
+
+
+def fetch_models(key, names, budget=None, old=None, max_age=0):
     """The top of the general ranking plus the models called `names` read from their history:
     ({normalized name: {id, name, ratings, evaluated, seen}}, names the API does not know, ids whose history call failed, the names left for a later run).
-    `names` carries the models of the provider catalogs, so a model outside every ranking is covered too; the one already read today is skipped, `budget` caps the history calls and they go to the models read longest ago (`seen`), so a plan with fewer daily calls than models still covers every one of them over a few days."""
+    `names` carries the models of the provider catalogs, so a model outside every ranking is covered too. A model read less than `max_age` days ago is skipped, `budget` caps the history calls and they go to the models never read, then the ones read longest ago (`seen`), so a catalog larger than the daily quota is still covered over a few runs."""
     out = top_models(key)
     known = model_ids(key)
     today = time.strftime('%Y-%m-%d')
     todo = []
     for n in names:
         k = norm(n)
-        if k not in known or ((old or {}).get(k) or {}).get('seen') == today: continue
+        if k not in known or not _stale(((old or {}).get(k) or {}).get('seen'), today, max_age): continue
         todo.append((k, known[k], n))
     todo.sort(key=lambda t: (1 if t[0] in (old or {}) else 0, ((old or {}).get(t[0]) or {}).get('seen') or ''))
     keep, later = (todo, []) if budget is None else (todo[:max(budget, 0)], todo[max(budget, 0):])
@@ -100,8 +107,8 @@ def merge(old, new):
     return sorted(out.values(), key=lambda m: (-m['ratings']['general'], m['name']))
 
 
-def refresh_scores(key, old_text, today=None, extra_names=()):
-    """New scores file text from the API and the log of what was fetched. `extra_names` are the models a provider serves that the file does not know yet (the `unrated` lists of the data files): they are covered when the plan has calls left for them. The text is the old one, date included, when no model changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
+def refresh_scores(key, old_text, today=None, extra_names=(), max_age=0):
+    """New scores file text from the API and the log of what was fetched. `extra_names` are the models a provider serves that the file does not know yet (the `unrated` lists of the data files): they are covered when the plan has calls left for them. A model read less than `max_age` days ago is left alone, so the daily cost stays under the plan's quota. The text is the old one, date included, when no model changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
     if not key: raise RuntimeError('LLMSTATS_API_KEY is not set (put it in the .env file at the repository root)')
     old = load(old_text)
     names = sorted({m['name'] for m in old.values()} | {n for n in extra_names if n})
@@ -109,7 +116,7 @@ def refresh_scores(key, old_text, today=None, extra_names=()):
     fixed = FIXED_CALLS
     budget = None if left is None else left - fixed
     if budget is not None and budget < 0: raise RuntimeError(f'LLM Stats quota: {left} calls left today, {fixed} needed for the ranking and the model list')
-    new, missing, failed, later = fetch_models(key, names, budget=budget, old=old)
+    new, missing, failed, later = fetch_models(key, names, budget=budget, old=old, max_age=max_age)
     models = merge(old, new)
     same = old_text.lstrip().startswith('{') and json.loads(old_text)['models'] == models
     text = old_text if same else json.dumps({'schema': SCHEMA, 'fetched_at': today or time.strftime('%Y-%m-%d'), 'source': 'LLM Stats API (conservative_rating)', 'models': models}, ensure_ascii=False, indent=1) + '\n'

@@ -235,9 +235,15 @@ try:
     assert (row['score'], row['reas'], row['code'], row['tools'], row['health'], row['longctx']) == (60.5, 2, 55, 9, 13, 10), row
     again, log2 = llmstats.refresh_scores('k', text, today='2030-01-01')
     assert again == text and 'no change' in log2, log2
+    n_hist = len([a for a in asked if a[0].endswith('/history')])
+    llmstats.refresh_scores('k', text, max_age=3)
+    assert len([a for a in asked if a[0].endswith('/history')]) == n_hist, 'a model read today was read again inside max_age'
+    llmstats.refresh_scores('k', text, max_age=0)
+    assert len([a for a in asked if a[0].endswith('/history')]) > n_hist, 'max_age=0 did not read the models again'
     assert 'not found in the API' in log and 'OnlyOld' in log, log
     hist = [a for a in asked if a[0] == '/models/gamma/history']
-    assert hist and hist[-1][2]['kind'] == 'ranking' and 'from' in hist[-1][2] and sum(a[0] == '/models' for a in asked) == 4 and all(a[1] == 'k' for a in asked), asked
+    pages = [a[2] for a in asked if a[0] == '/models']
+    assert hist and hist[-1][2]['kind'] == 'ranking' and 'from' in hist[-1][2] and pages[:2] == [{'limit': 200}, {'limit': 200, 'cursor': 'c2'}] and all(a[1] == 'k' for a in asked), asked
     assert [(a[2].get('category')) for a in asked if a[0] == '/rankings'][-2:] == ['general', 'general'], 'the ranking was not read once per refresh'
     try: llmstats.refresh_scores(None, ''); raise SystemExit('no key accepted')
     except RuntimeError as e: assert 'LLMSTATS_API_KEY' in str(e)
