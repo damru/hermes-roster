@@ -53,7 +53,8 @@ d = json.loads(Path(live).read_text(encoding='utf-8')); assert d['selection']['p
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'ada']); assert code == 0 and not calls and 'model_aliases.deep.model' in out and 'web_extract' not in out, out
 H.yaml_rt = no_ruamel
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
-sets = [c for c in calls if 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*5+3*18, (len(sets), calls[:3])
+import engine as _engine
+sets = [c for c in calls if 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*(len(_engine.DEFAULT_ALIASES)+1)+3*18, (len(sets), calls[:3])
 assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
 assert (tmp/'absent-weights.saved.json').is_file()
 ticks = []
