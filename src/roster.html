@@ -267,6 +267,20 @@ dialog h2{margin:0}
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
 }
+dialog.lite{width:min(340px,92vw);padding:0;border-radius:6px}
+dialog.lite .ahd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+dialog.lite h2{font-size:14px;margin:0;font-weight:600;letter-spacing:.02em;text-transform:none}
+dialog.lite .ahd .x{border:0;background:none;padding:2px 4px;color:var(--muted)}
+dialog.lite .abody{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 10px;align-items:center;padding:10px 12px;font-size:13px}
+dialog.lite .abody .ck{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+dialog.lite .abody label{white-space:nowrap}
+dialog.lite .abody .f{display:flex;align-items:center;gap:8px}
+dialog.lite .abody input[type=number]{width:66px;font:inherit;font-family:var(--mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
+dialog.lite .abody select{width:100%;min-width:0;font:inherit;font-size:13px;padding:3px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
+dialog.lite .dim{color:var(--muted);font-size:12px;white-space:nowrap}
+dialog.lite .ast{margin:0;padding:0 12px 10px;font-size:11.5px;line-height:1.5;color:var(--muted);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog.lite .ast.bad{color:#e5484d}
+dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -507,25 +521,15 @@ dialog h2{margin:0}
       <button class="btn primary" id="appgo" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Write to Hermes</button>
     </div>
   </dialog>
-  <dialog id="apdlg" aria-labelledby="apdlgt">
-    <h2 id="apdlgt">Autopilot</h2>
-    <p class="lead" style="margin-top:-4px">At each period the server rebuilds the provider data from the local LLM Stats file, then writes the saved plan to the Hermes profiles. Nothing is written when the selection did not change since the previous pass. It never calls the LLM Stats API: a pass every 15 minutes would burn the daily quota, so the scores file comes from its own scheduled job. The pass runs inside the server: no cron job, no timer to install.</p>
-    <label style="display:flex;gap:8px;align-items:center;margin:14px 0 10px;font-size:13px"><input type="checkbox" id="apen"> Enabled</label>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <label for="apmin" style="font-size:13px">Every</label>
-      <input id="apmin" type="number" min="15" max="1440" step="15" value="60" aria-label="Period in minutes" style="width:100px;font:inherit;font-family:var(--mono);font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">
-      <span class="muted" style="font-size:12.5px">minutes, 15 to 1440</span>
+  <dialog id="apdlg" class="lite" aria-labelledby="apdlgt">
+    <div class="ahd"><h2 id="apdlgt">Autopilot</h2><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="abody">
+      <label class="ck"><input type="checkbox" id="apen"> Enabled <span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></label>
+      <label for="apmin">Every</label><div class="f"><input id="apmin" type="number" min="15" max="1440" step="15" value="60" aria-label="Period in minutes"><span class="dim">min · 15–1440</span></div>
+      <label for="approf">Profiles</label><select id="approf" multiple size="4" aria-label="Hermes profiles written at each pass"></select>
     </div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
-      <label for="approf" style="font-size:13px">Profiles</label>
-      <input id="approf" type="text" spellcheck="false" aria-label="Hermes profiles to write" style="width:280px;font:inherit;font-family:var(--mono);font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">
-      <span class="muted" style="font-size:12.5px">comma separated</span>
-    </div>
-    <p class="muted" id="apst" role="status" style="font-size:12.5px;margin:14px 0 0;line-height:1.5"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button class="btn" id="apx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
-      <button class="btn primary" id="apgo" type="button"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
-    </div>
+    <p class="ast" id="apst" role="status"></p>
+    <div class="aft"><button class="btn" id="apz" type="button">Cancel</button><button class="btn primary" id="apgo" type="button">Apply</button></div>
   </dialog>
   <div id="toasts" aria-live="polite"></div>
   <p class="foot">Prices in dollars per million tokens, from the catalogs of <span id="provlinks"></span>. <button type="button" id="catrefresh" title="Download the catalogs of the selected providers and rebuild the data"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh catalog</span></button><br>
@@ -1204,21 +1208,32 @@ function fillConstants(){
   for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
 }
 let AP = {enabled: false, minutes: 60, profiles: ['default'], last_run: null, last_result: ''};
+function apProfiles(want){
+  const known = (HP || []).map(p => typeof p === 'string' ? p : p.name).filter(Boolean);
+  const all = [...new Set([...known, ...(want || [])])];
+  const s = $('#approf');
+  s.innerHTML = all.map(n => `<option value="${esc(n)}"${(want || []).includes(n) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  s.size = Math.max(1, Math.min(all.length, 4));
+}
 function apShow(){
   const st = AP || {};
   $('#apbtn').classList.toggle('on', !!st.enabled);
   $('#apbtn').title = st.enabled ? `Autopilot on, every ${st.minutes} min` : 'Autopilot: rebuild the data and write the saved plan at each period';
   $('#apen').checked = !!st.enabled; $('#apmin').value = st.minutes || 60;
-  $('#approf').value = (st.profiles || ['default']).join(', ');
+  apProfiles(st.profiles || ['default']);
   const nx = st.enabled ? (st.next_run && st.next_run * 1000) : null;
-  const due = nx ? (nx <= Date.now() ? 'due now' : 'Next pass: ' + esc(new Date(nx).toLocaleString())) : '';
-  const run = st.running ? `daemon alive (pid ${st.pid})` : 'daemon not running';
-  $('#apst').innerHTML = [st.last_result ? esc(st.last_result) : 'No pass yet.', run, due].filter(Boolean).join('<br>');
+  const due = nx ? (nx <= Date.now() ? 'due now' : 'next ' + new Date(nx).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})) : '';
+  const lr = st.last_result || '', when = lr.slice(11, 16), bad = /failed|not rebuilt/.test(lr);
+  const st_ = $('#apst');
+  st_.className = 'ast' + (bad ? ' bad' : '');
+  st_.innerHTML = esc([st.running ? 'running' : 'stopped', due, when ? 'last ' + when + (bad ? ' failed' : ' ok') : 'no pass yet'].filter(Boolean).join(' · '));
+  st_.title = lr;
 }
 $('#apbtn').onclick = () => { apShow(); $('#apdlg').showModal(); };
 $('#apx').onclick = () => $('#apdlg').close();
+$('#apz').onclick = () => $('#apdlg').close();
 $('#apgo').onclick = async () => {
-  const profs = $('#approf').value.split(',').map(s => s.trim()).filter(Boolean), m = +$('#apmin').value;
+  const profs = [...$('#approf').selectedOptions].map(o => o.value), m = +$('#apmin').value;
   if(!(m >= 15 && m <= 1440)){ toast('Period: 15 to 1440 minutes.', true); return; }
   if(!profs.length){ toast('At least one profile.', true); return; }
   try{ const r = await api('POST', '/api/autopilot', {enabled: $('#apen').checked, minutes: m, profiles: profs});
