@@ -239,6 +239,7 @@ def cmd_serve(a):
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
     api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a))
+    if autopilot.read(autopilot.state_path(weights_file(a)))['enabled']: start_autopilot(a, quiet=True)
     server.serve(api, a.port, a.host, a.lan)
     return 0
 

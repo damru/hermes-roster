@@ -158,6 +158,8 @@ It **never calls the LLM Stats API**: a pass every 15 minutes would burn the 250
 
 `--minutes` sets the period (15 to 1440, 6 hours by default) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --profiles default`. The page offers presets from 15 minutes to a day (15m, 30m, 1h, 3h, 6h, 12h, 1d) next to an on/off switch. `--every` is only how often the daemon looks at the clock (5 s by default). The daemon logs to `data/autopilot.log`.
 
+`serve` reconciles the mode at startup: when `autopilot.json` says enabled and no daemon is alive, it starts one — so the setting survives a restart of the server or of the machine, whatever launched it. The daemon itself is detached (`start_new_session`): stopping `serve` does not stop it.
+
 An installation does not need a cron job, a systemd timer or an agent-scheduled task for the roster: enable the autopilot instead, with the period wanted. `cron` is only for the scores file, if the workflow is not used.
 
 ## Weights file
