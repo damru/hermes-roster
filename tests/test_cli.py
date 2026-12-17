@@ -213,6 +213,25 @@ assert rc == 0 and 'autopilot: on' in out and 'every 30 min' in out and 'next pa
 rc, out = apstatus('--stop')
 assert rc == 0 and 'no autopilot daemon' in out, out
 print('ok autopilot')
+# --axis: one weight for a run, no file, the rest of the profile untouched
+assert h.axis_overrides(['coding=0.5']) == {2: 0.5}
+assert h.axis_overrides(['economy=0', 'long-context=1']) == {7: 0.0, 5: 1.0}
+for bad in ('nope=1', 'coding=x', 'coding=-1', 'coding'):
+    try: h.axis_overrides([bad]); raise AssertionError('accepted ' + bad)
+    except ValueError: pass
+wax = tmp/'axis-weights.json'
+wax.write_text(json.dumps({'version': 2, 'delta': 3.5, 'providers': ['nous'], 'aliases': {'small': {'floor': 25}, 'frontier': {'floor': 56}}}), encoding='utf-8')
+def sel(*extra):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf): rc = h.main(['select', '--weights', str(wax), '--format', 'json', *extra])
+    return rc, json.loads(buf.getvalue()) if rc == 0 else None
+rc, base = sel(); assert rc == 0
+rc, cheap = sel('--axis', 'economy=1')
+assert cheap['profiles']['default']['frontier']['cost'] <= base['profiles']['default']['frontier']['cost'], (cheap['profiles']['default']['frontier'], base['profiles']['default']['frontier'])
+assert all(cheap['profiles']['default'][t]['cost'] <= base['profiles']['default'][t]['cost'] for t in cheap['profiles']['default'] if cheap['profiles']['default'][t] and base['profiles']['default'].get(t)), 'economy=1 never picks something more expensive'
+rc, coder = sel('--axis', 'coding=1', '--axis', 'economy=0')
+assert rc == 0 and coder['profiles']['default']['frontier']['name'] != cheap['profiles']['default']['frontier']['name'], 'coding=1 must not give the economy pick'
+print('ok axis')
 
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
 wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))

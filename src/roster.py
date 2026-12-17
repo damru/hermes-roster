@@ -48,8 +48,36 @@ def hermes_providers(a):
     return [k for k, p in catalog.PROVIDERS.items() if p.hermes in names]
 
 
+AXES = {'reasoning': 0, 'preference': 1, 'coding': 2, 'agents': 3, 'vision': 4, 'longctx': 5, 'long_context': 5, 'domains': 6, 'economy': 7}
+
+
+def axis_overrides(pairs):
+    """`--axis coding=0.5 --axis economy=0.2` -> {2: 0.5, 7: 0.2}; ValueError on an unknown axis or a bad number."""
+    out = {}
+    for p in pairs or []:
+        if '=' not in p: raise ValueError(f'--axis expects name=value, got {p!r}')
+        k, v = p.split('=', 1)
+        name = k.strip().lower().replace('-', '_')
+        if name not in AXES: raise ValueError(f'unknown axis {k.strip()!r}; one of: ' + ', '.join(sorted(set(AXES) - {'long_context'})))
+        try: val = float(v)
+        except ValueError: raise ValueError(f'--axis {k.strip()}: {v.strip()!r} is not a number')
+        if val < 0: raise ValueError(f'--axis {k.strip()}: a weight cannot be negative')
+        out[AXES[name]] = val
+    return out
+
+
+def apply_axes(cfg, ov, names, base):
+    """Writes the `--axis` overrides into the weights of the named profiles — the config's weights when it has some, the profile's calibrated weights otherwise — for this run only."""
+    profs = cfg.setdefault('profiles', {})
+    for name in names:
+        w = list((profs.get(name) or {}).get('weights') or base(name))
+        for i, v in ov.items(): w[i] = v
+        profs.setdefault(name, {})['weights'] = w
+    return cfg
+
+
 def load(a, extra=(), aux=()):
-    """(weights config, selection) for the CLI options `a`: providers, weights file, delta, extra profiles and default slots."""
+    """(weights config, selection) for the CLI options `a`: providers, weights file, delta, `--axis` overrides, extra profiles and default slots."""
     path = weights_file(a)
     cfg = json.loads(path.read_text(encoding='utf-8')) if a.weights or path.is_file() else {'version': 1}
     providers = store.pick_providers(a.providers or cfg.get('providers') or cfg.get('provider') or [k for k in hermes_providers(a) if store.data_path(k).is_file()] or ['nous'])
@@ -57,6 +85,9 @@ def load(a, extra=(), aux=()):
     if a.delta is not None: cfg['delta'] = a.delta
     eng = Engine(data)
     eng.add_profiles(extra)
+    if getattr(a, 'axis', None):
+        named = [p for p in (getattr(a, 'profile', None) or []) if p]
+        apply_axes(cfg, axis_overrides(getattr(a, 'axis', None)), named or list(cfg.get('profiles') or eng.PW), lambda n: eng.def_w('p', n)[:8])
     if aux and cfg.get('aux') is None:
         cfg['aux'] = {k: {'weights': eng.def_w('a', k)[:8], 'sat': eng.def_w('a', k)[8]} for k in aux}
     cfg.pop('provider', None)
@@ -447,6 +478,7 @@ def main(argv=None):
         s.add_argument('--data', help='data file (default: data/data-<provider>.json)')
         s.add_argument('--providers', type=provider_list, help='comma-separated models providers, or "all" (those with a data file): all given providers are candidates (default: providers of the weights file, else those of the Hermes config that have data, else nous)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
+        s.add_argument('--axis', action='append', metavar='NAME=VALUE', help='set one weight for this run, without touching any file (repeatable): reasoning, preference, coding, agents, vision, longctx, domains, economy')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
         else:
             s.add_argument('--live-file', default=str(DATA/'live.json'))

@@ -175,6 +175,22 @@ An installation does not need a cron job, a systemd timer or an agent-scheduled 
   "aux": { "vision": {"weights": [0, 0.3, 0, 0, 0.3, 0, 0, 0.4], "sat": 48} } }
 ```
 
+**Create one.** Three ways, all equivalent:
+
+- the page: *Save* writes it at the default path (`<hermes root>/.roster/roster-weights.json`, else `data/roster-weights.json`), the same file `serve` reads and writes;
+- a copy of the shipped example: `cp data/weights.example.json my-weights.json`, then `--weights my-weights.json`;
+- by hand: the JSON above is the whole format. It is read as follows — `--weights FILE` when given, else `.roster/roster-weights.json` in the Hermes root when it exists, else `data/roster-weights.json`; when none exists the run uses built-in weights (version 1) and nothing is written.
+
+**Without any file.** `--axis NAME=VALUE` sets one weight for a single run, on top of the file's weights (or of the profile's calibrated weights when the file has none), and writes nothing. Repeatable; the other weights keep their value:
+
+```bash
+uv run roster select --axis coding=1 --axis economy=0        # the best coder, whatever the price
+uv run roster select --axis economy=1 --axis reasoning=0     # the cheapest, on every alias
+uv run roster update --apply --profile ada --axis longctx=0.8
+```
+
+The names are `reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`. Without `--profile`, the override applies to every profile of the run.
+
 See `data/weights.example.json` for a full example.
 
 - `weights`: eight numbers, in this order: Reasoning, Preference, Coding, Agents & tools, Vision, Long context, Domains, Economy. They are renormalized to sum to 1.

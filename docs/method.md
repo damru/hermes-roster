@@ -6,17 +6,25 @@ How Hermes Roster turns scores and prices into a choice. The page's folded *Meth
 
 [LLM Stats](https://llm-stats.com) publishes 13 indices (the overall score and 12 category indices). Hermes Roster groups them into seven axes:
 
-| Weight | LLM Stats indices |
-|---|---|
-| Reasoning | Reasoning, Math |
-| Preference | LLM Stats overall score (a proxy for human preference) |
-| Coding | Coding |
-| Agents & tools | Agents, Tools, Search |
-| Vision | Vision |
-| Long context | Long Ctx |
-| Domains | Writing, Finance, Legal, Health |
+| Weight | What it measures | Raising it does | LLM Stats indices |
+|---|---|---|---|
+| Reasoning | multi-step deduction and maths | moves the pick towards models that are strong on reasoning benchmarks, usually more expensive | Reasoning, Math |
+| Preference | general answer quality (the overall score) | keeps the overall level of the answer, all task types mixed | overall score, used as a proxy (LLM Stats publishes no arena ranking) |
+| Coding | code generation and repair | takes the code specialists even when their general score is lower | Coding |
+| Agents & tools | tool calls, search, autonomous loops | favours models that stay reliable in long tool chains | Agents, Tools, Search |
+| Vision | images, screenshots, documents | favours models that read images; the ones with no vision index leave the mean | Vision |
+| Long context | quality over long prompts | favours large windows that keep their quality on long inputs | Long Ctx |
+| Domains | professional writing, finance, legal, health | favours domain specialists; few models have these indices | Writing, Finance, Legal, Health |
+| Economy | price, not quality | trades quality for price: at 1 the ranking is on price alone, at 0 on quality alone | none: derived from the input and output prices |
 
-Each index is first rescaled to the mean and standard deviation of the overall score, then the indices of an axis are averaged. An index missing for a model is ignored. The quality of a task is `Q = Σ wᵢ·Qᵢ / Σ wᵢ` over the axes available for the model.
+Each index is first rescaled to the mean and standard deviation of the overall score, then the indices of an axis are averaged. The quality of a task is `Q = Σ wᵢ·Qᵢ / Σ wᵢ` over the axes available for the model.
+
+What a weight is:
+
+- A **share**, not a threshold: the eight numbers are renormalised to sum to 1, so only their ratios matter. `[0.2, 0.3, 0, 0.1, 0, 0, 0, 0.4]` and `[2, 3, 0, 1, 0, 0, 0, 4]` are the same profile.
+- A weight of **0 removes the axis** from `Q`: the axis is ignored, not made cheap. A model with no index on an axis is not penalised either — the denominator `Σ wᵢ` only counts the axes it has.
+- The last one, **Economy**, is not an axis of quality. It sets `α = 1 − economy` in the blended score, and the profile's `λ` says what it buys: the number of quality points the task accepts to lose for a doubling of the price (`λ = 0` on quality alone, `λ = ∞` on price alone).
+- The weights of a **profile** apply to its bands and to any alias that has no weights of its own; an **alias** with weights ranks the whole catalog with them; an **auxiliary slot** has its own set plus a sufficient quality.
 
 ## Price: the eighth weight
 
