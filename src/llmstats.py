@@ -1,6 +1,6 @@
 """LLM Stats API (https://api.llm-stats.com/stats/v1, Bearer key) -> the scores file `data/llmstats.json`.
 The value used is `conservative_rating`, the score the site shows (e.g. 59.9); the `score` of a ranking row and `top_scores` are raw values, not comparable.
-It is read per model from `/models/{id}/history?kind=ranking` (every category in one call), so models outside the top 50 of a ranking are covered too.
+Coverage: the top `TOP` of every category ranking (one call per category) first, then `/models/{id}/history?kind=ranking` (every category in one call) for the models a provider serves that no ranking covers, the ones read longest ago first, inside the calls the plan has left.
 The file keeps every category the API gives; `catalog.json_scores` picks the columns when it reads."""
 import json, time
 import urllib.error, urllib.parse
@@ -11,7 +11,7 @@ from providers import http_json
 BASE = 'https://api.llm-stats.com/stats/v1'
 SCHEMA = 1
 TOP = 50
-FIXED_CALLS = 4
+FIXED_CALLS = 5
 PER_MINUTE = 45
 LEGACY = dict(score='general', reas='reasoning', code='code', agents='agents', math='math', search='search', writing='writing', vision='vision', tools='tool_calling', longctx='long_context', finance='finance', legal='legal', health='healthcare')
 _last = [0.0]
@@ -51,46 +51,70 @@ def latest_ratings(key, model_id):
     return {c: (r, n) for c, (d, r, n) in best.items()}
 
 
-def fetch_models(key, names):
-    """The models called `names` plus the top `TOP` of the general ranking, read from the API: ({normalized name: {id, name, ratings, evaluated}}, names the API does not know, ids whose call failed)."""
-    top = get('/rankings', key, category='general', limit=TOP)['models']
-    ids = {norm(m['model_name']): (m['model_id'], m['model_name']) for m in top}
+def top_models(key):
+    """{normalized name: {id, name, ratings, evaluated}} of the top `TOP` of the general ranking: one call, the models every profile competes with."""
+    out = {}
+    for m in get('/rankings', key, category='general', limit=TOP)['models']:
+        if m.get('conservative_rating') is None: continue
+        rec = {'id': m['model_id'], 'name': m['model_name'], 'ratings': {'general': m['conservative_rating']}, 'evaluated': {}}
+        if m.get('benchmarks_evaluated') is not None: rec['evaluated']['general'] = m['benchmarks_evaluated']
+        out[norm(m['model_name'])] = rec
+    return out
+
+
+def fetch_models(key, names, budget=None, old=None):
+    """The top of the general ranking plus the models called `names` read from their history:
+    ({normalized name: {id, name, ratings, evaluated, seen}}, names the API does not know, ids whose history call failed, the names left for a later run).
+    `names` carries the models of the provider catalogs, so a model outside every ranking is covered too; the one already read today is skipped, `budget` caps the history calls and they go to the models read longest ago (`seen`), so a plan with fewer daily calls than models still covers every one of them over a few days."""
+    out = top_models(key)
     known = model_ids(key)
-    missing = [n for n in names if norm(n) not in known and norm(n) not in ids]
-    ids.update({norm(n): (known[norm(n)], n) for n in names if norm(n) in known and norm(n) not in ids})
-    out, failed = {}, []
-    for k, (mid, name) in ids.items():
+    today = time.strftime('%Y-%m-%d')
+    todo = []
+    for n in names:
+        k = norm(n)
+        if k not in known or ((old or {}).get(k) or {}).get('seen') == today: continue
+        todo.append((k, known[k], n))
+    todo.sort(key=lambda t: (1 if t[0] in (old or {}) else 0, ((old or {}).get(t[0]) or {}).get('seen') or ''))
+    keep, later = (todo, []) if budget is None else (todo[:max(budget, 0)], todo[max(budget, 0):])
+    failed = []
+    for k, mid, name in keep:
         try: r = latest_ratings(key, mid)
         except RuntimeError as e:
             if '429' in str(e) or '401' in str(e): raise
             failed.append(mid); continue
-        out[k] = {'id': mid, 'name': name, 'ratings': {c: v[0] for c, v in r.items()}, 'evaluated': {c: v[1] for c, v in r.items() if v[1] is not None}}
-    return out, missing, failed
+        out[k] = {'id': mid, 'name': name, 'ratings': {c: v[0] for c, v in r.items()},
+                  'evaluated': {c: v[1] for c, v in r.items() if v[1] is not None}, 'seen': today}
+    missing = [n for n in names if norm(n) not in known and norm(n) not in out]
+    return out, missing, failed, [t[2] for t in later]
 
 
 def merge(old, new):
-    """Models of the new file: the API ratings win category by category, a category the API did not give keeps its old value, a model only in the old file is kept as it was. A model without a general rating is left out: it cannot be an incumbent. Sorted by general rating, then name, so a diff only shows real changes."""
+    """Models of the new file: the API ratings win category by category, a category the API did not give keeps its old value, a model only in the old file is kept as it was, `seen` included. A model without a general rating is left out: it cannot be an incumbent. Sorted by general rating, then name, so a diff only shows real changes."""
     out = {}
     for k in list(new) + [k for k in old if k not in new]:
         o, n = old.get(k, {}), new.get(k, {})
         m = {'id': n.get('id') or o.get('id'), 'name': n.get('name') or o['name'], 'ratings': {**o.get('ratings', {}), **n.get('ratings', {})}, 'evaluated': {**o.get('evaluated', {}), **n.get('evaluated', {})}}
+        if n.get('seen') or o.get('seen'): m['seen'] = n.get('seen') or o['seen']
         m['ratings'], m['evaluated'] = dict(sorted(m['ratings'].items())), dict(sorted(m['evaluated'].items()))
         if 'general' in m['ratings']: out[k] = m
     return sorted(out.values(), key=lambda m: (-m['ratings']['general'], m['name']))
 
 
-def refresh_scores(key, old_text, today=None):
-    """New scores file text from the API and the log of what was fetched. The text is the old one, date included, when no model changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
+def refresh_scores(key, old_text, today=None, extra_names=()):
+    """New scores file text from the API and the log of what was fetched. `extra_names` are the models a provider serves that the file does not know yet (the `unrated` lists of the data files): they are covered when the plan has calls left for them. The text is the old one, date included, when no model changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
     if not key: raise RuntimeError('LLMSTATS_API_KEY is not set (put it in the .env file at the repository root)')
     old = load(old_text)
+    names = sorted({m['name'] for m in old.values()} | {n for n in extra_names if n})
     left = get('/account', key)['usage'].get('remaining')
-    need = len(old) + FIXED_CALLS
-    if left is not None and left < need: raise RuntimeError(f'LLM Stats quota: {left} calls left today, about {need} needed')
-    new, missing, failed = fetch_models(key, [m['name'] for m in old.values()])
+    fixed = FIXED_CALLS
+    budget = None if left is None else left - fixed
+    if budget is not None and budget < 0: raise RuntimeError(f'LLM Stats quota: {left} calls left today, {fixed} needed for the ranking and the model list')
+    new, missing, failed, later = fetch_models(key, names, budget=budget, old=old)
     models = merge(old, new)
     same = old_text.lstrip().startswith('{') and json.loads(old_text)['models'] == models
     text = old_text if same else json.dumps({'schema': SCHEMA, 'fetched_at': today or time.strftime('%Y-%m-%d'), 'source': 'LLM Stats API (conservative_rating)', 'models': models}, ensure_ascii=False, indent=1) + '\n'
     log = f"LLM Stats: {len(new)} models read from the API, {len(models)} in the file" + ('' if not same else ', no change')
     if missing: log += f"; {len(missing)} not found in the API, old values kept ({', '.join(missing[:5])}{'…' if len(missing) > 5 else ''})"
     if failed: log += f"; {len(failed)} calls failed, old values kept"
+    if later: log += f"; {len(later)} models left for a later run (plan quota)"
     return text, log

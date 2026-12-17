@@ -178,10 +178,20 @@ def refresh_provider(a, provider):
     print(f"{out}: {d['n_scored']} models scored out of {d['n_nous']} entries ({', '.join(f'{k} {v}' for k, v in d['log'].items())})")
 
 
+def scores_extra_names():
+    """Names of the models a provider catalog serves but the scores file has no rating for: the `unrated` lists of the data files, so a model outside every ranking is still looked up."""
+    names = []
+    for f in sorted(store.DATA.glob('data-*.json')):
+        try: names += [u['name'] for u in json.loads(f.read_text(encoding='utf-8')).get('unrated') or []]
+        except (OSError, ValueError): continue
+    return names
+
+
 def cmd_refresh_scores(a):
-    """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file); the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
+    """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file), covering the models of the data files too, not only the ones already scored; the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
     f = Path(a.scores)
-    try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '')
+    extra = scores_extra_names()
+    try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra)
     except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
     if f.is_file(): f.replace(f.with_name(f.name + '.bak'))
     f.write_text(text, encoding='utf-8')

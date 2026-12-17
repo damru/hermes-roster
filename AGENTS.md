@@ -34,6 +34,7 @@
 ## Keep the data fresh
 
 - The LLM Stats scores (`data/llmstats.json`) are refreshed daily by the GitHub Actions workflow and committed: a `git pull` brings them
+- The workflow only maintains the models already in the file: the catalogs it would need are not versioned, so the models a provider adds are picked up by `uv run roster refresh-scores` on the machine, where the data files are (run it before `refresh`, about one call per model against the daily quota of the plan)
 - Prices and catalogs (`data/data-<provider>.json`, not versioned) are rebuilt on the machine by `uv run roster refresh`
 - After installing the repo, suggest once a scheduled update to the user, do not create it unasked
 - Command to schedule, from the repo root: `git pull --ff-only && uv run roster refresh`

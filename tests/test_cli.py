@@ -216,7 +216,10 @@ asked = []
 def fake_get(path, key, **q):
     asked.append((path, key, q))
     if path == '/account': return {'usage': {'remaining': 100}}
-    if path == '/rankings': return {'models': [{'model_name': 'Alpha', 'model_id': 'alpha', 'score': 129.8, 'conservative_rating': 60.5}, {'model_name': 'Beta', 'model_id': 'beta', 'score': 0.7, 'conservative_rating': 50}]}
+    if path == '/rankings':
+        c = q.get('category')
+        return {'models': [{'model_name': 'Alpha', 'model_id': 'alpha', 'score': 129.8, 'conservative_rating': 60.5 if c == 'general' else None},
+                           {'model_name': 'Beta', 'model_id': 'beta', 'score': 0.7, 'conservative_rating': 50 if c == 'general' else None}]}
     if path == '/models': return {'models': [{'id': 'gamma', 'name': 'Gamma'}, {'id': 'delta', 'name': 'Delta'}], 'next_cursor': None} if q.get('cursor') else {'models': [{'id': 'alpha', 'name': 'Alpha'}], 'next_cursor': 'c2'}
     mid = path.split('/')[2]
     return {'points': [{'date': '2026-12-14', 'category_id': c, 'payload': {'conservative_rating': 1}} for c in HIST[mid]] + [{'date': '2026-12-15', 'category_id': c, 'payload': {'conservative_rating': v, 'benchmarks_evaluated': 7}} for c, v in HIST[mid].items()]}
@@ -233,7 +236,9 @@ try:
     again, log2 = llmstats.refresh_scores('k', text, today='2030-01-01')
     assert again == text and 'no change' in log2, log2
     assert 'not found in the API' in log and 'OnlyOld' in log, log
-    assert ('/models/gamma/history', 'k', {'kind': 'ranking', 'from': asked[-1][2]['from']}) in asked and sum(a[0] == '/models' for a in asked) == 4 and all(a[1] == 'k' for a in asked), asked
+    hist = [a for a in asked if a[0] == '/models/gamma/history']
+    assert hist and hist[-1][2]['kind'] == 'ranking' and 'from' in hist[-1][2] and sum(a[0] == '/models' for a in asked) == 4 and all(a[1] == 'k' for a in asked), asked
+    assert [(a[2].get('category')) for a in asked if a[0] == '/rankings'][-2:] == ['general', 'general'], 'the ranking was not read once per refresh'
     try: llmstats.refresh_scores(None, ''); raise SystemExit('no key accepted')
     except RuntimeError as e: assert 'LLMSTATS_API_KEY' in str(e)
     llmstats.get = lambda path, key, **q: {'usage': {'remaining': 2}} if path == '/account' else fake_get(path, key, **q)
