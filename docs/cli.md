@@ -146,6 +146,8 @@ uv run roster autopilot --stop
 
 The page's **Auto** button enables an autopilot pass every 15 minutes to 24 hours, but the mode does not need the page and does not need `serve`: it is a separate process, started by the button or by the command above, with its own pid in `autopilot.json` next to the weights file (the state: `enabled`, `minutes`, `profiles`, last pass, next pass, pid). The page only reads that state and asks for a start or a stop through `POST /api/autopilot`; nothing runs inside `serve`.
 
+Applying the settings — the page's Apply, or `autopilot` on the command line — restarts the schedule: the last run is cleared, so the pass starts within a few seconds and the next one comes a period later. A profile name Hermes does not know is refused at apply time rather than failing in the pass.
+
 A pass does three things:
 
 - rebuilds the data of the plan's providers from the local `data/llmstats.json` (the `refresh` command);
@@ -154,7 +156,7 @@ A pass does three things:
 
 It **never calls the LLM Stats API**: a pass every 15 minutes would burn the 250 daily calls within the hour. The scores file keeps its own slow schedule — the GitHub workflow (`refresh-scores --max-age 7`) or the footer's *Refresh scores* button — and the pass reports the file's age.
 
-`--minutes` sets the period (15 to 1440, 6 hours by default) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --profiles default`. The page offers presets from 15 minutes to a day (15m, 30m, 1h, 3h, 6h, 12h, 1d) next to an on/off switch. `--every` is only how often the daemon looks at the clock (30 s by default). The daemon logs to `data/autopilot.log`.
+`--minutes` sets the period (15 to 1440, 6 hours by default) and `--profiles` the Hermes profiles written, both saved in `autopilot.json`, so headless setup is one command: `uv run roster autopilot --background --profiles default`. The page offers presets from 15 minutes to a day (15m, 30m, 1h, 3h, 6h, 12h, 1d) next to an on/off switch. `--every` is only how often the daemon looks at the clock (5 s by default). The daemon logs to `data/autopilot.log`.
 
 An installation does not need a cron job, a systemd timer or an agent-scheduled task for the roster: enable the autopilot instead, with the period wanted. `cron` is only for the scores file, if the workflow is not used.
 

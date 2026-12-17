@@ -392,7 +392,7 @@ def main(argv=None):
     au = sub.add_parser('autopilot', help='run the autopilot (rebuild the data and write the saved plan on a period), with or without `serve`')
     au.add_argument('--weights', help='weights file whose plan is written (default: .roster/roster-weights.json in the Hermes root)')
     au.add_argument('--hermes-home', help='Hermes root (default: detected)')
-    au.add_argument('--every', type=int, default=30, help='seconds between two checks of the period (default: 30)')
+    au.add_argument('--every', type=int, default=5, help='seconds between two checks of the period (default: 5)')
     au.add_argument('--minutes', type=int, help='period between two passes, in minutes (15 to 1440; default: the saved period)')
     au.add_argument('--profiles', help='comma-separated Hermes profiles written at each pass (default: the saved list)')
     au.add_argument('--background', action='store_true', help='start detached instead of blocking (log in data/autopilot.log)')

@@ -126,7 +126,14 @@ class Api:
             if not (isinstance(p, list) and p and all(isinstance(x, str) and PNAME.match(x) for x in p)): raise ApiError(400, 'profiles: list of Hermes profile names')
             st['profiles'] = p
         if doc.get('providers') is not None: st['providers'] = self.pick(doc['providers'])
+        known = [x.get('name') for x in (self.hermes_info().get('profiles') or [])]
+        if st['enabled'] and known:
+            unknown = [x for x in st['profiles'] if x not in known]
+            if unknown: raise ApiError(400, 'unknown Hermes profile: ' + ', '.join(unknown))
         if st['enabled'] and self.daemon_fn is None: raise ApiError(404, 'this server cannot start the autopilot daemon')
+        if st['enabled']:
+            st['last_run'] = None          # an apply restarts the schedule: the pass runs at once, the next one a period later
+            st['last_selection'] = ''
         autopilot.write(self.autopilot_path, st)
         if self.daemon_fn is not None and (st['enabled'] or doc.get('enabled') is False):
             ok, msg = self.daemon_fn('start' if st['enabled'] else 'stop')
