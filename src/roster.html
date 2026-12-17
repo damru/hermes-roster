@@ -278,6 +278,7 @@ dialog.lite .abody .ck{grid-column:1/-1;display:flex;align-items:center;gap:8px}
 dialog.lite .ahr{display:flex;align-items:center;gap:8px}
 dialog.lite .f{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
 dialog.lite .f .help{margin-left:auto}
+dialog.lite .eq{color:var(--muted);font-family:var(--mono);font-size:12px;line-height:1;user-select:none}
 dialog.lite .f select{max-width:112px}
 dialog.lite .sw{position:relative;flex:0 0 34px;width:34px;height:19px;display:inline-flex}
 dialog.lite .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
@@ -545,7 +546,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="ahd"><h2 id="apdlgt">Autopilot</h2><div class="ahr"><label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
     <div class="abody">
       <label for="apmin">Every</label>
-      <div class="f"><select id="appre" aria-label="Period presets"></select><input id="apmin" type="number" min="15" max="1440" step="15" aria-label="Period in minutes"><span class="dim">min</span><span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></div>
+      <div class="f"><select id="appre" aria-label="Period presets"></select><span class="eq" aria-hidden="true">=</span><input id="apmin" type="number" min="15" max="1440" step="15" aria-label="Period in minutes"><span class="dim">min</span><span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></div>
       <label id="aprobl">Profiles</label>
       <div class="aprofs" role="group" aria-labelledby="aprobl">
         <div class="apfh"><span class="dim">written at each pass</span><button class="lnk" id="apall" type="button">all</button></div>
