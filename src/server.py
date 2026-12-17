@@ -116,7 +116,7 @@ class Api:
         eng = self.engine_for(providers, hp)
         custom, delta, aux_list, alias_list, has_free = eng.config_to_custom(cfg)
         return {'custom': custom, 'delta': delta, 'hermes_profiles': hp, 'aux': aux_list, 'providers': self.pick(providers),
-                'aliases': {'list': [{'id': a, 'floor': f} for a, f in alias_list], 'free': has_free}}
+                'aliases': {'list': alias_list, 'free': has_free}}
 
     def save(self, doc):
         cfg = doc.get('config')
@@ -155,10 +155,11 @@ class Api:
         """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
         providers, hp = st.get('providers') or ['nous'], self.clean_profiles(st.get('hermes_profiles'))
         al = st.get('aliases') or {}
-        alias_pairs = [(a['id'], a['floor']) for a in al.get('list', [])]
+        alias_list = al.get('list', [])
+        alias_pairs = [(a['id'], a['floor'], a.get('weights')) for a in alias_list]
         eng = self.engine_for(providers, hp)
         aux_ids = list(st.get('aux') if st.get('aux') is not None else DEFAULT_AUX)
-        cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_pairs, bool(al.get('free', True))))
+        cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_list, bool(al.get('free', True))))
         custom, delta, aux_ids, alias_list, has_free = eng.config_to_custom(cfg)
         cfg['providers'] = self.pick(providers)
         eng.set_aliases(alias_list)
@@ -176,7 +177,7 @@ class Api:
         ek, eid = edit['k'], edit['id']
         if ek == 'p' and eid not in eng.PW or ek == 'a' and eid not in aux_ids: raise ValueError('unknown edited entity: ' + str(eid))
         out = {
-            'config': cfg, 'delta': delta, 'order': [a for a, _ in sorted(alias_list, key=lambda x: x[1])],
+            'config': cfg, 'delta': delta, 'order': [a['id'] for a in sorted(alias_list, key=lambda x: x['floor'])],
             'defw': {'p': {i: eng.def_w('p', i) for i in eng.PW}, 'a': {i: eng.def_w('a', i) for i in aux_ids}},
             'profiles': {i: prof(eng.compute_profile(W('p', i), delta)) for i in eng.PW},
             'aux': {i: aux(eng.compute_aux(i, W('a', i))) for i in aux_ids},

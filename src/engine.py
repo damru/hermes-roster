@@ -67,13 +67,17 @@ class Engine:
         self.set_aliases(DEFAULT_ALIASES)
 
     def set_aliases(self, pairs):
-        """Alias ladder [(id, floor)]: updates TORD/ORDER/FLOORS (module state), recomputes each model's alias and the cost P75 per alias."""
-        l = sorted(pairs, key=lambda a: a[1])
+        """Alias ladder, as `[(id, floor)]` or alias dicts with optional `weights`: updates TORD/ORDER/FLOORS (module state), recomputes each model's band and the cost P75 per band.
+        An alias with a floor of 0 is not a band: it takes the best model of the whole catalog for its weights (the profile's unless it sets its own), outside the minimum gap, which only orders the bands."""
+        l = sorted(((a['id'], a['floor'], a.get('weights')) if isinstance(a, dict) else (a[0], a[1], None) for a in pairs), key=lambda a: a[1])
         TORD[:] = [a[0] for a in l]; ORDER[:] = TORD[::-1]
-        CFG['FLOORS'].clear(); CFG['FLOORS'].update(l)
+        fl = {a[0]: a[1] for a in l}
+        CFG['FLOORS'].clear(); CFG['FLOORS'].update(fl)
+        self.ALIAS_W = {a[0]: a[2] for a in l if a[2]}
+        bands = [a for a in l if a[1] > 0]
         for m in self.M:
-            m['tier'] = TORD[0]
-            for a, fl in l:
+            m['tier'] = bands[0][0] if bands else None
+            for a, fl, _ in bands:
                 if m['score'] >= fl: m['tier'] = a
         self.P75 = {}
         for t in TORD:
@@ -86,7 +90,7 @@ class Engine:
         for x, f in zip(w, QF):
             v = m.get(f)
             if v is not None and x > 0: num += x*v; den += x
-        return num/den if den else None
+        return num/den if den else 0.0
 
     @staticmethod
     def ceff(m, r):
@@ -137,26 +141,27 @@ class Engine:
         return out
 
     @staticmethod
-    def joint(evs, sep):
-        n = len(ORDER); f = [dict() for _ in ORDER]
+    def joint(evs, sep, order=None):
+        order = ORDER if order is None else order
+        n = len(order); f = [dict() for _ in order]
         for i in range(n-1, -1, -1):
-            for k, e in enumerate(evs[ORDER[i]]):
+            for k, e in enumerate(evs[order[i]]):
                 if i == n-1: f[i][k] = (r6(e['S']), None); continue
                 best = None
                 for k2, (val, _) in f[i+1].items():
-                    if e['q'] - evs[ORDER[i+1]][k2]['q'] >= sep:
+                    if e['q'] - evs[order[i+1]][k2]['q'] >= sep:
                         cand = r6(val + e['S'])
                         if best is None or cand > best[0]: best = (cand, k2)
                 if best: f[i][k] = best
         if not f[0]: return None
         tstar = max(v[0] for v in f[0].values())
         suf = [0]*(n+1)
-        for i in range(n-1, -1, -1): suf[i] = suf[i+1] + max(e['S'] for e in evs[ORDER[i]])
+        for i in range(n-1, -1, -1): suf[i] = suf[i+1] + max(e['S'] for e in evs[order[i]])
         sols = []
 
         def rec(i, prev, acc, chain):
             if i == n: sols.append(list(chain)); return
-            for e in evs[ORDER[i]]:
+            for e in evs[order[i]]:
                 if prev and prev['q'] - e['q'] < sep: continue
                 if acc + e['S'] + suf[i+1] < tstar - CFG['EPS']: continue
                 chain.append(e); rec(i+1, e, acc + e['S'], chain); chain.pop()
@@ -166,26 +171,38 @@ class Engine:
 
         def dom_count(c):
             return sum(1 for i, e in enumerate(c) if any(o is not e and o['q'] >= e['q'] and o['raw'] <= e['raw']
-                                                         and (o['q'] > e['q'] or o['raw'] < e['raw']) for o in evs[ORDER[i]]))
+                                                         and (o['q'] > e['q'] or o['raw'] < e['raw']) for o in evs[order[i]]))
         best = min(ok, key=lambda c: (dom_count(c), -r6(sum(e['S'] for e in c)), sum(e['raw'] for e in c)))
-        return dict(zip(ORDER, best))
+        return dict(zip(order, best))
 
     def compute_profile(self, w, sep):
         qw, al = w[:NQ], 1 - w[ECO]
-        evs = {t: self.evaluate(self.tier_pool(t, qw), lambda m: self.qtask(m, qw), al, .75) for t in ORDER}
-        ind = {t: (evs[t][0] if evs[t] else None) for t in ORDER}
-        chosen = self.joint(evs, sep) if sep > 0 and len(ORDER) > 1 and all(evs[t] for t in ORDER) else None
-        fail = sep > 0 and len(ORDER) > 1 and not chosen
+        bands = [t for t in ORDER if CFG['FLOORS'][t] > 0]
+        evs = {t: self.evaluate(self.tier_pool(t, qw), lambda m: self.qtask(m, qw), al, .75) for t in bands}
+        ind = {t: (evs[t][0] if evs[t] else None) for t in bands}
+        chosen = self.joint(evs, sep, bands) if sep > 0 and len(bands) > 1 and all(evs[t] for t in bands) else None
+        fail = sep > 0 and len(bands) > 1 and not chosen
         if chosen:
-            for t in ORDER: evs[t] = [chosen[t]] + [e for e in evs[t] if e is not chosen[t]]
+            for t in bands: evs[t] = [chosen[t]] + [e for e in evs[t] if e is not chosen[t]]
         out = {}
-        for t in ORDER:
+        for t in bands:
             top = evs[t][0] if evs[t] else None
             if not top: out[t] = None; continue
             i = ind[t]
             moved = 'same' if (i is None or top['m']['name'] == i['m']['name']) else ('up' if top['q'] > i['q'] else 'down')
             out[t] = dict(m=top['m'], q=top['q'], co=top['co'], moved=moved, ind=dict(name=i['m']['name'], q=i['q']) if i else None, sepfail=fail)
+        for t in ORDER:
+            if CFG['FLOORS'][t] > 0: continue
+            top = self.compute_open(t, w)
+            out[t] = dict(m=top['m'], q=top['q'], co=top['co'], moved='same', ind=None, sepfail=False) if top else None
         return out
+
+    def compute_open(self, t, w):
+        """The alias with a floor of 0: the model that maximises S over the whole catalog, scored with the alias weights when it has some (the profile's otherwise), with no band and no minimum gap."""
+        aw = self.ALIAS_W.get(t) or w
+        qw, al = aw[:NQ], 1 - aw[ECO]
+        ev = self.evaluate([m for m in self.M if m['score'] is not None], lambda m: self.qtask(m, qw), al, .75, aw[SAT] if len(aw) > SAT else None)
+        return ev[0] if ev else None
 
     def compute_aux(self, slot, w):
         sp = self.spec_of(slot); r, fl, qw, al = sp[4], sp[5], w[:NQ], 1 - w[ECO]
@@ -264,7 +281,7 @@ class Engine:
                     n.append(sat)
                 d = self.def_w(kind, id)
                 if any(abs(x-y) > 0.0005 for x, y in zip(n, d)): custom[f'{kind}:{id}'] = n
-        alias_list, has_free = list(DEFAULT_ALIASES), True
+        alias_list, has_free = [dict(id=a, floor=f) for a, f in DEFAULT_ALIASES], True
         if cfg.get('aliases') is not None:
             if not isinstance(cfg['aliases'], dict): raise ValueError('aliases: object expected')
             has_free, alias_list = 'free' in cfg['aliases'], []
@@ -273,8 +290,14 @@ class Engine:
                 if id == 'free': continue
                 fl = e.get('floor') if isinstance(e, dict) else None
                 if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not 0 <= fl <= 100: raise ValueError(f'{id}: floor = number 0..100')
-                if any(f == fl for _, f in alias_list): raise ValueError(f'{id}: floor already taken')
-                alias_list.append((id, fl))
+                if fl > 0 and any(a['floor'] == fl for a in alias_list): raise ValueError(f'{id}: floor already taken')
+                a = dict(id=id, floor=fl)
+                w = e.get('weights') if isinstance(e, dict) else None
+                if w is not None:
+                    if not (isinstance(w, list) and len(w) == NQ+1 and all(not isinstance(x, bool) and isinstance(x, (int, float)) and x >= 0 for x in w)): raise ValueError(f'{id}: weights = {NQ+1} numbers >= 0')
+                    if sum(w) <= 0: raise ValueError(f'{id}: weights sum to zero')
+                    a['weights'] = [x/sum(w) for x in w]
+                alias_list.append(a)
         return custom, delta, aux_list, alias_list, has_free
 
     def custom_to_config(self, custom, delta, hp, aux_list, aliases):
@@ -282,7 +305,10 @@ class Engine:
         alias_list, has_free = aliases
         c = dict(version=CFG_VERSION, delta=float(delta), aliases={}, profiles={}, aux={})
         if has_free: c['aliases']['free'] = {}
-        for a, fl in sorted(alias_list, key=lambda x: x[1]): c['aliases'][a] = {'floor': fl}
+        for a in sorted(alias_list, key=lambda x: x['floor']):
+            e = {'floor': a['floor']}
+            if a.get('weights'): e['weights'] = [rd4(x) for x in a['weights']]
+            c['aliases'][a['id']] = e
         if hp: c['hermes_profiles'] = hp
         for key in sorted(custom):
             k, id = key.split(':', 1)

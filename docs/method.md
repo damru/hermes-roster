@@ -36,9 +36,12 @@ LLM Stats scores top out near 60, so Q is rescaled to 100 inside S. Floors, gaps
 
 ## Aliases and the minimum gap
 
-An alias is a quality band defined by a floor: a model takes the alias with the highest floor it reaches. Defaults: frontier from 58, deep from 50, medium from 40, small from 25, plus `free` (best free model).
+An alias is a named rule that picks one model: a **floor** on the LLM-Stats score plus, optionally, its **own weights** (the profile's otherwise). The floor decides what kind of rule it is.
 
-For a profile, the incumbents of all aliases are chosen **together** to maximise the sum of their `S`, subject to `Q(upper) − Q(lower) ≥ δ` for neighbouring aliases (δ = *Min. gap*, 3.5 by default). If two incumbents would be too close, one is moved up or down. Near-ties (`ΔS < 0.01`) go to the fewest dominated incumbents, then the larger sum, then the lower cost.
+- **Floor above 0: a band.** A model takes the band with the highest floor it reaches, so the bands partition the catalog (frontier above 58, deep 50–58, medium 40–50, small below 40, by default). The bands of a profile are chosen **together** to maximise the sum of their `S`, subject to `Q(upper) − Q(lower) ≥ δ` for neighbouring bands (δ = *Min. gap*, 3.5 by default). If two incumbents would be too close, one is moved up or down. Near-ties (`ΔS < 0.01`) go to the fewest dominated incumbents, then the larger sum, then the lower cost.
+- **Floor 0: an open rule.** No band and no minimum gap: the alias simply takes the model with the best `S` over the whole catalog, scored with its own weights when it has some (or with the profile's). That is how a specialised alias is defined — `domains` at 100 % gives the best model for that axis, `economy` at 100 % the cheapest — and, with the profile's weights, the best model of everything at once. When every quality weight is 0, the quality counts as 0 and the ranking is made on price alone.
+
+`free` is neither: the best free model of the profile.
 
 ## Auxiliary slots
 

@@ -31,4 +31,17 @@ assert [(t['src'], t['free']) for t in tw if t['src'].startswith('twin')] == [('
 assert all(t['src'] != base['src'] for t in tw)
 r2 = e2.run_selection({'version': 2})['auxiliary']['vision']
 assert r2['name'] == inc['name'] and r2['chain'][0]['src'] == 'twin-a' and r2['chain'][-1]['id'] == r2['fallback_id'] and all(c['src'] != 'twin-b' for c in r2['chain']), r2
+opencfg = {'version': 2, 'delta': 3.5, 'profiles': {}, 'aux': {}, 'aliases': {
+    'small': {'floor': 25}, 'frontier': {'floor': 58},
+    'value': {'floor': 0, 'weights': [0, 0, 0, 0, 0, 0, 0, 1]},
+    'maxdom': {'floor': 0, 'weights': [0, 0, 0, 0, 0, 0, 1, 0]},
+    'best': {'floor': 0}}}
+e4 = Engine(d)
+ro = e4.run_selection(opencfg)['profiles']['default']
+cheapest = min((m for m in e4.M), key=lambda m: (e4.ceff(m, .75), m['id']))
+assert ro['value']['cost'] == round(cheapest['ceff'], 4) and ro['value']['q'] == 0, (ro['value'], cheapest)
+assert ro['maxdom']['name'] == max((m for m in e4.M if m['Dm'] is not None), key=lambda m: m['Dm'])['name'], ro['maxdom']
+best = e4.compute_open('best', e4.def_w('p', 'default'))
+assert ro['best']['name'] == best['m']['name'] and ro['best']['cost'] == round(best['co'], 4), (ro['best'], best['m']['name'])
+assert ro['small']['name'] and ro['frontier']['name'], 'a band disappeared when an open alias was added'
 print('ok engine')
