@@ -17,3 +17,5 @@ paths: "src/roster.html,tests/uitest13.js"
 - Tokens only: no literal colour, no undefined variable; a state that is off is drawn with the same tokens as the rest (see the design system, not a local exception)
 - Labels stay visible everywhere except the icon-only top bar below 560px, and then with an `aria-label`
 - Prices shown to the user are the input and output prices per million tokens; the blended cost is a computation detail, kept to the chart axis and the data table
+- Verify the rendered result, not the declaration: read the computed style of the element in the page (and the class or attribute it depends on), because a rule can match and still not paint
+- A visual proof is taken on the changed element, in both themes when colour is involved; if the browser driver times out, `chromium --headless --screenshot=... --window-size=... URL` still works

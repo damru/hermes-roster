@@ -63,9 +63,15 @@ node tests/uitest13.js
 
 Details in `.agents/rules/`; each file has a `description` and, when it applies to some files only, a `paths` list of globs (no `paths`: always applies):
 
+- `docs.md`: every change carries its documentation (which file for which change)
 - `code.md`: style, comments, module boundaries, single sources of truth
 - `hermes-safety.md`: what may touch a real Hermes install
 - `page.md`: the web page, themes, text; `docs/DESIGN.md` is the authority for its tokens and components
 - `git.md`: commits and pushing
 
-Skills in `.agents/skills/`: `verify`, `refresh-data`.
+- Skills in `.agents/skills/`: `verify`, `refresh-data`
+
+## Remote
+
+- `origin` is SSH (`git@github.com:damru/hermes-roster.git`), key `~/.ssh/id_ed25519` registered on the `damrubot` account
+- No token in the remote URL, no token in a command output (see `.agents/rules/git.md`)
