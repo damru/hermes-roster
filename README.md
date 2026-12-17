@@ -89,4 +89,4 @@ Each candidate gets a quality score per task from seven axes (reasoning, prefere
 
 *Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
 
-More: [command line](docs/cli.md) · [method](docs/method.md)
+More: [command line](docs/cli.md) · [method](docs/method.md) · [design system](docs/DESIGN.md)

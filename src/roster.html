@@ -17,6 +17,7 @@
   --accent:#0000f2; --accent-ink:#f2f2f2; --lip:#0000f2; --accent-soft:#dcdcff; --mark:#0000f2; --good:#0b6b3a; --good-soft:#d8f0e2; --mint:#dcdcff; --butter:#fff1a6; --peach:#ffe4df;
   --free:#c8402b; --free-soft:#ffe4df; --warn:#8a4a00; --link:#0000c0; --hero:#0000f2;
   --on-bg:#f2f2f2; --on-bg-muted:#c9caff; --on-bg-soft:rgba(242,242,242,.14); --on-bg-line:rgba(242,242,242,.32);
+  --on-paper:#14143a;
   --tip-bg:#0a0a33; --tip-fg:#f2f2f2; --tip-line:#4a4ad0;
   --t-frontier:#0b4f87; --t-deep:#0f66ae; --t-medium:#6aa6d6; --t-small:#c3dcee;
   --font:'Mona Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --head:'Oswald','Arial Narrow','Helvetica Neue',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
@@ -28,6 +29,7 @@
     --accent:#f2f2f2; --accent-ink:#0000f2; --lip:#f2f2f2; --accent-soft:#2f2f78; --mark:#9a9aff; --good:#7ee2b0; --good-soft:#143324; --mint:#2f2f78; --butter:#3a3410; --peach:#3a1f1a;
     --free:#ff8a73; --free-soft:#3a1f1a; --warn:#e0a84a; --link:#a9a9ff; --hero:#19192f;
     --on-bg:#f2f2f2; --on-bg-muted:#a9a9d6; --on-bg-soft:rgba(242,242,242,.1); --on-bg-line:rgba(242,242,242,.25);
+    --on-paper:#19192f;
     --tip-bg:#f2f2f2; --tip-fg:#14143a; --tip-line:#a6a6d8;
     --t-frontier:#cfe6f8; --t-deep:#86bde8; --t-medium:#4f93c9; --t-small:#2c5f87; color-scheme:dark;
   }
@@ -44,7 +46,7 @@ h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink
 .ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
 .seg{display:inline-flex;border-radius:2px;overflow:hidden;background:var(--on-bg-soft);padding:2px;gap:2px}
 .seg button{font:inherit;font-size:12.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border:0;border-radius:2px;background:transparent;color:var(--on-bg);cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--paper);color:#0000f2}
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--bg)}
 select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px solid var(--line-strong);border-radius:2px;background:var(--soft);color:var(--ink);max-width:100%}
 .controls select{background:var(--on-bg-soft);color:var(--on-bg);border-color:var(--on-bg-line)}
 .controls select option{background:var(--surface);color:var(--ink)}
@@ -182,7 +184,7 @@ tr.clickable{cursor:pointer}
 #savebar .split .msel{flex:0 0 auto}
 #savebar .msel .menu{top:auto;bottom:calc(100% + 4px);left:auto;right:0;max-height:50vh;overflow:auto}
 .ic{width:1.15em;height:1.15em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:6px}
-.controls #save{background:var(--paper);color:#14143a;border-color:var(--paper);font-weight:700}
+.controls #save{background:var(--paper);color:var(--on-paper);border-color:var(--paper);font-weight:700}
 .diff{max-height:50vh;overflow:auto;margin:8px 0}
 .diff h3{font-size:13px;margin:10px 0 6px}
 .diff .dg{border:1px solid var(--line-strong);border-radius:2px;padding:8px 10px;margin:0 0 8px}
@@ -267,7 +269,7 @@ dialog h2{margin:0}
 @media (max-width:760px){
   .editor{grid-template-columns:minmax(0,1fr)}
 }
-#apbtn.on{background:var(--on-bg);border-color:var(--on-bg);color:#0000f2}
+#apbtn.on{background:var(--on-bg);border-color:var(--on-bg);color:var(--bg)}
 #apbtn.on .ic{stroke:currentColor}
 dialog.lite{width:min(340px,92vw);padding:0;border-radius:6px}
 dialog.lite .ahd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -287,11 +289,11 @@ dialog.lite .sw .tr::after{content:'';display:block;width:13px;height:13px;margi
 dialog.lite .sw.on .tr{background:var(--accent);border-color:var(--accent)}
 dialog.lite .sw.on .tr::after{transform:translateX(15px);background:var(--surface)}
 dialog.lite .sw input:focus-visible + .tr{outline:2px solid var(--accent);outline-offset:3px}
-dialog.lite .f select{font:inherit;font-size:12.5px;padding:4px 4px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink);min-width:0}
+dialog.lite .f select{font:inherit;font-size:12.5px;padding:4px 4px;border:1px solid var(--line);border-radius:4px;background:var(--soft);color:var(--ink);min-width:0}
 dialog.lite .abody label{white-space:nowrap}
 dialog.lite .abody .f{display:flex;align-items:center;gap:8px}
-dialog.lite .abody input[type=number]{width:66px;font:inherit;font-family:var(--mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
-dialog.lite .aprofs{border:1px solid var(--line);border-radius:4px;background:var(--canvas);overflow:hidden}
+dialog.lite .abody input[type=number]{width:66px;font:inherit;font-family:var(--mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--soft);color:var(--ink)}
+dialog.lite .aprofs{border:1px solid var(--line);border-radius:4px;background:var(--soft);overflow:hidden}
 dialog.lite .apfh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 2px 7px;border-bottom:1px solid var(--line);background:var(--soft)}
 dialog.lite .apfl{max-height:104px;overflow:auto;padding:2px 0}
 dialog.lite .apfl label{display:flex;align-items:center;gap:7px;padding:3px 7px;font-size:12.5px;cursor:pointer;white-space:nowrap}
@@ -952,7 +954,7 @@ function renderAux(){
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
-  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink);width:100%"><datalist id="auxpre"></datalist><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"><datalist id="auxpre"></datalist><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
   $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
     if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
@@ -983,20 +985,20 @@ function renderAlias(){
   const cnt = t => M.filter(m => m.tier === t).length;
   const axisSel = (id, w) => {
     const one = w && w.length === ECO+1 && w.filter(x => x > 0).length === 1 ? String(w.findIndex(x => x > 0)) : '';
-    return `<select class="alw" data-a="${esc(id)}" aria-label="Weights of ${esc(id)}" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">`
+    return `<select class="alw" data-a="${esc(id)}" aria-label="Weights of ${esc(id)}" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)">`
       + `<option value=""${one === '' ? ' selected' : ''}>profile weights</option>`
       + AXN.map((n, i) => `<option value="${i}"${one === String(i) ? ' selected' : ''}>${esc(n)} only</option>`).join('') + '</select>';
   };
   let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Rule</th><th>Max $/M · Q cap</th><th>Models</th><th></th></tr>';
   if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="muted">—</td><td class="muted">—</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
-  const num = (id, kind, v, ph, wd) => `<input class="${kind}" data-a="${esc(id)}" type="number" min="0" step="0.1" value="${v == null ? '' : v}" placeholder="${ph}" aria-label="${ph} of ${esc(id)}" style="width:${wd}px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)">`;
+  const num = (id, kind, v, ph, wd) => `<input class="${kind}" data-a="${esc(id)}" type="number" min="0" step="0.1" value="${v == null ? '' : v}" placeholder="${ph}" aria-label="${ph} of ${esc(id)}" style="width:${wd}px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)">`;
   ORDER.forEach(t => { const a = ALIASL.find(x => x.id === t) || {id: t, floor: FLOORS[t]};
-    h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td>`
+    h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>`
       + `<td>${FLOORS[t] > 0 ? '<span class="muted">band</span>' : axisSel(t, a.weights)}</td>`
       + `<td>${num(t, 'almx', a.max_cost, 'no limit', 70)} ${num(t, 'alsat', a.sat, 'no cap', 62)}</td>`
       + `<td class="mono">${FLOORS[t] > 0 ? cnt(t) : M.length}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
-  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td>'
-    + '<td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);color:var(--ink)"></td>'
+  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
+    + '<td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
     + `<td>${axisSel('', null)}</td><td class="muted">after adding</td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>`;
   const tb = $('#alt'); tb.innerHTML = h;
   const wsel = el => { const v = el.value; if(v === '') return null; const w = new Array(ECO+1).fill(0); w[+v] = 1; return w; };
