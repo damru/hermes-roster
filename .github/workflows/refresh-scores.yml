@@ -23,11 +23,31 @@ jobs:
         env:
           LLMSTATS_API_KEY: ${{ secrets.LLMSTATS_API_KEY }}
         run: uv run roster refresh-scores --max-age 7
-      - name: Commit the scores when they changed
+      - name: Keep the generated file, whatever happens to the push
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llmstats-${{ github.run_id }}
+          path: data/llmstats.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Commit the scores when they changed, on top of the current branch
         run: |
           if git diff --quiet -- data/llmstats.json; then echo "no change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/llmstats.json
           git commit -m "chore(scores): refresh the LLM Stats scores"
-          git push
+          for attempt in 1 2 3 4 5; do
+            if git fetch --quiet origin "$GITHUB_REF_NAME" \
+               && git rebase --autostash "origin/$GITHUB_REF_NAME" \
+               && git push --quiet origin "HEAD:$GITHUB_REF_NAME"; then
+              echo "pushed on attempt $attempt"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "push refused, retrying on top of the current $GITHUB_REF_NAME ($attempt/5)"
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push the scores after 5 attempts; the generated file is attached to this run"
+          exit 1

@@ -20,7 +20,7 @@
 - `src/roster.html`: the whole page, one file, no build step
 - `docs/`: `cli.md`, `method.md`, `DESIGN.md` (tokens and interface rules); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
 - `data/`: only `weights.example.json` and `llmstats.json` are versioned; everything else is generated or provided (see `.agents/rules/code.md`)
-- `.github/workflows/refresh-scores.yml`: daily `refresh-scores`, commits `data/llmstats.json` when it changed (secret `LLMSTATS_API_KEY`)
+- `.github/workflows/refresh-scores.yml`: daily `refresh-scores`, uploads `data/llmstats.json` as a run artifact (14 days) then commits it when it changed, rebasing on the current branch and retrying the push (secret `LLMSTATS_API_KEY`)
 
 ## Setup and run
 
