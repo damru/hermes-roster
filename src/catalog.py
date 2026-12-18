@@ -78,7 +78,11 @@ def build(provider, catalog, scores_text, list_prices=None):
         mid = e['id']
         if e['skip']: log[e['skip']].append(mid); continue
         k = ALIASES.get(norm(e['name']), norm(e['name']))
-        if k not in rows or rows[k]['score'] is None: log['no score'].append(mid); unrated.append(dict(id=mid, name=e['name'])); continue
+        if k not in rows or rows[k]['score'] is None:
+            log['no score'].append(mid)
+            unrated.append(dict(id=mid, name=e['name'], prov=e.get('prov') or mid.split('/')[0], pin=round(e['pin'], 6), pout=round(e['pout'], 6),
+                                free=e['free'], tools=e['tools'], vision=e['vision'], ctx=e['ctx']))
+            continue
         base = mid.replace(':free', '')
         rec = dict(id=mid, key=k, name=rows[k]['name'], pin=e['pin'], pout=e['pout'], free=e['free'], tools=e['tools'], vision=e['vision'],
                    ctx=e['ctx'], prov=e.get('prov') or mid.split('/')[0], promo=(base in LIST and not e['free']), r=rows[k])
@@ -103,4 +107,5 @@ def merge(parts):
         models += [{**m, 'src': k} for m in d['models']]
         n += d['n_nous']
         for l, v in d['log'].items(): log[l] += v
-    return {**parts[0][1], 'models': models, 'log': dict(log), 'n_nous': n, 'n_scored': len(models), 'fetched_at': max((d.get('fetched_at') or '' for _, d in parts), default='') or None}
+    unscored = [{**u, 'src': k} for k, d in parts for u in (d.get('unrated') or [])]
+    return {**parts[0][1], 'models': models, 'unrated': unscored, 'log': dict(log), 'n_nous': n, 'n_scored': len(models), 'fetched_at': max((d.get('fetched_at') or '' for _, d in parts), default='') or None}
