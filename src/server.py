@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import autopilot
-from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, ORDER, PNAME, PROFILE_SPECS, Engine
+from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
 from providers import PROVIDERS
 from store import atomic_json, data_path, snapshot_path
 import store
@@ -237,7 +237,6 @@ class Api:
             keep = ('id', 'name', 'prov', 'tier', 'score', 'pin', 'pout', 'ceff', 'free', 'promo', 'tools', 'vision', 'ctx', 'src')
             out['models'] = [{k: m[k] for k in keep} for m in eng.M]
         out['unscored'] = data.get('unrated') or []
-        out['pools'] = {t: eng.alias_count(t, W('p', pr)) for t in ORDER}
         out['meta'] = {'n_scored': data['n_scored'], 'n_nous': data['n_nous'], 'log': data['log'], 'fetched_at': data.get('fetched_at')}
         return out
 
