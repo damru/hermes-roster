@@ -59,7 +59,7 @@ An alias is a named rule that picks one model: a **floor** on the LLM-Stats scor
 
 `free` is neither: the best free model of the profile.
 
-Either kind can carry bounds, applied before the score: a quality cap `sat` (beyond it, quality stops counting and the cheaper model wins, as for an auxiliary slot) and effective-cost bounds `min_cost` / `max_cost`, a hard filter — a weight trades quality against price, a bound refuses the model outright.
+Either kind can carry bounds, applied before the score: a quality ceiling `sat` and effective-cost bounds `min_cost` / `max_cost`. Both are hard filters — a weight trades quality against price, a bound refuses the model outright: above `sat`, or outside the cost range, the model leaves the pool. On an auxiliary slot `sat` is not a filter but a cap: the quality used is `min(Q, sat)`, so beyond it the cheaper model wins.
 
 ## Auxiliary slots
 

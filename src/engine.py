@@ -132,17 +132,32 @@ class Engine:
             t0 = tie[0]; ev.remove(t0); ev.insert(0, t0)
         return ev
 
+    def alias_count(self, t, w):
+        """Models the alias can pick: its band (or the whole catalog when the floor is 0), within its cost bounds and its quality cap."""
+        aw = (getattr(self, 'ALIAS_W', {}) or {}).get(t) or w
+        qw, sat, band = aw[:NQ], self.sat_of(t), CFG['FLOORS'][t] > 0
+        n = 0
+        for m in self.M:
+            if m['score'] is None or not self.in_cost(t, m) or (band and m['tier'] != t): continue
+            q = self.qtask(m, qw)
+            if q is None or (sat is not None and q > sat): continue
+            n += 1
+        return n
+
     def in_cost(self, t, m):
         """True when the model's effective cost sits inside the alias's own bounds (no bound means no filter)."""
         b = getattr(self, 'ALIAS_B', {}).get(t) or {}
         c = self.ceff(m, .75)
         return (b.get('mn') is None or c >= b['mn']) and (b.get('mx') is None or c <= b['mx'])
 
+    def sat_of(self, t):
+        return ((getattr(self, 'ALIAS_B', {}) or {}).get(t) or {}).get('sat')
+
     def tier_pool(self, t, qw):
-        i, out = TORD.index(t), []
+        i, out, sat = TORD.index(t), [], self.sat_of(t)
         for m in self.M:
             q = self.qtask(m, qw)
-            if q is None or q < CFG['FLOORS'][t] - CFG['MD'] or not self.in_cost(t, m): continue
+            if q is None or q < CFG['FLOORS'][t] - CFG['MD'] or (sat is not None and q > sat) or not self.in_cost(t, m): continue
             ci = TORD.index(m['tier'])
             if ci == i or (ci == i+1 and self.P75[t] is not None and self.ceff(m, .75) <= self.P75[t]) or ci == i-1: out.append(m)
         return out
@@ -209,8 +224,9 @@ class Engine:
         a = (getattr(self, 'ALIAS_B', {}) or {}).get(t) or {}
         aw = (getattr(self, 'ALIAS_W', {}) or {}).get(t) or w
         qw, al = aw[:NQ], 1 - aw[ECO]
-        pool = [m for m in self.M if m['score'] is not None and self.in_cost(t, m)]
-        ev = self.evaluate(pool, lambda m: self.qtask(m, qw), al, .75, a.get('sat'))
+        sat = a.get('sat')
+        pool = [m for m in self.M if m['score'] is not None and self.in_cost(t, m) and (sat is None or (self.qtask(m, qw) or 0) <= sat)]
+        ev = self.evaluate(pool, lambda m: self.qtask(m, qw), al, .75, sat)
         return ev[0] if ev else None
 
     def compute_aux(self, slot, w):
