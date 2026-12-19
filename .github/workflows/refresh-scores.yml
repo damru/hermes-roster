@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: refresh-scores
@@ -22,12 +22,11 @@ jobs:
       - name: Rewrite data/llmstats.json from the LLM Stats API
         env:
           LLMSTATS_API_KEY: ${{ secrets.LLMSTATS_API_KEY }}
-        run: uv run roster refresh-scores --max-age 7
-      - name: Commit the scores when they changed
-        run: |
-          if git diff --quiet -- data/llmstats.json; then echo "no change"; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/llmstats.json
-          git commit -m "chore(scores): refresh the LLM Stats scores"
-          git push
+        run: uv run roster refresh-scores --no-fetch --max-age 7
+      - name: Publish the scores file
+        uses: actions/upload-artifact@v4
+        with:
+          name: llmstats-${{ github.run_id }}
+          path: data/llmstats.json
+          if-no-files-found: error
+          retention-days: 14
