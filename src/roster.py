@@ -14,7 +14,7 @@ Two save levels:
   revert    puts weights back to those of the last write to Hermes.
   remove    removes an alias or an auxiliary slot from the Hermes configs.
 """
-import argparse, contextlib, io, json, os, shutil, signal, subprocess, sys, time, urllib.request
+import argparse, calendar, contextlib, io, json, os, re, shutil, signal, subprocess, sys, time, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -339,7 +339,7 @@ def web_refresh(a, names):
 
 def web_refresh_scores(a):
     """Refreshes the scores file from the LLM Stats API, reading every model whatever its age (the page button is an explicit request), then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
-    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=0, all=True)
+    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=0, all=True, fetch=getattr(a, 'fetch', True))
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         if cmd_refresh_scores(ns): raise RuntimeError(buf.getvalue().strip() or 'LLM Stats refresh failed')
@@ -383,9 +383,81 @@ def scores_extra_names():
     return names
 
 
+def repo_slug(root, run=subprocess.run):
+    """`owner/repo` of the GitHub remote of `root`, None when there is none."""
+    try:
+        url = run(['git', '-C', str(root), 'remote', 'get-url', 'origin'], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return None
+    m = re.search(r'github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$', url)
+    return f'{m.group(1)}/{m.group(2)}' if m else None
+
+
+def github_token(run=subprocess.run, env_file=None):
+    """The GitHub token, from the environment, `gh`, or the Hermes environment file the machine already holds."""
+    for k in ('GITHUB_TOKEN', 'GH_TOKEN'):
+        if os.environ.get(k): return os.environ[k]
+    try:
+        r = run(['gh', 'auth', 'token'], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip(): return r.stdout.strip()
+    except OSError:
+        pass
+    f = Path(env_file) if env_file else Path.home()/'.hermes'/'.env'
+    try:
+        for line in f.read_text(encoding='utf-8').splitlines():
+            if line.startswith(('GITHUB_TOKEN=', 'GH_TOKEN=')) and '=' in line:
+                v = line.split('=', 1)[1].strip().strip('"\'')
+                if v: return v
+    except OSError:
+        pass
+    return None
+
+
+class _KeepAuthOffRedirect(urllib.request.HTTPRedirectHandler):
+    """The artifact zip redirects to a signed storage URL that carries its own credentials: forwarding ours makes the storage refuse it."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        r = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if r is not None and urllib.parse.urlparse(newurl).netloc != urllib.parse.urlparse(req.full_url).netloc:
+            r.remove_header('Authorization')
+        return r
+
+
+def scores_from_artifact(root, dest, token=None, open_url=None):
+    """Replaces the scores file with the newest generation of the refresh workflow, read from its run artifact instead of the commit: a run whose push lost the race still serves its data, and the working tree is not touched. Never raises, never blocks the refresh."""
+    def get(url):
+        if open_url: return open_url(url)
+        h = {'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'roster'}
+        if token: h['Authorization'] = f'Bearer {token}'
+        opener = urllib.request.build_opener(_KeepAuthOffRedirect)
+        with opener.open(urllib.request.Request(url, headers=h), timeout=20) as r: return r.read()
+
+    def api(url): return json.loads(get(url))
+    try:
+        slug = repo_slug(root)
+        if not slug: return 'scores: no GitHub remote, using the local file'
+        runs = api(f'https://api.github.com/repos/{slug}/actions/workflows/refresh-scores.yml/runs?per_page=10&status=completed')
+        run = next((r for r in runs.get('workflow_runs') or [] if r.get('conclusion') == 'success'), None)
+        if not run: return 'scores: no successful refresh run, using the local file'
+        arts = api(f"https://api.github.com/repos/{slug}/actions/runs/{run['id']}/artifacts")
+        art = next((a for a in arts.get('artifacts') or [] if str(a.get('name', '')).startswith('llmstats-') and not a.get('expired')), None)
+        if not art: return f"scores: run {run['id']} has no artifact, using the local file"
+        dest = Path(dest)
+        if dest.is_file() and dest.stat().st_mtime >= calendar.timegm(time.strptime(run['created_at'], '%Y-%m-%dT%H:%M:%SZ')):
+            return 'scores: the local file is newer than the last run, kept'
+        with zipfile.ZipFile(io.BytesIO(get(f"https://api.github.com/repos/{slug}/actions/artifacts/{art['id']}/zip"))) as z:
+            data = json.loads(z.read(next(n for n in z.namelist() if n.endswith('.json'))))
+        if not data.get('models'): return 'scores: the artifact holds no model, using the local file'
+        if dest.is_file(): dest.with_name(dest.name + '.bak').write_bytes(dest.read_bytes())
+        dest.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        return f"scores: {len(data['models'])} models from run {run['id']}, artifact {art['name']}"
+    except Exception as e:
+        return f'scores: artifact unavailable, using the local file ({e})'
+
+
 def cmd_refresh_scores(a):
     """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file), covering the models of the data files too, not only the ones already scored, and reading again only the models older than --max-age days, or every one of them with --all; the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
     f = Path(a.scores)
+    if getattr(a, 'fetch', True): print(scores_from_artifact(DATA.parent, f, github_token()))
     extra = scores_extra_names()
     try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra, max_age=0 if a.all else a.max_age)
     except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
@@ -498,6 +570,7 @@ def main(argv=None):
     rs.add_argument('--scores', default=str(DATA/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
     rs.add_argument('--max-age', type=int, default=3, metavar='DAYS', help='read a model again only when it was read more than DAYS ago (default: 3), which keeps the run inside the plan quota; a model never read is always read, so a new one is picked up on the next run')
     rs.add_argument('--all', action='store_true', help='read every model whatever its age, as if --max-age 0: one call per model the API knows, trimmed by the quota left today')
+    rs.add_argument('--no-fetch', dest='fetch', action='store_false', help='do not download the last generation of the refresh workflow before rewriting the file (by default its run artifact is read first, so the refresh starts from the newest scores even when the run could not push them)')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')

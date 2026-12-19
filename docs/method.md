@@ -77,7 +77,7 @@ Model A rules out B only if A is at least as good and as cheap, and either the q
 | `data/data-<provider>.json` (`data-nous.json`, `data-openrouter.json`) | Built data, not versioned: scored models with price, capabilities, context length, plus the build date, the counted funnel and `unrated`, the models the catalog serves that the scores file does not rate — with their prices and capabilities, so the page can list them: they are never incumbents. |
 | `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
 
-Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. The page's *Refresh catalog* button runs the same rebuild on the selected providers and re-renders itself. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) rewrites `llmstats.json` — for the models it already holds, the top 50 of the general ranking, and every model the data files report as `unrated`, least recently read first, as far as the plan's daily calls go — or replace it by hand, then run `refresh`.
+Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. The page's *Refresh catalog* button runs the same rebuild on the selected providers and re-renders itself. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) first takes the last generation the CI pushed — its run artifact, whatever became of the commit — then rewrites `llmstats.json` — for the models it already holds, the top 50 of the general ranking, and every model the data files report as `unrated`, least recently read first, as far as the plan's daily calls go — or replace it by hand, then run `refresh`.
 
 ## Limits
 
