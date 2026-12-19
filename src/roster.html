@@ -125,9 +125,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .modal-card p{margin:0 0 14px}
 .modal-row{display:flex;gap:8px;justify-content:flex-end}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
-.help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:help;position:relative;background:var(--soft);font-weight:500}
+.help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:pointer;position:relative;background:var(--soft);font-weight:500}
 .help::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
-.help:hover::after,.help:focus::after{display:block}
+.help[aria-expanded="true"]::after{display:block}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13.5px}
@@ -245,7 +245,8 @@ dialog .msel summary{border-color:var(--line-strong);background:var(--soft);colo
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{margin:0}
 #toasts{position:fixed;left:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:8px;max-width:min(460px,92vw)}
-.toast{background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);border-radius:2px;padding:10px 14px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.toast{background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);border-radius:2px;padding:10px 14px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer}
+.toast:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .toast.bad{border-color:var(--free)}
 .toast small{display:block;opacity:.75;font-family:var(--mono);font-size:11.5px;word-break:break-all}
 .hero{padding:30px 0 20px}
@@ -549,7 +550,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     </div>
   </dialog>
   <dialog id="apdlg" class="lite" aria-labelledby="apdlgt">
-    <div class="ahd"><h2 id="apdlgt">Autopilot</h2><div class="ahr"><label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
+    <div class="ahd"><h2 id="apdlgt">Autopilot <span class="help" tabindex="0" data-tip="At every pass the model data is refreshed, the best model is recomputed for every profile and every auxiliary slot, and Hermes is updated: only what changed, only for the ticked profiles. It keeps running when the page is closed; the next pass comes one period after the switch is turned on.">?</span></h2><div class="ahr"><label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
     <div class="abody">
       <label for="apmin">Every</label>
       <div class="f"><select id="appre" aria-label="Period presets"></select><span class="eq" aria-hidden="true">=</span><input id="apmin" type="number" min="15" max="1440" step="15" aria-label="Period in minutes"><span class="dim">min</span><span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></div>
@@ -1119,7 +1120,12 @@ $('#catrefresh').onclick = async e => {
 };
 const toast = (html, bad) => {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
-  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 8000);
+  const close = () => { clearTimeout(timer); t.remove(); };
+  const timer = setTimeout(close, 8000);
+  t.tabIndex = 0; t.title = 'Click to close'; t.setAttribute('role', 'status');
+  t.onclick = close;
+  t.onkeydown = e => { if(['Escape','Enter',' '].includes(e.key)){ e.preventDefault(); close(); } };
+  $('#toasts').appendChild(t);
 };
 const badge = (v, cls) => '<span class="bd ' + cls + (v == null ? ' unset' : '') + '">' + (v == null ? 'unset' : esc(v)) + '</span>';
 const shown = v => { if(v == null) return null; try{ const l = JSON.parse(v); if(Array.isArray(l)) return l.map(x => x.provider + '/' + x.model).join(', '); }catch(e){} return v; };
@@ -1195,8 +1201,20 @@ $('#moremenu').onclick = e => { if(e.target.closest('button')) moreSet(false); }
 document.addEventListener('click', e => { if(!moreBox.contains(e.target)) moreSet(false); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && moreBox.classList.contains('open')){ moreSet(false); $('#moretog').focus(); } });
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
-document.addEventListener('pointerover', e => placeTip(e.target.closest && e.target.closest('.help')));
-document.addEventListener('focusin', e => placeTip(e.target.closest && e.target.closest('.help')));
+document.querySelectorAll('.help').forEach(h => { if(!h.getAttribute('aria-label')) h.setAttribute('aria-label', h.dataset.tip || 'Help'); });
+const closeTips = except => document.querySelectorAll('.help[aria-expanded="true"]').forEach(h => { if(h !== except) h.setAttribute('aria-expanded', 'false'); });
+const toggleTip = h => { const open = h.getAttribute('aria-expanded') === 'true'; closeTips(h); h.setAttribute('aria-expanded', open ? 'false' : 'true'); if(!open) placeTip(h); };
+document.addEventListener('click', e => {
+  const h = e.target.closest && e.target.closest('.help');
+  if(h) e.preventDefault();
+  closeTips(h);
+  if(h) toggleTip(h); else if(e.target.closest) closeTips(null);
+});
+document.addEventListener('keydown', e => {
+  const h = document.activeElement && document.activeElement.closest && document.activeElement.closest('.help');
+  if(h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleTip(h); }
+  else if(e.key === 'Escape') closeTips(null);
+});
 function placeTip(h){
   if(!h) return;
   const r = h.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
@@ -1218,7 +1236,7 @@ async function refresh(){
   inflight = true; const light = pendingLight; pendingLight = undefined;
   try{
     const b = await api('POST', '/api/bundle', {providers:PROVS, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
-    if(!b.models){ b.models = SNAP.models; }
+    if(b.models) staticDone = false; else b.models = SNAP.models;
     SNAP = b; M = b.models; MUS = b.unscored || []; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
     const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
     Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd);

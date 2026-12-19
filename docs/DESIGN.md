@@ -110,7 +110,7 @@ Rules
 
 ### 5.6 Help
 
-- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph. The text lives in `data-tip` and shows on hover and on focus.
+- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph, `cursor: pointer`. The text lives in `data-tip` and shows only when the user asks for it: a click (or Enter/Space once focused) opens it, a second click, a click elsewhere or Escape closes it. It never appears on its own — a dialog that focuses the `?` when it opens must not display the text.
 - Tooltips use the `--tip-*` trio, max 280px wide, 13px, sentence case, no uppercase.
 - A destructive or irreversible action states its consequence in the button label or the confirmation, not only in a tooltip.
 
@@ -119,6 +119,7 @@ Rules
 - **Status line**: one line, monospace, 11.5px, `--muted`, ellipsis on overflow, the full text in `title`. Error state: `--free`.
 - **Chip**: 11px uppercase, `--soft` by default; `good`, `free`, `warn`, `accent` variants take their tinted pair.
 - **Table**: header 11px uppercase `--muted`, cells 13.5px, 1px `--line` row separators, numbers in mono. No zebra stripes, no vertical rules.
+- **Toast**: transient, top layer, `--tip-bg` / `--tip-fg`, `--free` border for an error, dismisses itself after 8 s and on a click (or Escape when focused): a message the user can drop without waiting.
 
 ## 6. States and interaction
 
