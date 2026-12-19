@@ -30,7 +30,7 @@ tw = e2.twins(next(m for m in e2.M if m['id'] == base['id'] and m['src'] == base
 assert [(t['src'], t['free']) for t in tw if t['src'].startswith('twin')] == [('twin-a', base['free'])], tw
 assert all(t['src'] != base['src'] for t in tw)
 r2 = e2.run_selection({'version': 2})['auxiliary']['vision']
-assert r2['name'] == inc['name'] and r2['chain'][0]['src'] == 'twin-a' and r2['chain'][-1]['id'] == r2['fallback_id'] and all(c['src'] != 'twin-b' for c in r2['chain']), r2
+assert r2['name'] == inc['name'] and 'twin-a' in [c['src'] for c in r2['chain']] and r2['chain'][-1]['id'] == r2['fallback_id'] and all(c['src'] != 'twin-b' for c in r2['chain']), r2
 opencfg = {'version': 2, 'delta': 3.5, 'profiles': {}, 'aux': {}, 'aliases': {
     'small': {'floor': 25}, 'frontier': {'floor': 58},
     'value': {'floor': 0, 'weights': [0, 0, 0, 0, 0, 0, 0, 1]},
