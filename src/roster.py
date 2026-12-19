@@ -472,8 +472,9 @@ def cmd_refresh(a):
     wanted = list(catalog.PROVIDERS) if 'all' in (a.providers or []) else a.providers
     if len(wanted or []) != 1 and (a.catalog_file or a.out):
         print('--catalog-file and --out need exactly one provider in --providers', file=sys.stderr); return 2
+    if not Path(a.scores).is_file(): print(scores_from_artifact(DATA.parent, Path(a.scores), github_token()))
     if not Path(a.scores).is_file():
-        print(f'scores file not found: {a.scores} (LLM Stats scores, see docs/cli.md)', file=sys.stderr); return 3
+        print(f'scores file not found: {a.scores} (run refresh-scores, or give the file with --scores; see docs/cli.md)', file=sys.stderr); return 3
     failed = []
     for provider in (wanted or hermes_providers(a) or list(catalog.PROVIDERS)):
         try: refresh_provider(a, provider)
