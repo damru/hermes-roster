@@ -1218,7 +1218,7 @@ async function refresh(){
   inflight = true; const light = pendingLight; pendingLight = undefined;
   try{
     const b = await api('POST', '/api/bundle', {providers:PROVS, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
-    if(!b.models){ b.models = SNAP.models; }
+    if(b.models) staticDone = false; else b.models = SNAP.models;
     SNAP = b; M = b.models; MUS = b.unscored || []; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
     const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
     Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd);

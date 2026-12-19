@@ -194,6 +194,17 @@ class Api:
         threading.Thread(target=run, daemon=True).start()
         return {'job': jid}
 
+    @staticmethod
+    def data_stamp(providers):
+        """Identity of the files the models come from: a rebuild or a scores refresh must reach the page even when the alias configuration is unchanged."""
+        out = []
+        for p in [*(data_path(k) for k in providers), store.DATA/'llmstats.json']:
+            try:
+                s = p.stat(); out.append([p.name, s.st_mtime_ns, s.st_size])
+            except OSError:
+                out.append([p.name, None, None])
+        return out
+
     def bundle(self, st):
         """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
         providers, hp = st.get('providers') or ['nous'], self.clean_profiles(st.get('hermes_profiles'))
@@ -231,7 +242,7 @@ class Api:
         }
         pr = st.get('pr') or 'default'
         out['qpr'] = [eng.qtask(m, W('p', pr)[:NQ]) for m in eng.M]
-        key = json.dumps([self.pick(providers), alias_pairs])
+        key = json.dumps([self.pick(providers), alias_pairs, self.data_stamp(self.pick(providers))])
         out['models_key'] = key
         if st.get('have') != key:
             keep = ('id', 'name', 'prov', 'tier', 'score', 'pin', 'pout', 'ceff', 'free', 'promo', 'tools', 'vision', 'ctx', 'src')

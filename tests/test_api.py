@@ -110,4 +110,14 @@ ap2 = autopilot.pass_once(sp, tmp/'w6.json', lambda names: None, sel, lambda res
 assert len(wrote) == 1 and 'unchanged' in ap2['last_result'], (wrote, ap2['last_result'])
 assert autopilot.tick(sp, tmp/'w6.json', lambda n: None, sel, lambda r, p: None) is None, 'a tick before the period must not run'
 assert autopilot.read(sp)['next_run'] > time.time()
+# a rebuild or a scores refresh must invalidate the page's model cache
+st1, b1 = call('POST', '/api/bundle', BASE)
+assert b1['models'] and 'models_key' in b1, list(b1)
+st2, b2 = call('POST', '/api/bundle', dict(BASE, have=b1['models_key']))
+assert 'models' not in b2, 'unchanged files must keep the cache'
+f = store.data_path('nous'); before = f.stat().st_mtime_ns
+f.touch(); import os; os.utime(f, ns=(before + 10**9, before + 10**9))
+st3, b3 = call('POST', '/api/bundle', dict(BASE, have=b1['models_key']))
+assert b3.get('models') and b3['models_key'] != b1['models_key'], 'a rebuilt file must reach the page'
+print('ok cache-bundle')
 print('ok api')
