@@ -119,6 +119,7 @@ Rules
 - **Status line**: one line, monospace, 11.5px, `--muted`, ellipsis on overflow, the full text in `title`. Error state: `--free`.
 - **Chip**: 11px uppercase, `--soft` by default; `good`, `free`, `warn`, `accent` variants take their tinted pair.
 - **Table**: header 11px uppercase `--muted`, cells 13.5px, 1px `--line` row separators, numbers in mono. No zebra stripes, no vertical rules.
+- **Toast**: transient, top layer, `--tip-bg` / `--tip-fg`, `--free` border for an error, dismisses itself after 8 s and on a click (or Escape when focused): a message the user can drop without waiting.
 
 ## 6. States and interaction
 
