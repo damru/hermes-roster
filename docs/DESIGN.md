@@ -110,7 +110,7 @@ Rules
 
 ### 5.6 Help
 
-- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph. The text lives in `data-tip` and shows on hover and on focus.
+- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph, `cursor: pointer`. The text lives in `data-tip` and shows only when the user asks for it: a click (or Enter/Space once focused) opens it, a second click, a click elsewhere or Escape closes it. It never appears on its own — a dialog that focuses the `?` when it opens must not display the text.
 - Tooltips use the `--tip-*` trio, max 280px wide, 13px, sentence case, no uppercase.
 - A destructive or irreversible action states its consequence in the button label or the confirmation, not only in a tooltip.
 
