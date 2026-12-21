@@ -4,7 +4,7 @@ How Hermes Roster turns scores and prices into a choice. The page's folded *Meth
 
 ## Quality: seven axes
 
-[LLM Stats](https://llm-stats.com) publishes 13 indices (the overall score and 12 category indices). Hermes Roster groups them into seven axes:
+[LLM Stats](https://llm-stats.com) publishes an overall score and dozens of category indices. Hermes Roster reads thirteen of them and groups those into seven axes:
 
 | Weight | What it measures | Raising it does | LLM Stats indices |
 |---|---|---|---|
@@ -16,6 +16,8 @@ How Hermes Roster turns scores and prices into a choice. The page's folded *Meth
 | Long context | quality over long prompts | favours large windows that keep their quality on long inputs | Long Ctx |
 | Domains | professional writing, finance, legal, health | favours domain specialists; few models have these indices | Writing, Finance, Legal, Health |
 | Economy | price, not quality | trades quality for price: at 1 the ranking is on price alone, at 0 on quality alone | none: derived from the input and output prices |
+
+Coverage is uneven: the overall score exists for every rated model, a category index only for the models whose benchmarks reach it. Writing, Search and Long Ctx are the thin ones, and an axis built on them ranks far fewer models than one built on a common index. The other indices — physics, chemistry, chat, frontend development, structured output, instruction following and others — feed no axis.
 
 Each index is first rescaled to the mean and standard deviation of the overall score, then the indices of an axis are averaged. The quality of a task is `Q = Σ wᵢ·Qᵢ / Σ wᵢ` over the axes available for the model.
 
@@ -73,15 +75,31 @@ Model A rules out B only if A is at least as good and as cheap, and either the q
 
 | File | Content |
 |---|---|
-| `data/llmstats.json` | LLM Stats scores, not versioned (the daily workflow publishes it as a run artifact, `refresh-scores` and `refresh` download it), rewritten by CI or by `refresh-scores`: `models` with `id`, `name`, `ratings` (the `conservative_rating` of every category the API gives), `evaluated` (benchmarks behind each rating) and `seen` (date of the last read), plus `unrated`, the models read with no general rating and the date they were read. It mirrors the API's own model list, so it holds every rated model. The 13 columns below are chosen when the file is read (`catalog.pick_categories`), so a new column needs no API call. The older text format `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health` is still read. Input of `refresh`. |
+| `data/llmstats.json` | LLM Stats scores, local, never distributed (the Community plan forbids redistribution, attribution required), rewritten by `refresh-scores` and refreshed by the autopilot: `models` with `id`, `name`, `ratings` (the `conservative_rating` of every category the API gives), `evaluated` (benchmarks behind each rating) and `seen` (date of the last read), plus `unrated`, the models read with no general rating and the date they were read. It mirrors the API's own model list, so it holds every rated model. The 13 columns below are chosen when the file is read (`catalog.pick_categories`), so a new column needs no API call. The older text format `name\|score\|reasoning\|coding\|agents\|math\|search\|writing\|vision\|tools\|longctx\|finance\|legal\|health` is still read. Input of `refresh`. |
 | `data/data-<provider>.json` (`data-nous.json`, `data-openrouter.json`) | Built data, not versioned: scored models with price, capabilities, context length, plus the build date, the counted funnel and `unrated`, the models the catalog serves that the scores file does not rate — with their prices and capabilities, so the page can list them: they are never incumbents. |
 | `data/nous.json`, `data/openrouter.json` | Downloaded catalogs (not versioned). |
 
-Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. The page's *Refresh catalog* button runs the same rebuild on the selected providers and re-renders itself. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) first takes the last generation the CI pushed — its run artifact, whatever became of the commit — then rewrites `llmstats.json` — for the models it already holds, the top 50 of the general ranking, and every model the data files report as `unrated`, least recently read first, as far as the plan's daily calls go — or replace it by hand, then run `refresh`.
+Calculations read only `data*.json`: after `refresh`, reload the page to see the new data. The page's *Refresh catalog* button runs the same rebuild on the selected providers and re-renders itself. Scores are only fetched on request: `refresh-scores` (LLM Stats API, key in `.env`) reads the top 50 of the general ranking, then every model of the API's list that is due — never read first, then the oldest — one call per model, as far as the plan's daily calls go; `--scores FILE` reads any file in the same format instead, then run `refresh`.
+
+## Getting the scores yourself
+
+**Nothing is distributed.** The LLM Stats Community plan forbids redistributing its data, so no scores file ships in the repository or in the package: each installation fetches its own with its own token. Without a token nothing is rated, and since only rated models can be incumbents, every table stays empty.
+
+**Quota and time.** One extract costs one call per model of the API's list, plus a few fixed calls for the ranking and the model list, against a daily quota of a few hundred calls and at most a few dozen a minute. A catalog of several hundred models is more than one day of quota: the first run reads as many as the day allows, the rest waits for the next one, so **a complete file takes a few days, not a few minutes**. Later runs resume with the models never read, then the oldest ones, so each run spends the quota where it is worth it.
+
+**Tutorial.**
+
+1. Create a free account on [llm-stats.com/developer](https://llm-stats.com/developer) and copy its API key.
+2. Paste it in the field at the top of the page — it is written to the `.env` file at the root of the repository, which is not versioned and stays readable by you alone. The file can be edited by hand instead (`LLMSTATS_API_KEY=...`); a variable already set in the environment wins over it.
+3. Run `uv run roster refresh-scores`, or click *Refresh scores* at the bottom of the page. The command prints the models read, those left for a later run and the quota left today.
+4. Repeat on the following day until the log reports no model left. The autopilot then keeps the file up to date on its own (every 24 hours by default).
+
+The attribution the plan requires is in the page footer. The file never leaves the machine that fetched it.
 
 ## Limits
 
-- Several indices (Math, Search, Long Ctx, Finance, Legal, Health) are missing for many models; Finance, Legal and Health are often almost identical for one model.
+- Coverage is uneven: Writing, Search and Long Ctx are missing for most of the catalog, so an axis built on them ranks few models. Finance and Legal carry the same value for most models that have both, which points at a shared value.
+- Many of the indices LLM Stats publishes feed no axis (physics, chemistry, chat, frontend development, structured output, instruction following…): the choice ignores them.
 - Scores published by the labs depend on their own evaluation choices.
 - Nothing here validates the choice on your own tasks.
 - The Preference axis uses the overall score as a proxy: LLM Stats publishes no arena ranking.

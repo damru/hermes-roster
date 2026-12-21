@@ -20,6 +20,27 @@ def load_env(path):
         if sep and k and not k.startswith('#'): os.environ.setdefault(k, v.strip().strip('\'"'))
 
 
+def set_env_var(path, key, value):
+    """Writes `KEY=value` in a `.env` file, replacing the line that already sets it or appending one, the other lines untouched; the file is created mode 600 and written through a temporary file. Returns the path."""
+    path = Path(path)
+    try: lines = path.read_text(encoding='utf-8').splitlines()
+    except OSError: lines = []
+    out, done = [], False
+    for l in lines:
+        k = l.partition('=')[0].strip().removeprefix('export ').strip()
+        if k == key and not l.lstrip().startswith('#'):
+            if not done: out.append(f'{key}={value}'); done = True
+            continue
+        out.append(l)
+    if not done: out.append(f'{key}={value}')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix='.tmp')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f: f.write('\n'.join(out) + '\n')
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    return path
+
+
 def atomic_json(path, obj):
     """Writes `obj` as JSON to `path` through a temporary file in the same folder, so a reader never sees a half-written file."""
     path = Path(path)
