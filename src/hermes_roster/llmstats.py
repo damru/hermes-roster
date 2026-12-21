@@ -5,8 +5,8 @@ The file keeps every category the API gives; `catalog.json_scores` picks the col
 import json, time
 import urllib.error, urllib.parse
 
-from catalog import COLS, norm, parse_scores, pick_categories
-from providers import http_json
+from .catalog import COLS, norm, parse_scores, pick_categories
+from .providers import http_json
 
 BASE = 'https://api.llm-stats.com/stats/v1'
 SCHEMA = 1
@@ -112,7 +112,7 @@ def load_unrated(text):
 
 def refresh_scores(key, old_text, today=None, extra_names=(), max_age=0):
     """New scores file text from the API and the log of what was fetched. The file mirrors the API's model list: every model it knows is read, without waiting for a provider catalog to mention it, and the ones without a general rating are kept in `unrated` with their read date. `extra_names` are models a provider serves that the API does not list; they cost nothing, only reported. A model read less than `max_age` days ago is left alone, so the daily cost stays under the plan's quota. The text is the old one, date included, when nothing changed. Raises RuntimeError without a key, when the daily quota cannot cover the calls, or on an API error."""
-    if not key: raise RuntimeError('LLMSTATS_API_KEY is not set (put it in the .env file at the repository root)')
+    if not key: raise RuntimeError('LLMSTATS_API_KEY is not set (put it in roster\'s .env file, see `roster --help`)')
     old, unr = load(old_text), load_unrated(old_text)
     names = sorted({m['name'] for m in old.values()} | {n for n in extra_names if n})
     left = get('/account', key)['usage'].get('remaining')
