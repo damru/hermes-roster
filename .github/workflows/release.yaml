@@ -42,6 +42,7 @@ jobs:
           token: ${{ github.token }}
           branch: main
           patchAll: true
+          fallbackTag: v0.0.0
       - name: Cut the release
         id: cut
         env:
