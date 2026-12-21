@@ -255,6 +255,15 @@ dialog h2{margin:0}
 .hero .sub .tag{display:block;font-size:17px;max-width:46ch;line-height:1.4}
 .hero .sub .stats{display:block;font-size:12.5px;opacity:.75;margin-top:6px}
 .hero .sub{color:var(--on-bg-muted);margin:0}
+.onb{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--butter);color:var(--ink);border-radius:4px;padding:10px 14px;margin:18px 0 0}
+.onb[hidden]{display:none}
+.onb p{margin:0;font-size:13.5px;line-height:1.45;flex:1 1 340px}
+.onb .btn{color:var(--ink);border-color:var(--ink);flex:0 0 auto}
+.onb .btn:hover,.onb .btn:focus-visible{background:rgba(20,20,58,.1)}
+.onb form{display:flex;gap:8px;align-items:center;flex:0 0 auto;margin:0}
+.onb input{font:inherit;font-size:13px;padding:9px 10px;width:230px;border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink)}
+.onb input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.onb .btn.tert{color:var(--ink)}
 @media (max-width:560px){
   .controls .ctl > .btn .bt{display:none}
   .controls .ctl > .btn{padding:10px 12px}
@@ -344,7 +353,15 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   <circle cx="27.8" cy="92.2" r="4.2" fill="#f2f2f2"/>
   <circle cx="38.4" cy="60.0" r="4.2" fill="#f2f2f2"/>
   <circle cx="36.2" cy="36.2" r="4.2" fill="#f2f2f2"/></svg>Hermes Roster</h1>
-  <p class="sub" id="herosub"></p></header>
+  <p class="sub" id="herosub"></p>
+  <div class="onb" id="onbkey" hidden>
+    <p><b>No LLM Stats token yet.</b> The tool ships no scores, so without a key nothing can be fetched: a fresh installation has nothing to rate and every table stays empty.</p>
+    <form id="onbform">
+      <input type="password" id="onbkeyin" placeholder="LLM Stats API key" autocomplete="off" spellcheck="false" aria-label="LLM Stats API key">
+      <button type="submit" class="btn" id="onbsave">Save key</button>
+    </form>
+    <button type="button" class="btn tert" id="onbgo">Where do I get one?</button>
+  </div></header>
 
   <div class="controls">
     <div class="row3">
@@ -438,10 +455,26 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <details id="methbox"><summary><h2 style="display:inline;margin:0">Method and data</h2> <span class="muted">· to check a figure or redo the calculation</span></summary>
     <div class="body">
 
+    <details id="scoredoc">
+      <summary>The scores are yours to fetch: token, quota, time</summary>
+      <div class="body">
+        <p><b>No scores are shipped with the tool.</b> The LLM Stats Community plan forbids redistributing its data, so neither the repository nor the package carries a scores file: every installation fetches its own, with its own token. Without a token nothing is scored, and since only scored models can be an incumbent, the tables stay empty.</p>
+        <p><b>What it costs in time.</b> One extract costs one call per model LLM Stats lists, plus a few fixed calls for its ranking and model list, against a daily quota of a few hundred calls and at most a few dozen a minute. A catalog of several hundred models is more than one day of quota: the first run reads as many as the day allows and the rest waits for the next, so <b>a complete file takes a few days, not a few minutes</b>. Every later run resumes with the models never read, then the oldest, so a fresh installation fills itself over a couple of runs instead of forever refreshing the same top.</p>
+        <p><b>Getting a token.</b></p>
+        <ol>
+          <li>Create a free account on <a href="https://llm-stats.com/developer" target="_blank" rel="noopener">llm-stats.com/developer</a> and copy its API key.</li>
+          <li>Paste it in the field at the top of this page — it is written to the <span class="mono">.env</span> file at the root of the repository, which is not versioned and stays readable by you alone. The same file can be edited by hand instead: <span class="mono">LLMSTATS_API_KEY=...</span>; a variable already set in the environment wins over it.</li>
+          <li>Run <span class="mono">uv run roster refresh-scores</span>, or click <b>Refresh scores</b> at the bottom of this page. The command prints how many models it read, how many are left for a later run and the quota left today.</li>
+          <li>Repeat the next day until the log reports no model left. The autopilot then keeps the file up to date on its own (every 24 hours by default).</li>
+        </ol>
+        <p class="muted">Attribution required by the plan is in the footer of this page. The file stays on this machine.</p>
+      </div>
+    </details>
+
     <details>
       <summary>Benchmarks and sources, weight by weight</summary>
       <div class="body">
-        <p>LLM-Stats publishes 13 indices (the overall score and 12 category indices). To keep the radar readable, the tool groups them into 7 quality axes; the eighth weight, Economy, sets the price. Each index is first aligned to the overall score scale, then the indices of a same axis are averaged; an index missing for a model is ignored.</p>
+        <p>LLM Stats publishes an overall score and dozens of category indices. The tool reads thirteen of them and groups those into seven quality axes; the eighth weight, Economy, sets the price. Each index is first aligned to the overall score scale, then the indices of a same axis are averaged; an index missing for a model is ignored. Coverage is uneven — the overall score exists for every rated model, a category index only for the models whose benchmarks cover it — so an axis built on a rare index ranks far fewer models than one built on a common index.</p>
         <div class="scroll"><table>
           <tr><th>Weight</th><th>LLM-Stats indices grouped</th><th>Source</th><th>Processing</th></tr>
           <tr><td><b>Reasoning</b></td><td>Reasoning, Math</td><td><a href="https://llm-stats.com/leaderboards/best-ai-for-reasoning" target="_blank" rel="noopener">Reasoning page</a>, <a href="https://llm-stats.com/leaderboards/llm-leaderboard" target="_blank" rel="noopener">overall leaderboard</a></td><td>average of the two aligned indices</td></tr>
@@ -457,7 +490,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
         <p><b>Underlying benchmarks.</b> They are chosen by LLM Stats, not by this tool: the methodology fixes the benchmark set of each index and this tool does not re-derive it.</p>
         <p><b>Alignment.</b> Each index is linearly rescaled to the mean and standard deviation of the overall score, computed on the models where both exist, so that it can be blended with it. Data snapshot: <span class="snapdate"></span>.</p>
-        <p><b>Limitations.</b> Math, Search, Long Ctx, Finance, Legal and Health are missing for many models; Finance, Legal and Health are often almost identical for a given model, which may indicate a shared value (not verified). Scores published by the labs themselves depend on their evaluation choices (LLM Stats labels them). No validation on the real tasks of your profiles.</p>
+        <p><b>Limitations.</b> Coverage is uneven: the overall score exists for every rated model, but indices such as Writing, Search or Long Ctx only for the models whose benchmarks reach them, so an axis built on them ranks few models. Finance and Legal carry the same value for most models that have both, which points at a shared value rather than two measurements. Many of the other indices LLM Stats publishes feed no axis — physics, chemistry, chat, frontend development, structured output, instruction following and others — so the choice ignores them. Scores reported by the labs depend on their evaluation choices, which LLM Stats labels.</p>
         <p><b>Price, capabilities, context.</b> <span id="srcprice2"></span></p>
         <p class="muted" style="font-size:12.5px">Sources: <a href="https://llm-stats.com" target="_blank" rel="noopener">llm-stats.com</a> · <a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">score methodology</a> · <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a> · <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a> · <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a> (Anthropic, OpenAI, Mistral, Google, OpenCode)</p>
       </div>
@@ -504,7 +537,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <details>
       <summary>Data sources and processing</summary>
       <div class="body">
-        <p><b>Price and capabilities</b>: <span id="srcprice"></span> <b>Quality</b>: LLM-Stats, overall score and 12 category indices grouped into 7 axes, aligned to the overall score scale. <b>Preference</b>: the overall score stands in for an arena ranking (proxy).</p>
+        <p><b>Price and capabilities</b>: <span id="srcprice"></span> <b>Quality</b>: LLM Stats, its overall score and thirteen of its category indices, grouped into seven axes and aligned to the overall score scale. <b>Preference</b>: the overall score stands in for an arena ranking (proxy).</p>
         <div class="funnel" id="funnel" role="img" aria-label="Breakdown of catalog entries"></div>
         <div class="legend" id="funnelleg"></div>
         <p class="muted" id="nousnote">Several catalog identifiers can point at the same model: a base id, a <span class="mono">:batch</span> variant, a region or TEE suffix, a <span class="mono">~publisher/model-latest</span> alias. They are merged on the normalised name, so one model counts once.</p>
@@ -524,10 +557,10 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
       <div class="body">
         <ul class="tight">
           <li id="noscore"></li>
-          <li>Preference is a proxy for the overall score, not an arena ranking.</li>
-          <li>The parameters above are default values, not validated on real tasks.</li>
-          <li>Rate limits and data retention of free models are not modelled.</li>
-          <li>A single data snapshot, with no price history.</li>
+          <li>Preference is the overall score standing in for an arena ranking, not a preference measurement of its own.</li>
+          <li>The parameters are default values, chosen by hand, and none of them is validated on real tasks.</li>
+          <li>Rate limits, quotas and data retention of free models are not modelled: a free offer is priced at the floor whatever its limits.</li>
+          <li>One snapshot only, with no price history: a model whose price just changed is compared on the new price alone.</li>
           <li>A large minimum gap δ can make the constraint unsatisfiable: the independent choices are then kept.</li>
         </ul>
       </div>
@@ -1320,10 +1353,34 @@ $('#apgo').onclick = async () => {
     toast(AP.enabled ? `Autopilot on, every ${AP.minutes} min.` : 'Autopilot off.');
   }catch(err){ toast(esc(err.message), true); }
 };
+$('#onbform').onsubmit = async e => {
+  e.preventDefault();
+  const v = $('#onbkeyin').value.trim();
+  if(!v){ toast('Paste the key first.', true); return; }
+  const b = $('#onbsave'), label = b.textContent;
+  b.disabled = true; b.textContent = 'Saving…';
+  try{
+    await api('POST', '/api/scores-key', {key: v});
+    $('#onbkeyin').value = ''; $('#onbkey').hidden = true;
+    toast('Key saved. Use “Refresh scores” at the bottom of the page to fetch the scores.');
+  }catch(err){ toast(esc(err.message), true); }
+  b.disabled = false; b.textContent = label;
+};
+$('#onbgo').onclick = () => {
+  const box = $('#methbox'), doc = $('#scoredoc');
+  box.open = true; doc.open = true;
+  setTimeout(() => {
+    const bar = document.querySelector('.controls');
+    const off = (bar ? bar.getBoundingClientRect().height : 0) + 14;
+    window.scrollTo({top: box.getBoundingClientRect().top + window.scrollY - off});
+  }, 60);
+};
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
     PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
+    if(st.refreshing) $('#screfresh').disabled = true;
+    if(!st.scores_key) $('#onbkey').hidden = false;
     AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
     COSTK = st.constants; fillConstants();

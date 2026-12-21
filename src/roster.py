@@ -154,14 +154,26 @@ def cmd_stop(a, kill=os.kill, up=serving):
     finally: PIDFILE.unlink(missing_ok=True)
     return 0
 
+def scores_op(a):
+    """The scores refresh of an autopilot pass: incremental (`--max-age 7`), local file only (the CI that produced artifacts is gone), quiet; raises with the CLI output on failure."""
+    def run():
+        ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=7, all=False, fetch=False)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): code = cmd_refresh_scores(ns)
+        txt = ' '.join(buf.getvalue().split())
+        if code: raise RuntimeError(txt.removeprefix('error: ') or 'scores refresh failed')
+        return 'scores refreshed · ' + txt.rsplit(': ', 1)[-1][:200] if txt else 'scores refreshed'
+    return run
+
+
 def autopilot_ops(a):
-    """(refresh, select, apply) for an autopilot pass: the same three steps as `refresh` and `update --apply`."""
+    """(refresh, select, apply, scores) for an autopilot pass: the same steps as `refresh`, `update --apply`, and the slow scores refresh."""
     root = hermes.hermes_root(a.hermes_home)
     def select(cfg, names):
         eng = Engine(store.merged_data(names))
         eng.add_profiles([p['name'] for p in ((cfg.get('hermes_profiles') or hermes.discover_profiles(root)))])
         return eng.run_selection({**cfg, 'providers': names})
-    return (lambda names: web_refresh(a, names)), select, (lambda res, profiles: hermes.apply_selection(res, profiles, a.hermes_home, None, False))
+    return (lambda names: web_refresh(a, names)), select, (lambda res, profiles: hermes.apply_selection(res, profiles, a.hermes_home, None, False)), scores_op(a)
 
 
 UNIT_NAME = 'roster-autopilot.service'
@@ -284,7 +296,10 @@ def cmd_autopilot(a):
     if a.status:
         st = autopilot.read(st_path)
         sup = ('unit ' + UNIT_NAME) if unit_path().is_file() and has_systemd() else 'detached process'
+        every_h = st['scores_every'] / 3600
+        last = time.strftime('%Y-%m-%d %H:%M', time.localtime(st['last_scores'])) if st.get('last_scores') else 'never'
         print(f"autopilot: {'on' if st['enabled'] else 'off'}, every {st['minutes']} min, profiles {', '.join(st['profiles']) or '-'}, daemon {('alive (pid %s)' % st['pid']) if st['running'] else 'not running'}, supervisor {sup}")
+        print(f"  scores: {'never' if not every_h else f'every {every_h:g} h'}, last refresh {last}")
         print(f"  last pass: {st['last_result'] or 'none'}")
         print(f"  next pass: {time.strftime('%Y-%m-%d %H:%M', time.localtime(st['next_run'])) if st['enabled'] else 'not scheduled'}")
         return 0
@@ -309,10 +324,14 @@ def cmd_autopilot(a):
             print(f'error: --minutes must be {autopilot.MIN_MINUTES}..{autopilot.MAX_MINUTES}', file=sys.stderr); return 2
         st['minutes'] = a.minutes
     if a.profiles: st['profiles'] = [x.strip() for x in a.profiles.split(',') if x.strip()] or st['profiles']
+    if a.scores_every is not None:
+        if not 0 <= a.scores_every <= 168:
+            print('error: --scores-every must be 0..168 hours', file=sys.stderr); return 2
+        st['scores_every'] = int(a.scores_every * 3600)
     st['enabled'] = True; autopilot.write(st_path, st)
     if a.background: return start_autopilot(a)
-    refresh, select, apply = autopilot_ops(a)
-    autopilot.loop(st_path, weights_file(a), refresh, select, apply, every=a.every, log=lambda m: print(m, flush=True))
+    refresh, select, apply, scores = autopilot_ops(a)
+    autopilot.loop(st_path, weights_file(a), refresh, select, apply, every=a.every, log=lambda m: print(m, flush=True), refresh_scores=scores)
     return 0
 
 
@@ -337,9 +356,27 @@ def web_refresh(a, names):
     return buf.getvalue()
 
 
+def web_scores_key(doc):
+    """Stores the LLM Stats key the page submits in the `.env` file at the repository root (mode 600) and in the running process, so the next refresh and the CLI both read it; the key is never logged nor returned. A single token of 8 to 200 characters is expected."""
+    key = doc.get('key')
+    if not isinstance(key, str): raise ValueError('key: string expected')
+    key = key.strip()
+    if not 8 <= len(key) <= 200 or any(c.isspace() for c in key): raise ValueError('key: a single token of 8 to 200 characters expected')
+    store.set_env_var(DATA.parent/'.env', 'LLMSTATS_API_KEY', key)
+    os.environ['LLMSTATS_API_KEY'] = key
+    return {'ok': True}
+
+
+def scores_ready():
+    """True when an LLM Stats key is available, re-reading the `.env` file first so a key added while the server runs is picked up on the next page load."""
+    store.load_env(DATA.parent/'.env')
+    return bool(os.environ.get('LLMSTATS_API_KEY'))
+
+
 def web_refresh_scores(a):
     """Refreshes the scores file from the LLM Stats API, reading every model whatever its age (the page button is an explicit request), then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
-    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=0, all=True, fetch=getattr(a, 'fetch', True))
+    store.load_env(DATA.parent/'.env')
+    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=0, all=True, fetch=getattr(a, 'fetch', False))
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         if cmd_refresh_scores(ns): raise RuntimeError(buf.getvalue().strip() or 'LLM Stats refresh failed')
@@ -353,7 +390,7 @@ def cmd_serve(a):
     root = hermes.hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a))
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a), scores_key=scores_ready, key_save=web_scores_key)
     if autopilot.read(autopilot.state_path(weights_file(a)))['enabled']: start_autopilot(a, quiet=True)  # no-op under the unit
     server.serve(api, a.port, a.host, a.lan)
     return 0
@@ -457,7 +494,7 @@ def scores_from_artifact(root, dest, token=None, open_url=None):
 def cmd_refresh_scores(a):
     """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file), covering the models of the data files too, not only the ones already scored, and reading again only the models older than --max-age days, or every one of them with --all; the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
     f = Path(a.scores)
-    if getattr(a, 'fetch', True): print(scores_from_artifact(DATA.parent, f, github_token()))
+    if getattr(a, 'fetch', False): print(scores_from_artifact(DATA.parent, f, github_token()))
     extra = scores_extra_names()
     try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra, max_age=0 if a.all else a.max_age)
     except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
@@ -571,7 +608,7 @@ def main(argv=None):
     rs.add_argument('--scores', default=str(DATA/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
     rs.add_argument('--max-age', type=int, default=3, metavar='DAYS', help='read a model again only when it was read more than DAYS ago (default: 3), which keeps the run inside the plan quota; a model never read is always read, so a new one is picked up on the next run')
     rs.add_argument('--all', action='store_true', help='read every model whatever its age, as if --max-age 0: one call per model the API knows, trimmed by the quota left today')
-    rs.add_argument('--no-fetch', dest='fetch', action='store_false', help='do not download the last generation of the refresh workflow before rewriting the file (by default its run artifact is read first, so the refresh starts from the newest scores even when the run could not push them)')
+    rs.add_argument('--fetch', dest='fetch', action='store_true', help='read the last generation published by a refresh workflow before calling the API (an installation that uploads its scores as run artifacts; off by default, this repository runs no workflow)')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
     sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')
@@ -586,6 +623,7 @@ def main(argv=None):
     au.add_argument('--every', type=int, default=5, help='seconds between two checks of the period (default: 5)')
     au.add_argument('--minutes', type=int, help='period between two passes, in minutes (15 to 1440; default: the saved period)')
     au.add_argument('--profiles', help='comma-separated Hermes profiles written at each pass (default: the saved list)')
+    au.add_argument('--scores-every', type=float, dest='scores_every', help='hours between two refreshes of the LLM Stats scores (0 to never; default: the saved value, 24 on a new plan)')
     au.add_argument('--background', action='store_true', help='start detached instead of blocking (log in data/autopilot.log)')
     au.add_argument('--status', action='store_true', help='print the state of the autopilot and exit')
     au.add_argument('--stop', action='store_true', help='stop the running autopilot daemon')

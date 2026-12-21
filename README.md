@@ -98,7 +98,7 @@ An alias is then a rule that picks one model: a quality floor and, optionally, i
 
 ## Data and credits
 
-- **Scores**: [LLM Stats](https://llm-stats.com). `data/llmstats.json` (see [docs/method.md](docs/method.md)) is not versioned: a daily GitHub Actions workflow (`.github/workflows/refresh-scores.yml`) publishes it as a run artifact, and `refresh-scores` / `refresh` download the newest one. `refresh` builds `data/data-<provider>.json` from it and from the provider catalogs; `refresh-scores` rewrites it from the LLM Stats API (key in `.env`).
+- **Scores**: [LLM Stats](https://llm-stats.com). `data/llmstats.json` (see [docs/method.md](docs/method.md)) is local and never shipped — the Community plan forbids redistribution. `refresh-scores` builds it from the API with your own key (`LLMSTATS_API_KEY` in `.env`), or `--scores FILE` reads any file in the same format; the autopilot refreshes it every 24 hours by default. `refresh` builds `data/data-<provider>.json` from it and from the provider catalogs.
 - **Prices and capabilities**: the Nous and OpenRouter model catalogs, and [models.dev](https://models.dev) for the direct providers (Anthropic, OpenAI, Mistral, Google, OpenCode), downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
 
