@@ -4,14 +4,14 @@ import sys
 import threading
 import time
 import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import autopilot
-from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
-from providers import PROVIDERS
-from store import atomic_json, data_path, snapshot_path
-import store
+from . import autopilot
+from .engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
+from .providers import PROVIDERS
+from .store import atomic_json, data_path, snapshot_path
+from . import store
 
 MAX_BODY = 1 << 20
 
@@ -29,23 +29,30 @@ class Api:
     `pick(v)` validates a list of providers, `apply(res, profiles, dry_run, progress)` previews or writes a selection to Hermes, `remove(doc)` removes an alias or slot from the Hermes configs. A write runs in a background job (`POST /api/apply` returns its id, `GET /api/job/<id>` its progress): it takes about a second per setting.
     """
 
-    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None, scores=None, daemon=None):
-        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn, self.scores_fn, self.daemon_fn = merged, hermes_info, pick, apply, remove, refresh, scores, daemon
-        self.weights_path, self.page_path = Path(weights_path), Path(page_path)
+    def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None, scores=None, daemon=None, scores_key=None, key_save=None):
+        self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn, self.scores_fn, self.daemon_fn, self.scores_key_fn, self.key_fn = merged, hermes_info, pick, apply, remove, refresh, scores, daemon, scores_key, key_save
+        self.weights_path, self.page_path = Path(weights_path), (page_path if isinstance(page_path, (bytes, bytearray)) else Path(page_path))
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
         self.autopilot_path = self.weights_path.with_name('autopilot.json')
         self.lock = threading.RLock()
+        self.busy = threading.Lock()
+
+    LONG = ('/api/refresh', '/api/refresh-scores')
 
     def handle(self, method, path, body=b''):
-        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: the scheduler thread of the autopilot shares the alias ladder with the page."""
+        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: the scheduler thread of the autopilot shares the alias ladder with the page. The two refreshes run outside it — they download for minutes and would freeze every other request — and are serialized by `busy`, the second one answering 409."""
+        if method == 'POST' and path in self.LONG:
+            if not self.busy.acquire(blocking=False): return self.reply({'error': 'a refresh is already running'}, 409)
+            try: return self._handle(method, path, body)
+            finally: self.busy.release()
         with self.lock:
             return self._handle(method, path, body)
 
     def _handle(self, method, path, body=b''):
         try:
             if method == 'GET' and path == '/':
-                return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
+                return 200, 'text/html; charset=utf-8', self.page_path if isinstance(self.page_path, (bytes, bytearray)) else self.page_path.read_bytes()
             if method == 'GET' and path == '/api/state':
                 return self.reply(self.state())
             if method == 'GET' and path.startswith('/api/job/'):
@@ -54,11 +61,11 @@ class Api:
             if method == 'GET' and path == '/api/snapshot':
                 cfg = self.applied()
                 return self.reply({'ok': True, 'cfg': cfg} if cfg else {'ok': False, 'out': 'no saved snapshot yet'})
-            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores', '/api/autopilot'):
+            if method == 'POST' and path in ('/api/bundle', '/api/config', '/api/save', '/api/apply', '/api/remove', '/api/refresh', '/api/refresh-scores', '/api/autopilot', '/api/scores-key'):
                 if len(body) > MAX_BODY: raise ApiError(413, 'request body too large')
                 doc = json.loads(body or b'{}')
                 if not isinstance(doc, dict): raise ApiError(400, 'JSON object expected')
-                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores, '/api/autopilot': self.set_autopilot}[path](doc))
+                return self.reply({'/api/bundle': self.bundle, '/api/config': self.parse_config, '/api/save': self.save, '/api/apply': self.apply, '/api/remove': self.remove, '/api/refresh': self.refresh, '/api/refresh-scores': self.refresh_scores, '/api/autopilot': self.set_autopilot, '/api/scores-key': self.save_scores_key}[path](doc))
             raise ApiError(404, 'unknown route')
         except ApiError as e:
             return self.reply({'error': str(e)}, e.status)
@@ -99,9 +106,15 @@ class Api:
         if not self.scores_fn: raise ApiError(404, 'refreshing the scores is not available')
         return {'ok': True, 'out': self.scores_fn(), 'provider_info': self.provider_info()}
 
+    def save_scores_key(self, doc):
+        """Stores the LLM Stats key the page submits (`key`) and returns whether it is now available. The value is never echoed back."""
+        if not self.key_fn: raise ApiError(404, 'storing the key is not available')
+        self.key_fn(doc)
+        return {'ok': True, 'scores_key': bool(self.scores_key_fn()) if self.scores_key_fn else True}
+
     def state(self):
         """What the page needs before any computation: providers, Hermes detection, saved weights, defaults, the cost constants of the economy formula and the autopilot settings."""
-        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name,
+        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name, 'refreshing': self.busy.locked(), 'scores_key': bool(self.scores_key_fn and self.scores_key_fn()),
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
                 'provider_info': self.provider_info(),
                 'autopilot': self.autopilot(),
@@ -198,7 +211,7 @@ class Api:
     def data_stamp(providers):
         """Identity of the files the models come from: a rebuild or a scores refresh must reach the page even when the alias configuration is unchanged."""
         out = []
-        for p in [*(data_path(k) for k in providers), store.DATA/'llmstats.json']:
+        for p in [*(data_path(k) for k in providers), store.data_dir()/'llmstats.json']:
             try:
                 s = p.stat(); out.append([p.name, s.st_mtime_ns, s.st_size])
             except OSError:
@@ -252,8 +265,10 @@ class Api:
         return out
 
 
-class QuietServer(HTTPServer):
-    """HTTPServer that does not print a traceback when the browser drops a connection."""
+class QuietServer(ThreadingHTTPServer):
+    """Threading server — one request must never wait for another — that does not print a traceback when the browser drops a connection."""
+
+    daemon_threads = True
 
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
@@ -291,7 +306,7 @@ def make_handler(api):
 
 
 def serve(api, port, host='127.0.0.1', lan=False):
-    """Listens on `host` (all interfaces with lan=True), single thread (the engine shares the alias ladder state, the autopilot takes the same lock). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
+    """Listens on `host` (all interfaces with lan=True), one thread per request (the engine state is serialized by the API's lock). LAN mode accepts any Host: it is unauthenticated, the bind is the exposure control."""
     api.hosts = None if lan else {f'127.0.0.1:{port}', f'localhost:{port}'}
     httpd = QuietServer(('0.0.0.0' if lan else host, port), make_handler(api))
     print(f'Hermes Roster: http://127.0.0.1:{port}/  (Ctrl+C to stop)')

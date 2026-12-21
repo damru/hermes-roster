@@ -2,9 +2,10 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
-import store, support
+from hermes_roster import store
+import support
 support.use_fixture_data()
-from engine import DEFAULT_AUX, Engine
+from hermes_roster.engine import DEFAULT_AUX, Engine
 
 eng = Engine(store.merged_data(['nous', 'openrouter']))
 res = eng.run_selection({'version': 2})

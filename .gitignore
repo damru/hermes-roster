@@ -6,3 +6,5 @@ data/*
 !data/weights.example.json
 .roster/
 .env
+dist/
+build/

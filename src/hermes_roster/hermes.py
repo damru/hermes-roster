@@ -16,7 +16,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import catalog
+from . import catalog
 
 SKIP_SLOTS = {'web_extract'}
 

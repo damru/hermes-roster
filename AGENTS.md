@@ -26,7 +26,7 @@
 
 - Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/cli.md`
 - Scores file `data/llmstats.json`: built by `roster refresh-scores` (key `LLMSTATS_API_KEY`), or given whole with `--scores`; never invent it, never redistribute it
-- LLM Stats key: `LLMSTATS_API_KEY` in the `.env` file at the repository root, filled by the user; never read, print or ask for its value
+- LLM Stats key: `LLMSTATS_API_KEY` in roster's `.env` file (root of a clone, data folder when installed — `store.env_file()`), filled by the user; never read, print or ask for its value
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
 - `select` and `update` take `--axis name=value` (repeatable) to set one weight for a run: use it instead of writing a weights file for a one-off experiment

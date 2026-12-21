@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
-import roster as h
+import hermes_roster.roster as h
 
 tmp = Path(tempfile.mkdtemp())
 repo = tmp/'repo'; repo.mkdir()

@@ -463,7 +463,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
         <p><b>Getting a token.</b></p>
         <ol>
           <li>Create a free account on <a href="https://llm-stats.com/developer" target="_blank" rel="noopener">llm-stats.com/developer</a> and copy its API key.</li>
-          <li>Paste it in the field at the top of this page — it is written to the <span class="mono">.env</span> file at the root of the repository, which is not versioned and stays readable by you alone. The same file can be edited by hand instead: <span class="mono">LLMSTATS_API_KEY=...</span>; a variable already set in the environment wins over it.</li>
+          <li>Paste it in the field at the top of this page — it is written to roster's <span class="mono">.env</span> file (at the root of a clone, in the data folder when installed), which is not versioned and stays readable by you alone. The same file can be edited by hand instead: <span class="mono">LLMSTATS_API_KEY=...</span>; a variable already set in the environment wins over it.</li>
           <li>Run <span class="mono">uv run roster refresh-scores</span>, or click <b>Refresh scores</b> at the bottom of this page. The command prints how many models it read, how many are left for a later run and the quota left today.</li>
           <li>Repeat the next day until the log reports no model left. The autopilot then keeps the file up to date on its own (every 24 hours by default).</li>
         </ol>

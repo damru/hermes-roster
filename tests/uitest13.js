@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),cp=require('child_process');
-const html=fs.readFileSync(__dirname+'/../src/roster.html','utf8');
+const html=fs.readFileSync(__dirname+'/../src/hermes_roster/roster.html','utf8');
 const src=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</script>'));
 const els=new Map();
 const mk=k=>{ if(els.has(k)) return els.get(k); const st={value:'',textContent:'',dataset:{},style:{},classList:{toggle(){},add(){},remove(){}}};
