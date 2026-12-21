@@ -15,12 +15,18 @@ classifiers = [
 dependencies = ["ruamel.yaml"]
 
 [project.scripts]
-roster = "roster:main"
+roster = "hermes_roster.roster:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+[project.urls]
+Repository = "https://github.com/damru/hermes-roster"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["roster", "engine", "catalog", "providers", "llmstats", "store", "hermes", "server"]
+packages = ["hermes_roster"]
+
+[tool.setuptools.package-data]
+hermes_roster = ["*.html"]

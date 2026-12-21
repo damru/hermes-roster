@@ -2,7 +2,8 @@
 import json, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
-import hermes, server, store, support
+from hermes_roster import hermes, server, store
+import support
 support.use_fixture_data()
 
 tmp = Path(tempfile.mkdtemp())
@@ -84,7 +85,7 @@ assert api3.handle('GET', '/api/snapshot')[0] == 200 and not json.loads(api3.han
 
 # Autopilot: off by default, its period validated, driven through a daemon, and a pass that writes once then skips an unchanged selection.
 import time
-import autopilot
+from hermes_roster import autopilot
 assert call('GET', '/api/state')[1]['autopilot']['enabled'] is False
 assert call('POST', '/api/autopilot', {'minutes': 5})[0] == 400
 assert call('POST', '/api/autopilot', {'minutes': 2000})[0] == 400
@@ -164,7 +165,7 @@ st7, s7 = api7.handle('GET', '/api/state')[0], json.loads(api7.handle('GET', '/a
 assert st7 == 200 and s7['scores_key'] is True, 'a configured key must hide the onboarding pointer'
 print('ok scores onboarding')
 # the key the page submits is stored, never echoed, and validated
-from store import set_env_var
+from hermes_roster.store import set_env_var
 envf = tmp/'envtest'
 set_env_var(envf, 'LLMSTATS_API_KEY', 'first-value-123')
 set_env_var(envf, 'OTHER', 'kept')

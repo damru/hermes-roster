@@ -1,4 +1,4 @@
-"""Test support: builds the data files from the committed fixtures into a temporary folder and points `store.DATA` at it."""
+"""Test support: builds the data files from the committed fixtures into a temporary folder and points roster at it through `ROSTER_DATA`."""
 import json
 import tempfile
 from pathlib import Path
@@ -11,14 +11,16 @@ PROVIDERS = ('nous', 'openrouter')
 
 def stale():
     """True when a built file is missing or older than a fixture or a source file."""
-    sources = [*FIXTURES.iterdir(), *(ROOT/'src').glob('*.py')]
+    import os
+    sources = [*FIXTURES.iterdir(), *(ROOT/'src/hermes_roster').glob('*.py'), *(ROOT/'src/hermes_roster').glob('*.html')]
     newest = max(p.stat().st_mtime for p in sources)
     return any(not (BUILT/f'data-{k}.json').is_file() or (BUILT/f'data-{k}.json').stat().st_mtime < newest for k in PROVIDERS)
 
 
 def use_fixture_data():
-    """Generates data-<provider>.json from tests/fixtures (once, reused by later runs) and returns the folder, also set as `store.DATA`."""
-    import catalog, store
+    """Generates data-<provider>.json from tests/fixtures (once, reused by later runs), points roster at the folder through `ROSTER_DATA`, and returns it."""
+    import os
+    from hermes_roster import catalog
     if stale():
         BUILT.mkdir(exist_ok=True)
         scores = (FIXTURES/'llmstats.txt').read_text(encoding='utf-8')
@@ -26,5 +28,5 @@ def use_fixture_data():
             d = catalog.build(k, json.loads((FIXTURES/f'{k}.json').read_text(encoding='utf-8')), scores)
             d['fetched_at'] = '2026-01-01'
             (BUILT/f'data-{k}.json').write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
-    store.DATA = BUILT
+    os.environ['ROSTER_DATA'] = str(BUILT)
     return BUILT

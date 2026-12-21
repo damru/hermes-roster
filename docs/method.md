@@ -90,7 +90,7 @@ Calculations read only `data*.json`: after `refresh`, reload the page to see the
 **Tutorial.**
 
 1. Create a free account on [llm-stats.com/developer](https://llm-stats.com/developer) and copy its API key.
-2. Paste it in the field at the top of the page — it is written to the `.env` file at the root of the repository, which is not versioned and stays readable by you alone. The file can be edited by hand instead (`LLMSTATS_API_KEY=...`); a variable already set in the environment wins over it.
+2. Paste it in the field at the top of the page — it is written to roster's `.env` file — at the root of a clone, inside the data folder when installed — which is not versioned and stays readable by you alone. The file can be edited by hand instead (`LLMSTATS_API_KEY=...`); a variable already set in the environment wins over it.
 3. Run `uv run roster refresh-scores`, or click *Refresh scores* at the bottom of the page. The command prints the models read, those left for a later run and the quota left today.
 4. Repeat on the following day until the log reports no model left. The autopilot then keeps the file up to date on its own (every 24 hours by default).
 

@@ -45,7 +45,7 @@ uv run roster refresh --scores path/to/llmstats.json
 uv run roster serve
 ```
 
-Prefer plain Python? Install `ruamel.yaml` (`python -m pip install ruamel.yaml`) and replace `uv run roster` with `python src/roster.py` in every command of this page and of [docs/cli.md](docs/cli.md).
+Prefer plain Python, or no clone at all? Build the wheel once (`uv build`), then install it as a tool: `uv tool install dist/hermes_roster-*.whl` puts a `roster` command on your PATH — the same CLI and web app (`roster serve`), with its files in `~/.local/share/hermes-roster/` (override with `ROSTER_DATA`). Installing from the clone (`python -m pip install .`) gives you the same `roster` command.
 
 Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias with its input and output price, and saves your weights as you move them.
 

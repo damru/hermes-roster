@@ -51,8 +51,8 @@ def alive(pid):
 
 def scores_age(days=True):
     """Age of the local LLM Stats file, in whole days by default, or None when it is missing."""
-    import store
-    p = store.DATA / 'llmstats.json'
+    from . import store
+    p = store.data_dir() / 'llmstats.json'
     if not p.is_file(): return None
     return int((time.time() - p.stat().st_mtime) // 86400) if days else round(time.time() - p.stat().st_mtime)
 

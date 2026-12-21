@@ -17,21 +17,19 @@ Two save levels:
 import argparse, calendar, contextlib, io, json, os, re, shutil, signal, subprocess, sys, time, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-import catalog
-import hermes
-import llmstats
-import autopilot
-import store
-from engine import Engine
-from store import DATA, WEIGHTS
+from . import catalog
+from . import hermes
+from . import llmstats
+from . import autopilot
+from . import store
+from .engine import Engine
 
 
 def weights_file(a):
     """Weights file of the CLI options `a`: --weights, else `.roster/roster-weights.json` in the Hermes root (--hermes-home or detected), else data/roster-weights.json."""
     if a.weights: return Path(a.weights)
     root = hermes.hermes_root(getattr(a, 'hermes_home', None))
-    return root/'.roster'/'roster-weights.json' if root else WEIGHTS
+    return root/'.roster'/'roster-weights.json' if root else store.default_weights()
 
 
 def provider_list(v):
@@ -114,9 +112,11 @@ def cmd_select(a):
     return 0
 
 
-PIDFILE = DATA/'serve.json'
-APLOG = DATA/'autopilot.log'
-LOGFILE = DATA/'serve.log'
+def roster_cmd():
+    """The command that runs this CLI again: the `roster` entry point on the PATH when installed, else this file under the current interpreter (a clone run as `python …/roster.py`)."""
+    exe = shutil.which('roster')
+    if exe: return [exe]
+    return [sys.executable, str(Path(sys.argv[0]).resolve())] if sys.argv[0].endswith('.py') else [sys.argv[0]]
 
 
 def serving(port, timeout=1.0):
@@ -128,24 +128,26 @@ def serving(port, timeout=1.0):
 
 def start_background(a, popen=subprocess.Popen, up=serving, wait=5.0):
     """Starts `serve` as a detached process: output in data/serve.log, pid and port in data/serve.json. Returns an exit code; 1 when the server does not answer within `wait` seconds."""
-    if PIDFILE.is_file() and up(json.loads(PIDFILE.read_text(encoding='utf-8'))['port']):
-        print(f"already running in the background (pid file {PIDFILE}); stop it with: roster.py stop"); return 0
-    cmd = [sys.executable, str(Path(__file__).resolve()), 'serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else []) + (['--lan'] if a.lan else []) + (['--host', a.host] if a.host and a.host != '127.0.0.1' else [])
+    pidfile, logfile = store.data_dir()/'serve.json', store.data_dir()/'serve.log'
+    if pidfile.is_file() and up(json.loads(pidfile.read_text(encoding='utf-8'))['port']):
+        print(f"already running in the background (pid file {pidfile}); stop it with: roster stop"); return 0
+    cmd = roster_cmd() + ['serve', '--port', str(a.port)] + (['--weights', a.weights] if a.weights else []) + (['--hermes-home', a.hermes_home] if a.hermes_home else []) + (['--lan'] if a.lan else []) + (['--host', a.host] if a.host and a.host != '127.0.0.1' else [])
     detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
-    with open(LOGFILE, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
-    PIDFILE.write_text(json.dumps({'pid': proc.pid, 'port': a.port}), encoding='utf-8')
+    with open(logfile, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
+    pidfile.write_text(json.dumps({'pid': proc.pid, 'port': a.port}), encoding='utf-8')
     deadline = time.time() + wait
     while proc.poll() is None and time.time() < deadline:
         if up(a.port):
-            print(f'Hermes Roster running in the background: http://127.0.0.1:{a.port}/ (pid {proc.pid}, log {LOGFILE}); stop it with: roster.py stop'); return 0
+            print(f'Hermes Roster running in the background: http://127.0.0.1:{a.port}/ (pid {proc.pid}, log {logfile}); stop it with: roster stop'); return 0
         time.sleep(.2)
-    PIDFILE.unlink(missing_ok=True)
+    pidfile.unlink(missing_ok=True)
     if proc.poll() is None: proc.terminate()
-    print(f'error: the server did not start, see {LOGFILE}', file=sys.stderr); return 1
+    print(f'error: the server did not start, see {logfile}', file=sys.stderr); return 1
 
 
 def cmd_stop(a, kill=os.kill, up=serving):
     """Stops the background server recorded in data/serve.json. A pid whose port no longer answers is stale: the file is removed and nothing is killed."""
+    PIDFILE = store.data_dir()/'serve.json'
     if not PIDFILE.is_file(): print('no background server'); return 0
     info = json.loads(PIDFILE.read_text(encoding='utf-8'))
     try:
@@ -157,7 +159,7 @@ def cmd_stop(a, kill=os.kill, up=serving):
 def scores_op(a):
     """The scores refresh of an autopilot pass: incremental (`--max-age 7`), local file only (the CI that produced artifacts is gone), quiet; raises with the CLI output on failure."""
     def run():
-        ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=7, all=False, fetch=False)
+        ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or store.data_dir()/'llmstats.json'), max_age=7, all=False, fetch=False)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): code = cmd_refresh_scores(ns)
         txt = ' '.join(buf.getvalue().split())
@@ -201,8 +203,7 @@ def install_unit(a):
     if not has_systemd():
         print('error: no systemd on this machine, run the daemon with --background and a supervisor of your own', file=sys.stderr); return 1
     weights = weights_file(a).resolve()
-    py = Path(__file__).resolve().parent.parent/'.venv/bin/python'
-    exe = str(py) if py.is_file() else sys.executable
+    exe = ' '.join(roster_cmd())
     env = [f'Environment=PATH={os.environ.get("ROSTER_UNIT_PATH") or "/home/" + os.environ.get("USER", "") + "/.local/bin:/usr/local/bin:/usr/bin:/bin"}']
     home = hermes.hermes_root(a.hermes_home)
     if home: env.append(f'Environment=HERMES_HOME={home}')
@@ -213,8 +214,7 @@ After=network.target
 [Service]
 Type=simple
 {chr(10).join(env)}
-WorkingDirectory={Path(__file__).resolve().parent.parent}
-ExecStart={exe} {Path(__file__).resolve()} autopilot --weights {weights}{f' --hermes-home {a.hermes_home}' if a.hermes_home else ''}
+ExecStart={exe} autopilot --weights {weights}{f' --hermes-home {a.hermes_home}' if a.hermes_home else ''}
 Restart=always
 RestartSec=3
 
@@ -258,17 +258,18 @@ def start_autopilot(a, quiet=False, popen=subprocess.Popen, wait=5.0):
         if not quiet: print(msg or ('autopilot started by ' + UNIT_NAME if ok else msg))
         return 0 if ok else 1
     st['enabled'] = True; autopilot.write(st_path, st)
-    cmd = [sys.executable, str(Path(__file__).resolve()), 'autopilot', '--weights', str(weights_file(a))] + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    cmd = roster_cmd() + ['autopilot', '--weights', str(weights_file(a))] + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
     detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
-    with open(APLOG, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
+    aplog = store.data_dir()/'autopilot.log'
+    with open(aplog, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
     deadline = time.time() + wait
     while proc.poll() is None and time.time() < deadline:
         if autopilot.alive(proc.pid):
-            if not quiet: print(f'autopilot running in the background (pid {proc.pid}, log {APLOG}); stop it with: roster autopilot --stop')
+            if not quiet: print(f'autopilot running in the background (pid {proc.pid}, log {aplog}); stop it with: roster autopilot --stop')
             return 0
         time.sleep(.1)
     if proc.poll() is None: proc.terminate()
-    print(f'error: the autopilot did not start, see {APLOG}', file=sys.stderr); return 1
+    print(f'error: the autopilot did not start, see {aplog}', file=sys.stderr); return 1
 
 
 def autopilot_daemon(action, a):
@@ -345,7 +346,7 @@ def web_remove(doc, hermes_home):
 
 def web_refresh(a, names):
     """Refreshes the given providers for the page (scores file `a.scores`, else data/llmstats.json); returns what the CLI printed. A failure raises RuntimeError with its reason."""
-    scores = Path(getattr(a, 'scores', None) or DATA/'llmstats.json')
+    scores = Path(getattr(a, 'scores', None) or store.data_dir()/'llmstats.json')
     if not scores.is_file(): raise RuntimeError(f'scores file not found: {scores} (LLM Stats scores, see docs/cli.md)')
     ns = argparse.Namespace(scores=str(scores), catalog_file=None, out=None)
     buf = io.StringIO()
@@ -357,26 +358,26 @@ def web_refresh(a, names):
 
 
 def web_scores_key(doc):
-    """Stores the LLM Stats key the page submits in the `.env` file at the repository root (mode 600) and in the running process, so the next refresh and the CLI both read it; the key is never logged nor returned. A single token of 8 to 200 characters is expected."""
+    """Stores the LLM Stats key the page submits in roster's `.env` file (mode 600) and in the running process, so the next refresh and the CLI both read it; the key is never logged nor returned. A single token of 8 to 200 characters is expected."""
     key = doc.get('key')
     if not isinstance(key, str): raise ValueError('key: string expected')
     key = key.strip()
     if not 8 <= len(key) <= 200 or any(c.isspace() for c in key): raise ValueError('key: a single token of 8 to 200 characters expected')
-    store.set_env_var(DATA.parent/'.env', 'LLMSTATS_API_KEY', key)
+    store.set_env_var(store.env_file(), 'LLMSTATS_API_KEY', key)
     os.environ['LLMSTATS_API_KEY'] = key
     return {'ok': True}
 
 
 def scores_ready():
     """True when an LLM Stats key is available, re-reading the `.env` file first so a key added while the server runs is picked up on the next page load."""
-    store.load_env(DATA.parent/'.env')
+    store.load_env(store.env_file())
     return bool(os.environ.get('LLMSTATS_API_KEY'))
 
 
 def web_refresh_scores(a):
     """Refreshes the scores file from the LLM Stats API, reading every model whatever its age (the page button is an explicit request), then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
-    store.load_env(DATA.parent/'.env')
-    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or DATA/'llmstats.json'), max_age=0, all=True, fetch=getattr(a, 'fetch', False))
+    store.load_env(store.env_file())
+    ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or store.data_dir()/'llmstats.json'), max_age=0, all=True, fetch=getattr(a, 'fetch', False))
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         if cmd_refresh_scores(ns): raise RuntimeError(buf.getvalue().strip() or 'LLM Stats refresh failed')
@@ -386,11 +387,12 @@ def web_refresh_scores(a):
 def cmd_serve(a):
     """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
     if a.background: return start_background(a)
-    import server
+    from . import server
+    from importlib import resources as _resources
     root = hermes.hermes_root(a.hermes_home)
     info = lambda: {'detected': bool(hermes.find_hermes()), 'providers': hermes_providers(a), 'profiles': hermes.discover_profiles(root), 'aux': hermes.discover_aux(root)}
     apply = lambda res, profiles, dry_run, progress=None: hermes.apply_selection(res, profiles, a.hermes_home, None, dry_run, progress=progress)
-    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), Path(__file__).parent/'roster.html', apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a), scores_key=scores_ready, key_save=web_scores_key)
+    api = server.Api(store.merged_data, info, store.pick_providers, weights_file(a), _resources.files('hermes_roster').joinpath('roster.html').read_bytes(), apply, lambda doc: web_remove(doc, a.hermes_home), lambda names: web_refresh(a, names), lambda: web_refresh_scores(a), lambda action: autopilot_daemon(action, a), scores_key=scores_ready, key_save=web_scores_key)
     if autopilot.read(autopilot.state_path(weights_file(a)))['enabled']: start_autopilot(a, quiet=True)  # no-op under the unit
     server.serve(api, a.port, a.host, a.lan)
     return 0
@@ -414,7 +416,7 @@ def refresh_provider(a, provider):
 def scores_extra_names():
     """Names of the models the provider catalogs serve, taken from the `unrated` lists of the data files: the API's own list drives the refresh, these are only reported when LLM Stats does not know them."""
     names = []
-    for f in sorted(store.DATA.glob('data-*.json')):
+    for f in sorted(store.data_dir().glob('data-*.json')):
         try: names += [u['name'] for u in json.loads(f.read_text(encoding='utf-8')).get('unrated') or []]
         except (OSError, ValueError): continue
     return names
@@ -494,7 +496,7 @@ def scores_from_artifact(root, dest, token=None, open_url=None):
 def cmd_refresh_scores(a):
     """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file), covering the models of the data files too, not only the ones already scored, and reading again only the models older than --max-age days, or every one of them with --all; the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
     f = Path(a.scores)
-    if getattr(a, 'fetch', False): print(scores_from_artifact(DATA.parent, f, github_token()))
+    if getattr(a, 'fetch', False): print(scores_from_artifact(store.env_file().parent, f, github_token()))
     extra = scores_extra_names()
     try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra, max_age=0 if a.all else a.max_age)
     except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
@@ -509,7 +511,7 @@ def cmd_refresh(a):
     wanted = list(catalog.PROVIDERS) if 'all' in (a.providers or []) else a.providers
     if len(wanted or []) != 1 and (a.catalog_file or a.out):
         print('--catalog-file and --out need exactly one provider in --providers', file=sys.stderr); return 2
-    if not Path(a.scores).is_file(): print(scores_from_artifact(DATA.parent, Path(a.scores), github_token()))
+    if not Path(a.scores).is_file(): print(scores_from_artifact(store.env_file().parent, Path(a.scores), github_token()))
     if not Path(a.scores).is_file():
         print(f'scores file not found: {a.scores} (run refresh-scores, or give the file with --scores; see docs/cli.md)', file=sys.stderr); return 3
     failed = []
@@ -591,7 +593,7 @@ def main(argv=None):
         s.add_argument('--axis', action='append', metavar='NAME=VALUE', help='set one weight for this run, without touching any file (repeatable): reasoning, preference, coding, agents, vision, longctx, domains, economy')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
         else:
-            s.add_argument('--live-file', default=str(DATA/'live.json'))
+            s.add_argument('--live-file', default=str(store.data_dir()/'live.json'))
             s.add_argument('--apply', action='store_true', help='permanent save into Hermes (if the CLI is detected)')
             s.add_argument('--dry-run', action='store_true', help='with --apply: print without writing to Hermes')
             s.add_argument('--profile', action='append', help='target Hermes profile (repeatable, default: default)')
@@ -601,11 +603,11 @@ def main(argv=None):
     rf = sub.add_parser('refresh', help='rebuild the catalog of the given providers, by default those the Hermes config uses')
     rf.add_argument('--providers', type=provider_list, help='comma-separated providers to refresh, or "all" (default: providers found in the Hermes config, else all)')
     rf.add_argument('--hermes-home', help='Hermes root to read the providers from (default: detected)')
-    rf.add_argument('--scores', default=str(DATA/'llmstats.json'), help='LLM Stats scores file (data/llmstats.json; the older name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health text is read too)')
+    rf.add_argument('--scores', default=str(store.data_dir()/'llmstats.json'), help='LLM Stats scores file (data/llmstats.json; the older name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health text is read too)')
     rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires one provider')
     rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires one provider')
     rs = sub.add_parser('refresh-scores', help='rewrite the LLM Stats scores file from the LLM Stats API (key LLMSTATS_API_KEY, e.g. in .env), then run `refresh`')
-    rs.add_argument('--scores', default=str(DATA/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
+    rs.add_argument('--scores', default=str(store.data_dir()/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
     rs.add_argument('--max-age', type=int, default=3, metavar='DAYS', help='read a model again only when it was read more than DAYS ago (default: 3), which keeps the run inside the plan quota; a model never read is always read, so a new one is picked up on the next run')
     rs.add_argument('--all', action='store_true', help='read every model whatever its age, as if --max-age 0: one call per model the API knows, trimmed by the quota left today')
     rs.add_argument('--fetch', dest='fetch', action='store_true', help='read the last generation published by a refresh workflow before calling the API (an installation that uploads its scores as run artifacts; off by default, this repository runs no workflow)')
@@ -642,7 +644,7 @@ def main(argv=None):
     rm.add_argument('--hermes-home')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
-    store.load_env(DATA.parent/'.env')
+    store.load_env(store.env_file())
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
         return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'autopilot': cmd_autopilot, 'revert': cmd_revert}[a.cmd](a)

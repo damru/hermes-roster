@@ -7,11 +7,11 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import autopilot
-from engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
-from providers import PROVIDERS
-from store import atomic_json, data_path, snapshot_path
-import store
+from . import autopilot
+from .engine import COST_CEIL, COST_FLOOR, DEFAULT_ALIASES, DEFAULT_AUX, ECO, GENERIC_AUX, NQ, PNAME, PROFILE_SPECS, Engine
+from .providers import PROVIDERS
+from .store import atomic_json, data_path, snapshot_path
+from . import store
 
 MAX_BODY = 1 << 20
 
@@ -31,7 +31,7 @@ class Api:
 
     def __init__(self, merged, hermes_info, pick, weights_path, page_path, apply=None, remove=None, refresh=None, scores=None, daemon=None, scores_key=None, key_save=None):
         self.merged, self.hermes_info, self.pick, self.apply_fn, self.remove_fn, self.refresh_fn, self.scores_fn, self.daemon_fn, self.scores_key_fn, self.key_fn = merged, hermes_info, pick, apply, remove, refresh, scores, daemon, scores_key, key_save
-        self.weights_path, self.page_path = Path(weights_path), Path(page_path)
+        self.weights_path, self.page_path = Path(weights_path), (page_path if isinstance(page_path, (bytes, bytearray)) else Path(page_path))
         self.jobs = {}
         self.snapshot = snapshot_path(weights_path)
         self.autopilot_path = self.weights_path.with_name('autopilot.json')
@@ -52,7 +52,7 @@ class Api:
     def _handle(self, method, path, body=b''):
         try:
             if method == 'GET' and path == '/':
-                return 200, 'text/html; charset=utf-8', self.page_path.read_bytes()
+                return 200, 'text/html; charset=utf-8', self.page_path if isinstance(self.page_path, (bytes, bytearray)) else self.page_path.read_bytes()
             if method == 'GET' and path == '/api/state':
                 return self.reply(self.state())
             if method == 'GET' and path.startswith('/api/job/'):
@@ -211,7 +211,7 @@ class Api:
     def data_stamp(providers):
         """Identity of the files the models come from: a rebuild or a scores refresh must reach the page even when the alias configuration is unchanged."""
         out = []
-        for p in [*(data_path(k) for k in providers), store.DATA/'llmstats.json']:
+        for p in [*(data_path(k) for k in providers), store.data_dir()/'llmstats.json']:
             try:
                 s = p.stat(); out.append([p.name, s.st_mtime_ns, s.st_size])
             except OSError:

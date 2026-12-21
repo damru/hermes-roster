@@ -3,14 +3,15 @@ import argparse, os, importlib.util, io, json, re, sys, tempfile, contextlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
-import roster as h, hermes as H, store, support
+from hermes_roster import roster as h, hermes as H, store
+import support
 support.use_fixture_data()
 SCORES = str(support.FIXTURES/'llmstats.txt')
 
 HAVE_RUAMEL = importlib.util.find_spec('ruamel') is not None
 real_yaml_rt = H.yaml_rt
 def no_ruamel(): raise ImportError('ruamel.yaml')
-tmp = Path(tempfile.mkdtemp()); h.WEIGHTS = tmp/'absent-weights.json'; cfgp = tmp/'config.yaml'; CFG0 = 'model: {default: x}\n'; cfgp.write_text(CFG0)
+tmp = Path(tempfile.mkdtemp()); store.default_weights = lambda: tmp/'absent-weights.json'; cfgp = tmp/'config.yaml'; CFG0 = 'model: {default: x}\n'; cfgp.write_text(CFG0)
 real_root = H.hermes_root
 os.environ['HOME'] = os.environ['USERPROFILE'] = str(tmp)
 (tmp/'hh').mkdir(); (tmp/'hh'/'config.yaml').write_text(CFG0)
@@ -18,7 +19,7 @@ assert real_root('~/hh') == tmp/'hh', real_root('~/hh')
 H.hermes_root = lambda explicit=None: Path(explicit) if explicit else None
 assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == tmp/'hh'/'.roster'/'roster-weights.json'
 assert h.weights_file(argparse.Namespace(weights='x.json', hermes_home=str(tmp/'hh'))) == Path('x.json')
-assert h.weights_file(argparse.Namespace(weights=None, hermes_home=None)) == h.WEIGHTS
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=None)) == store.default_weights()
 calls = []
 class R:
     def __init__(s, out='', code=0): s.stdout, s.stderr, s.returncode = out, '', code
@@ -53,7 +54,7 @@ d = json.loads(Path(live).read_text(encoding='utf-8')); assert d['selection']['p
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'ada']); assert code == 0 and not calls and 'model_aliases.deep.model' in out and 'web_extract' not in out, out
 H.yaml_rt = no_ruamel
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
-import engine as _engine
+import hermes_roster.engine as _engine
 sets = [c for c in calls if 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*(len(_engine.DEFAULT_ALIASES)+1)+3*18, (len(sets), calls[:3])
 assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
 assert (tmp/'absent-weights.saved.json').is_file()
@@ -106,9 +107,9 @@ cfgp.write_text(CFG0)
 try: r = H.apply_selection(res, ['default'], dry_run=False, run=fake)
 finally: H.find_hermes = old
 assert r['applied'] and len(r['files']) == 1 and r['files'][0]['profile'] == 'default' and r['files'][0]['changes'] == r['changed'] and Path(r['files'][0]['backup']).is_file(), r['files']
-h.WEIGHTS.write_text('{"version": 2, "delta": 2}', encoding='utf-8')
+store.default_weights().write_text('{"version": 2, "delta": 2}', encoding='utf-8')
 _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, providers=None)); assert res['delta'] == 2, res['delta']
-h.WEIGHTS.unlink()
+store.default_weights().unlink(missing_ok=True)
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
 code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=lambda cmd, **kw: R('', 1)); assert code == 4, out
 assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H.same([{'p': 'x'}], '[{"p": "x"}]') and not H.same([{'p': 'x'}], '[{"p": "y"}]') and not H.same([1], 'not json')
@@ -124,8 +125,8 @@ out_t = Path(tempfile.mkdtemp())/'t.json'
 assert h.main(['refresh', '--scores', SCORES, '--providers', 'openrouter', '--catalog-file', str(support.FIXTURES/'openrouter.json'), '--out', str(out_t)]) == 0 and out_t.is_file()
 assert h.main(['refresh', '--scores', str(out_t.with_name('absent.txt'))]) == 3
 print('ok provider')
-import shutil, catalog
-import providers
+import shutil
+from hermes_roster import catalog, providers
 class Flat(providers.Provider):
     name, hermes, key_env, url = 'flat', 'flat', 'FLAT_KEY', 'http://flat.invalid/models'
     def entries(self, raw): return [dict(id='x/' + m['n'], name=m['n'], pin=m['in'], pout=m['out'], free=False, tools=True, vision=False, ctx=1000, skip=None) for m in raw]
@@ -148,8 +149,8 @@ assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-f
 assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
-fetched, old_data, old_fetch = [], store.DATA, catalog.fetch
-store.DATA = sandbox
+fetched, old_data, old_fetch = [], os.environ.get('ROSTER_DATA'), catalog.fetch
+os.environ['ROSTER_DATA'] = str(sandbox)
 catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real.get(provider, raw_md)
 try:
     scores = SCORES
@@ -163,31 +164,37 @@ try:
     except RuntimeError: pass
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
-finally: store.DATA, catalog.fetch = old_data, old_fetch
+finally:
+    if old_data is None: os.environ.pop('ROSTER_DATA', None)
+    else: os.environ['ROSTER_DATA'] = old_data
+    catalog.fetch = old_fetch
 print('ok refresh all')
 
-pf, lf = h.PIDFILE, h.LOGFILE
-h.PIDFILE, h.LOGFILE = tmp/'serve.json', tmp/'serve.log'
+old_rd = os.environ.get('ROSTER_DATA'); os.environ['ROSTER_DATA'] = str(tmp)
+class _PF:  # the pid/log files now live in the data folder
+    pass
+hpf = tmp/'serve.json'
 class P:
     pid = 4242
     def poll(s): return None
     def terminate(s): pass
 spawned, killed = [], []
 args = argparse.Namespace(port=9911, weights=None, hermes_home=None, lan=False, host='127.0.0.1')
-assert h.start_background(args, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and spawned[0][-3:] == ['serve', '--port', '9911'] and json.loads(h.PIDFILE.read_text()) == {'pid': 4242, 'port': 9911}
+assert h.start_background(args, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and spawned[0][-3:] == ['serve', '--port', '9911'] and json.loads(hpf.read_text()) == {'pid': 4242, 'port': 9911}
 assert h.start_background(args, popen=lambda *a, **k: 1/0, up=lambda port: True) == 0 and len(spawned) == 1
 lan = argparse.Namespace(port=9913, weights=None, hermes_home=None, lan=True, host='10.0.0.2')
-h.PIDFILE.unlink(); assert h.start_background(lan, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and '--lan' in spawned[-1] and spawned[-1][spawned[-1].index('--host')+1] == '10.0.0.2'
+hpf.unlink(); assert h.start_background(lan, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and '--lan' in spawned[-1] and spawned[-1][spawned[-1].index('--host')+1] == '10.0.0.2'
 class Dead(P):
     def poll(s): return 1
-h.PIDFILE.unlink()
-assert h.start_background(argparse.Namespace(port=9912, weights=None, hermes_home=None, lan=False, host='127.0.0.1'), popen=lambda cmd, **kw: Dead(), up=lambda port: False, wait=.3) == 1 and not h.PIDFILE.exists()
-h.PIDFILE.write_text(json.dumps({'pid': 4242, 'port': 9911}))
-assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: False) == 0 and not killed and not h.PIDFILE.exists()
-h.PIDFILE.write_text(json.dumps({'pid': 4242, 'port': 9911}))
-assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: True) == 0 and killed == [4242] and not h.PIDFILE.exists()
+hpf.unlink()
+assert h.start_background(argparse.Namespace(port=9912, weights=None, hermes_home=None, lan=False, host='127.0.0.1'), popen=lambda cmd, **kw: Dead(), up=lambda port: False, wait=.3) == 1 and not hpf.exists()
+hpf.write_text(json.dumps({'pid': 4242, 'port': 9911}))
+assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: False) == 0 and not killed and not hpf.exists()
+hpf.write_text(json.dumps({'pid': 4242, 'port': 9911}))
+assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: True) == 0 and killed == [4242] and not hpf.exists()
 assert h.cmd_stop(None) == 0
-h.PIDFILE, h.LOGFILE = pf, lf
+if old_rd is None: os.environ.pop('ROSTER_DATA', None)
+else: os.environ['ROSTER_DATA'] = old_rd
 print('ok background')
 
 seen = {}
@@ -245,7 +252,7 @@ wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0
 assert rv() == 0 and json.loads(wf.read_text()) == {'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}
 print('ok revert')
 
-import llmstats
+from hermes_roster import llmstats
 cats = h.catalog.pick_categories(['general', 'code', 'math', 'reasoning', 'agents', 'long_context', 'vision', 'tool_calling', 'healthcare', 'writing', 'other'])
 assert cats == {'score': 'general', 'reas': 'reasoning', 'code': 'code', 'agents': 'agents', 'math': 'math', 'writing': 'writing', 'vision': 'vision', 'tools': 'tool_calling', 'longctx': 'long_context', 'health': 'healthcare'}, cats
 HIST = {'alpha': {'general': 60.5, 'code': 55, 'search': 9}, 'beta': {'general': 50}, 'delta': {'code': 30}, 'gamma': {'general': 41.5}}
