@@ -102,6 +102,12 @@ An alias is then a rule that picks one model: a quality floor and, optionally, i
 - **Prices and capabilities**: the Nous and OpenRouter model catalogs, and [models.dev](https://models.dev) for the direct providers (Anthropic, OpenAI, Mistral, Google, OpenCode), downloaded by `refresh`. The data date is shown in the page footer.
 - LLM Stats data is shown with attribution to LLM Stats. Check their terms before redistributing it.
 
+## Releases
+
+Releases are cut from the Actions tab (or `gh workflow run release.yaml -f bump=patch`) — `.github/workflows/release.yaml` computes the next version from the Conventional Commits on `main` (`ietf-tools/semver-action`), bumps `pyproject.toml`, tags, creates the GitHub release with generated notes (categorised by `.github/release.yaml`), then builds the wheel and sdist, checks them (`twine check`) and attaches them to the release. Tick `dry_run` to build and test without publishing anything. Creating a release by hand in the GitHub UI works too: the `release: published` event runs the same build and attaches the distributions (the tag must match the `pyproject.toml` version).
+
+Publication to PyPI uses Trusted Publishing (OIDC, no stored token) and stays off until the `PYPI_PUBLISH` repository variable is set to `true` and the publisher is configured on PyPI.
+
 *Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
 
 More: [command line](docs/cli.md) · [method](docs/method.md) · [design system](docs/DESIGN.md)

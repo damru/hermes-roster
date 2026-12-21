@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump [major | minor | patch]"
+        default: "minor"
+        type: string
+      dry_run:
+        description: "Build and test only, publish nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}-release"
+  cancel-in-progress: true
+
+env:
+  SEMVER: ${{ inputs.bump || 'minor' }}
+
+jobs:
+  github:
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.cut.outputs.version }}
+      sha: ${{ steps.cut.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v4
+      - name: Get Next Version
+        id: semver
+        uses: ietf-tools/semver-action@v1
+        with:
+          token: ${{ github.token }}
+          branch: main
+          patchAll: true
+      - name: Cut the release
+        id: cut
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.semver.outputs.next }}
+        run: |
+          uv version "${VERSION#v}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -qam "chore(release): ${VERSION}"
+          git push origin HEAD:main
+          gh release create --generate-notes --title "${VERSION/v/}" "${VERSION}" --target HEAD
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [github]
+    if: ${{ !cancelled() && (needs.github.result == 'success' || needs.github.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.github.outputs.sha || github.sha }}
+      - uses: astral-sh/setup-uv@v4
+      - name: Tag matches the package version
+        if: github.event_name == 'release'
+        run: |
+          pkg=$(uv version | awk '{print $2}')
+          tag=${GITHUB_REF_NAME#v}
+          if [ "$pkg" != "$tag" ]; then
+            echo "::error::pyproject version $pkg does not match tag $GITHUB_REF_NAME"
+            exit 1
+          fi
+      - name: Tests
+        run: |
+          uv run tests/test_packaging.py
+          uv run tests/test_engine.py
+          uv run tests/test_api.py
+          uv run tests/test_scores.py
+          uv run tests/test_cli.py
+      - name: Build
+        run: uv build
+      - name: Check distributions
+        run: uvx twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*
+          if-no-files-found: error
+
+  release-assets:
+    needs: [github, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Attach the distributions to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.github.outputs.version || github.ref_name }}
+        run: gh release upload "$TAG" dist/* --clobber
+
+  publish-pypi:
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run && vars.PYPI_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
