@@ -104,14 +104,9 @@ An alias is then a rule that picks one model: a quality floor and, optionally, i
 
 ## Releases
 
-Cutting a release is one command, from a clean and up-to-date `main`:
+Releases are cut from the Actions tab (or `gh workflow run release.yaml -f bump=patch`) — `.github/workflows/release.yaml` computes the next version from the Conventional Commits on `main` (`ietf-tools/semver-action`), bumps `pyproject.toml`, tags, creates the GitHub release with generated notes (categorised by `.github/release.yaml`), then builds the wheel and sdist, checks them (`twine check`) and attaches them to the release. Tick `dry_run` to build and test without publishing anything. Creating a release by hand in the GitHub UI works too: the `release: published` event runs the same build and attaches the distributions (the tag must match the `pyproject.toml` version).
 
-```bash
-scripts/release.sh <version>          # bump, test, commit, tag v<version>, push
-scripts/release.sh <version> --dry-run   # tests + build only, no git change
-```
-
-The tag push triggers `.github/workflows/release.yml`: it checks the tag against the `pyproject.toml` version, runs the test suite, builds the wheel and sdist (`twine check`), and attaches both to a GitHub release with generated notes. Publication to PyPI uses Trusted Publishing (OIDC, no stored token) and stays off until the `PYPI_PUBLISH` repository variable is set to `true` and the publisher is configured on PyPI.
+Publication to PyPI uses Trusted Publishing (OIDC, no stored token) and stays off until the `PYPI_PUBLISH` repository variable is set to `true` and the publisher is configured on PyPI.
 
 *Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
 
