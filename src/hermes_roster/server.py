@@ -5,6 +5,7 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import PackageNotFoundError, version as pkg_version
 from pathlib import Path
 
 from . import autopilot
@@ -14,6 +15,11 @@ from .store import atomic_json, data_path, snapshot_path
 from . import store
 
 MAX_BODY = 1 << 20
+
+try:
+    APP_VERSION = pkg_version('hermes-roster')
+except PackageNotFoundError:
+    APP_VERSION = 'dev'
 
 
 class ApiError(Exception):
@@ -114,7 +120,7 @@ class Api:
 
     def state(self):
         """What the page needs before any computation: providers, Hermes detection, saved weights, defaults, the cost constants of the economy formula and the autopilot settings."""
-        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name, 'refreshing': self.busy.locked(), 'scores_key': bool(self.scores_key_fn and self.scores_key_fn()),
+        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name, 'version': APP_VERSION, 'refreshing': self.busy.locked(), 'scores_key': bool(self.scores_key_fn and self.scores_key_fn()),
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
                 'provider_info': self.provider_info(),
                 'autopilot': self.autopilot(),
