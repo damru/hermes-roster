@@ -127,14 +127,15 @@ uv run roster update --apply --all
 ## serve and stop: the web page
 
 ```bash
-uv run roster serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background]
+uv run roster serve [--port 8765] [--weights FILE] [--hermes-home DIR] [--background] [--host HOST] [--lan]
 uv run roster stop
 ```
 
 - `--background` starts the server detached and returns at once. Output goes to `data/serve.log`; the pid and port to `data/serve.json`. If one is already running, nothing new starts.
 - `stop` stops that server. It first checks that the recorded port still answers; if not, the pid file is stale and is just removed, so an unrelated process is never killed.
 
-- Serves the page and a JSON API on `127.0.0.1` only (single thread; `Host` and `Origin` checked; POST needs `application/json`).
+- By default the page and its JSON API listen on `127.0.0.1` only (one thread per request; `Host`, and `Origin` when present, must be `127.0.0.1:<port>` or `localhost:<port>`, else 403; POST needs `application/json`).
+- `--host HOST` binds that interface instead, with the same loopback-only `Host`/`Origin` check — a browser reaching it by IP still gets 403 unless it sends a loopback `Host`. `--lan` binds `0.0.0.0` and drops the check entirely: the server is **unauthenticated** (anyone who can reach the port can use the page, which writes the Hermes configs), so the bind is the exposure control — use it only on a network you trust.
 - All computation happens in Python; the page sends its state and displays the result.
 - Routes: `GET /api/state` (providers, detected Hermes profiles and slots, saved weights, defaults, the cost constants `cost_floor` and `cost_ceil` of the price formula, `refreshing` while a refresh runs and `scores_key` — whether an LLM Stats key is available, which the page uses to show its onboarding pointer), `GET /api/snapshot`, `POST /api/bundle`, `POST /api/config` (validate a weights file), `POST /api/save` (write the weights file), `POST /api/apply` (preview or write to Hermes), `GET /api/job/<id>` (progress of a write), `POST /api/remove` (remove an alias or slot from the Hermes configs), `POST /api/refresh-scores` (the `refresh-scores` command — which first reads the last workflow artifact — then a rebuild of every provider that has a data file; the small ↻ next to the LLM Stats credit in the page footer; needs the key in `.env`), `POST /api/refresh` (download and rebuild the data of the given `providers`; used when a provider without data is ticked in the page, needs `data/llmstats.json`), `POST /api/scores-key` (stores the LLM Stats key the page submits — `{"key": "..."}` — in the `.env` file at the repository root, mode 600, replacing the line that sets it; the value is never echoed back, and the running process uses it at once). The bundle carries `models` (the scored offers, what the selection ranks) and `unscored` (the provider entries LLM Stats does not rate: name, publisher, input and output price, capabilities — shown in the page's model table, never candidates).
 - Only an explicit `"dry_run": false` writes; anything else is a preview.
