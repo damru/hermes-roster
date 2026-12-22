@@ -2,25 +2,25 @@
 
 - Picks the best model per Hermes profile, alias and auxiliary slot: quality (LLM Stats scores) against price (Nous and OpenRouter catalogs)
 - Python 3.10+; one dependency, `ruamel.yaml`, declared in `pyproject.toml`, to write into Hermes quickly
-- Run with `uv run roster <command>` (the `roster` script of `pyproject.toml`); plain Python also works: `python src/roster.py <command>` after `python -m pip install ruamel.yaml`
-- One engine, two front ends: the CLI (`src/roster.py`) and the web app (`src/server.py` + `src/roster.html`)
+- Run with `uv run roster <command>` (the `roster` script of `pyproject.toml`); plain Python also works: `PYTHONPATH=src python -m hermes_roster.roster <command>` after `python -m pip install ruamel.yaml`
+- One engine, two front ends: the CLI (`src/hermes_roster/roster.py`) and the web app (`src/hermes_roster/server.py` + `src/hermes_roster/roster.html`)
 
 ## Layout
 
-- `src/engine.py`: selection maths, no I/O
-- `src/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
+- `src/hermes_roster/engine.py`: selection maths, no I/O
+- `src/hermes_roster/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
   - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/cli.md`)
-- `src/llmstats.py`: LLM Stats API client, rewrites the scores file (`refresh-scores`)
-- `src/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
-- `src/store.py`: data files, weights file, saved snapshot
-- `src/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
-- `src/roster.py`: the CLI, the entry point
-- `src/autopilot.py`: the autopilot pass and its loop, no engine and no HTTP (the work is injected)
-- `src/server.py`: HTTP API, never imports the CLI
-- `src/roster.html`: the whole page, one file, no build step
+- `src/hermes_roster/llmstats.py`: LLM Stats API client, rewrites the scores file (`refresh-scores`)
+- `src/hermes_roster/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
+- `src/hermes_roster/store.py`: data files, weights file, saved snapshot
+- `src/hermes_roster/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
+- `src/hermes_roster/roster.py`: the CLI, the entry point
+- `src/hermes_roster/autopilot.py`: the autopilot pass and its loop, no engine and no HTTP (the work is injected)
+- `src/hermes_roster/server.py`: HTTP API, never imports the CLI
+- `src/hermes_roster/roster.html`: the whole page, one file, no build step
 - `docs/`: `cli.md`, `method.md`, `design.md` (tokens and interface rules); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
 - `data/`: only `weights.example.json` is versioned; everything else is generated or provided (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
-- no CI: the scores refresh lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`), the repository runs no workflow
+- CI lives in `.github/workflows/`: `ci.yaml` builds the package on every PR, `release.yaml` cuts releases and publishes to PyPI; the scores refresh itself lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`)
 
 ## Setup and run
 
@@ -53,10 +53,13 @@
 uv run tests/test_cli.py
 uv run tests/test_api.py
 uv run tests/test_engine.py
+uv run tests/test_packaging.py
+uv run tests/test_scores.py
+uv run tests/test_ui_texts.py
 node tests/uitest13.js
 ```
 
-- All four must pass before a commit
+- All must pass before a commit
 - `uv run` installs `ruamel.yaml`; with plain `python`, the direct-write tests are skipped with a message when it is missing
 
 ## Rules
@@ -67,6 +70,7 @@ Details in `.agents/rules/`; each file has a `description` and, when it applies 
 - `code.md`: style, comments, module boundaries, single sources of truth
 - `hermes-safety.md`: what may touch a real Hermes install
 - `page.md`: the web page, themes, text; `docs/design.md` is the authority for its tokens and components
+- Backend, docs and page texts move together: a behaviour change updates every surface that describes it in the same commit; drift between code, `docs/` and `roster.html` is a bug (`.agents/rules/page.md`, `.agents/rules/docs.md`; `tests/test_ui_texts.py` guards dead paths and non-English UI text)
 - Commits, branches, remotes and secrets are environment tooling, not project knowledge: they live outside this repository (agent notes, profile skills)
 
 - Skills in `.agents/skills/`: `verify`, `refresh-data`

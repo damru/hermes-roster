@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hermes Roster</title>
-<meta name="claude:search" content="Interactive dashboard that compares language models from the Nous catalog on quality and cost. An eight-axis radar chart (reasoning, preference, coding, agents, vision, long context, domains, cost) lets you edit the weights of each profile and each auxiliary slot; the incumbents per alias are recomputed in the page. Calculation method and raw data are collapsed at the bottom of the page. Also known as model routing simulation or quality/price ranking.">
+<meta name="claude:search" content="Interactive dashboard that compares language models from the Nous, OpenRouter and models.dev catalogs on quality and cost. An eight-axis radar chart (reasoning, preference, coding, agents, vision, long context, domains, cost) lets you edit the weights of each profile and each auxiliary slot; the incumbents per alias follow your weights. Calculation method and raw data are collapsed at the bottom of the page. Also known as model routing simulation or quality/price ranking.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Mona+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=block" rel="stylesheet">
@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--on-bg);font:14px/1.6 var(--font);-webkit-f
 .wrap{max-width:1120px;margin:0 auto;padding:28px 16px 64px}
 h1{font:200 clamp(44px,8vw,88px)/1 var(--head);letter-spacing:-.5px;margin:0 0 10px;text-wrap:balance}
 h2{font:300 30px/1.15 var(--head);letter-spacing:0;margin:0;color:var(--head-ink);text-wrap:balance}
-.sub{color:var(--muted);margin:0 0 18px;max-width:70ch;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:16px;line-height:1.6;color:var(--on-bg-muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .controls{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 16px;display:flex;flex-wrap:nowrap;gap:10px 22px;align-items:flex-start;border-bottom:1px solid var(--on-bg-line);margin-bottom:18px}
 .ctl label,.ctl .lab{display:block;font-size:11px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--on-bg-muted);margin-bottom:5px}
@@ -240,6 +240,8 @@ ul.tight{margin:6px 0;padding-left:20px}
 ul.tight li{margin:3px 0}
 .foot{font-size:12.5px;color:var(--on-bg-muted);margin-top:24px;padding:0}
 .foot a{color:var(--on-bg)}
+.appfoot{font-size:11.5px;color:var(--on-bg-muted);margin-top:18px;padding-top:10px;border-top:1px solid var(--line)}
+.appfoot a{color:var(--on-bg)}
 dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4)}
 dialog .msel summary{border-color:var(--line-strong);background:var(--soft);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
@@ -252,7 +254,7 @@ dialog h2{margin:0}
 .hero{padding:30px 0 20px}
 .hero h1 .logo{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em}
 .hero h1{color:var(--on-bg)}
-.hero .sub .tag{display:block;font-size:17px;max-width:46ch;line-height:1.4}
+.hero .sub .tag{display:block;font-size:17px;line-height:1.4}
 .hero .sub .stats{display:block;font-size:12.5px;opacity:.75;margin-top:6px}
 .hero .sub{color:var(--on-bg-muted);margin:0}
 .onb{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--butter);color:var(--ink);border-radius:4px;padding:10px 14px;margin:18px 0 0}
@@ -386,7 +388,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Eight weights summing to 1: seven quality axes (reasoning, human preference, coding, agents, vision, long context, domains) weight the quality Q, and the “economy” weight sets α = 1 − economy, the share of quality in the score S. So economy = 0 ranks on quality alone and economy = 1 on price alone. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
-    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
+    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -403,7 +405,6 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
       <summary>Hermes profiles</summary>
       <div class="body">
         <p style="margin:0 0 4px"><b>Hermes profiles</b> <span class="muted" id="hpinfo"></span></p>
-        <p class="muted" style="font-size:12.5px;margin:0 0 8px">The page cannot see your machine. To list the real profiles (with their description, read from <span class="mono">profile.yaml</span> or <span class="mono">SOUL.md</span>): <span class="mono">python src/roster.py profiles --out hermes-profiles.json</span>, then “Import”. A new profile starts from the weights of the default profile.</p>
         <p class="muted" style="font-size:12.5px;margin:0">Weights are saved automatically in the local CLI file. “Save” (top right) writes the aliases and auxiliary slots to Hermes after a preview.</p>
       </div>
     </details>
@@ -447,7 +448,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 
   <section class="panel" id="p-aux">
     <div class="ph"><h2>Auxiliary slots</h2><span class="help" tabindex="0" data-tip="λ = quality points one accepts to pay for a doubling of the price, computed from the task's “economy” weight: 100·w / ((1−w)·9.23·1.67). Under each task: reasoning · human preference · agents · economy. Click a row to open it in the weight editor.">?</span></div>
-    <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected by the CLI (`profiles` file), otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
+    <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected in its `config.yaml`, otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
     <div class="scroll"><table id="auxt"></table></div>
   </section>
 
@@ -480,7 +481,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
           <tr><td><b>Reasoning</b></td><td>Reasoning, Math</td><td><a href="https://llm-stats.com/leaderboards/best-ai-for-reasoning" target="_blank" rel="noopener">Reasoning page</a>, <a href="https://llm-stats.com/leaderboards/llm-leaderboard" target="_blank" rel="noopener">overall leaderboard</a></td><td>average of the two aligned indices</td></tr>
           <tr><td><b>Human preference</b></td><td>LLM Stats (overall score)</td><td><a href="https://llm-stats.com/methodology/llm-stats-score" target="_blank" rel="noopener">LLM Stats Score v3.1</a></td><td>proxy: LLM Stats publishes no arena ranking; used as is, it also ranks models by alias</td></tr>
           <tr><td><b>Coding</b></td><td>Coding</td><td>overall leaderboard</td><td>aligned</td></tr>
-          <tr><td><b>Agents &amp; outils</b></td><td>Agents, Tools, Search</td><td>overall leaderboard</td><td>average of the aligned indices</td></tr>
+          <tr><td><b>Agents &amp; tools</b></td><td>Agents, Tools, Search</td><td>overall leaderboard</td><td>average of the aligned indices</td></tr>
           <tr><td><b>Vision</b></td><td>Vision</td><td>overall leaderboard</td><td>aligned; the <span class="mono">vision</span> slot puts its reasoning weight there by default</td></tr>
           <tr><td><b>Long context</b></td><td>Long Ctx</td><td>overall leaderboard</td><td>aligned</td></tr>
           <tr><td><b>Domains</b></td><td>Writing, Finance, Legal, Health</td><td>overall leaderboard</td><td>average of the aligned indices; few models have several</td></tr>
@@ -524,7 +525,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
           <tr><th>Parameter</th><th>Value</th><th>Role</th></tr>
           <tr><td>Floors</td><td class="mono">58 · 50 · 40 · 25</td><td>Default floors; editable in the Aliases panel. Minimum quality per alias (3-point margin downwards)</td></tr>
           <tr><td>Minimum gap δ</td><td class="mono">3.5 pts</td><td>Equal to the “notable” threshold; adjustable from 0 to 5 in the controls</td></tr>
-          <tr><td>Calculation mode</td><td class="mono">fixed</td><td>Q rescaled (× 100/60), portal price, agent axes included.</td></tr>
+          <tr><td>Calculation mode</td><td class="mono">fixed</td><td>Q rescaled (× 100/60), agent axes included.</td></tr>
           <tr><td>Q scale</td><td class="mono">× 100/60</td><td>LLM-Stats caps at 60: quality is rescaled to 100 in the score S. Thresholds, floors and gaps stay in LLM-Stats points.</td></tr>
           <tr><td>Maximum loss</td><td class="mono">10 pts</td><td>Gap tolerated from the best Q in the pool, even if the price is very low</td></tr>
           <tr><td>Ties</td><td class="mono">ΔS &lt; 0.01</td><td>Broken by actual cost before floor (free = 0), then by identifier</td></tr>
@@ -601,6 +602,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   Data snapshot: <span class="snapdate"></span>.<br>
   &copy; Data by <a href="https://llm-stats.com/" target="_blank" rel="noopener">LLM Stats</a>. <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
   Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
+  <p class="appfoot">Hermes Roster <a id="appver" href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener"></a> · <a href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener">Sources</a></p>
 </div>
 
 <div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
@@ -1378,6 +1380,7 @@ $('#onbgo').onclick = () => {
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
+    const av = $('#appver'); if (av && st.version) { av.textContent = 'v' + st.version; if (st.version !== 'dev') av.href = 'https://github.com/damru/hermes-roster/releases/tag/v' + st.version; }
     PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
     if(st.refreshing) $('#screfresh').disabled = true;
     if(!st.scores_key) $('#onbkey').hidden = false;
