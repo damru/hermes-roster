@@ -4,7 +4,7 @@
 uv run roster <command> [options]
 ```
 
-Run from a clone of the repository: `uv run` creates the environment and installs `ruamel.yaml` on the first call. Plain Python works too: `python -m pip install ruamel.yaml`, then use `python src/roster.py <command>` wherever this page says `uv run roster <command>`. Without `ruamel.yaml` everything runs, but writes into Hermes use one `hermes config set` per setting and the preview cannot show the current values (see `update`). File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
+Run from a clone of the repository: `uv run` creates the environment and installs `ruamel.yaml` on the first call. Plain Python works too: `python -m pip install ruamel.yaml`, then use `PYTHONPATH=src python -m hermes_roster.roster <command>` wherever this page says `uv run roster <command>`. Without `ruamel.yaml` everything runs, but writes into Hermes use one `hermes config set` per setting and the preview cannot show the current values (see `update`). File options have defaults, so short commands work: `--weights` defaults to `data/roster-weights.json` (written by the page) when it exists, otherwise the built-in default weights.
 
 ## select: compute and print
 
@@ -217,7 +217,7 @@ Enabled providers compete together. The same model offered by two providers: the
 
 ## Adding a provider
 
-Each provider is an adapter in `src/providers.py` (interface: `Provider`):
+Each provider is an adapter in `src/hermes_roster/providers.py` (interface: `Provider`):
 
 - Attributes: `name` (the `--providers` value and the `data-<name>.json` file), `hermes` (provider name in Hermes configs), `key_env` (`None` when no key is needed), `label` and `source` (shown in the page), `platform` (the site linked in the page footer), `url` (the catalog endpoint), optional `list_prices` (promotional prices).
 - Providers read from [models.dev](https://models.dev/api.json) (Anthropic, OpenAI, Mistral, Google, OpenCode Zen and Go) subclass `ModelsDev` and only set `name`, `hermes`, `label`, `source_id` (their key in that file) and `publisher`. No key; the file is downloaded once per `refresh`. Deprecated, non-text and unpriced models are skipped; a price of 0 is only trusted on `-free` ids. Mistral is written as `custom:mistral` for Hermes: it has no native Hermes provider, so a `custom_providers` entry named `mistral` is needed (not checked).

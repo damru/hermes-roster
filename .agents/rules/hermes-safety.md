@@ -1,6 +1,6 @@
 ---
 description: What may touch a real Hermes install, and how tests must avoid it
-paths: "src/hermes.py,src/roster.py,tests/**/*.py"
+paths: "src/hermes_roster/hermes.py,src/hermes_roster/roster.py,tests/**/*.py"
 ---
 
 # Hermes safety

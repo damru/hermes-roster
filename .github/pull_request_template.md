@@ -45,7 +45,7 @@
 
 ### Code quality
 - [ ] PR title follows [Conventional Commits](https://www.conventionalcommits.org/)
-- [ ] Python tests pass (`uv run tests/test_packaging.py tests/test_engine.py tests/test_api.py tests/test_scores.py tests/test_cli.py`, lancé fichier par fichier)
+- [ ] Python tests pass (`uv run tests/test_packaging.py tests/test_engine.py tests/test_api.py tests/test_scores.py tests/test_cli.py tests/test_ui_texts.py`, lancé fichier par fichier)
 - [ ] `actionlint` passes on every workflow touched
 - [ ] Visual proof attached when the UI changes (before/after, localized on the modified element)
 

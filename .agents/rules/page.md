@@ -1,11 +1,11 @@
 ---
 description: The single-file web page: themes, text and what stays in Python
-paths: "src/roster.html,tests/uitest13.js"
+paths: "src/hermes_roster/roster.html,tests/uitest13.js"
 ---
 
 # Web page
 
-- One file, `src/roster.html`; no build step, no framework
+- One file, `src/hermes_roster/roster.html`; no build step, no framework
 - The page displays; Python computes (`/api/bundle`); do not port engine logic to JS
 - UI text in English
 - Colours come from the CSS variables of `:root`
@@ -19,3 +19,5 @@ paths: "src/roster.html,tests/uitest13.js"
 - Prices shown to the user are the input and output prices per million tokens; the blended cost is a computation detail, kept to the chart axis and the data table
 - Verify the rendered result, not the declaration: read the computed style of the element in the page (and the class or attribute it depends on), because a rule can match and still not paint
 - A visual proof is taken on the changed element, in both themes when colour is involved; if the browser driver times out, `chromium --headless --screenshot=... --window-size=... URL` still works
+- Backend-page sync, absolute: when a change alters an endpoint, a `/api/state` field, a flag, a default, a file layout or a behaviour the page describes, the matching text in `roster.html` is updated or removed in the same commit. Drift between code and page text is a bug.
+- `tests/test_ui_texts.py` enforces the mechanical part in CI: no dead pre-packaging paths in the page, docs or rules, no non-English UI text.
