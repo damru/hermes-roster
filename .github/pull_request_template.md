@@ -18,7 +18,7 @@
 | Reference | Link |
 |---|---|
 | Issue / request | _link or quote_ |
-| Docs | `docs/cli.md` · `docs/method.md` · `docs/DESIGN.md` |
+| Docs | `docs/cli.md` · `docs/method.md` · `docs/design.md` |
 
 ---
 
@@ -52,7 +52,7 @@
 ### Documentation (tick all that changed)
 - [ ] `docs/cli.md` — command, route or file layout changed
 - [ ] `docs/method.md` — scoring, data sources or calculation changed
-- [ ] `docs/DESIGN.md` — page structure or behaviour changed
+- [ ] `docs/design.md` — page structure or behaviour changed
 - [ ] `README.md` — install or quick-start changed
 
 ---

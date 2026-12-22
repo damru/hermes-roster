@@ -383,7 +383,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
-    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Four weights summing to 1. Reasoning, human preference and agents weight the quality Q; the “economy” weight gives α = 1 − economy, the share of price in the score S. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
+    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Eight weights summing to 1: seven quality axes (reasoning, human preference, coding, agents, vision, long context, domains) weight the quality Q, and the “economy” weight sets α = 1 − economy, the share of quality in the score S. So economy = 0 ranks on quality alone and economy = 1 on price alone. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
     <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents are recomputed in the page, and a modified profile is flagged “custom” in the tables.</p>
@@ -650,7 +650,7 @@ const AXD = ['Reasoning and Math indices: logic, maths, knowledge. Raw capabilit
  'Vision index: understanding images and documents.',
  'Long Ctx index: keeping quality over long contexts.',
  'Writing, Finance, Legal, Health indices: writing and professional domains. Few models have these indices.',
- 'Price weight. The higher it is, the more a cheap model is favoured over a better but more expensive one (α = 1 − economy).'];
+ 'Price weight, the share of price in S; the rest, α = 1 − economy, is the share of quality. The higher it is, the more a cheap model wins over a better but more expensive one: at 1 it ranks on price alone.'];
 const AXS = ['Reas.','Pref.','Code','Agents','Vision','Long ctx','Domains','Econ.'];
 let SEPV = '3.5', PR = 'default', EDIT = {k:'p', id:'default'};
 const CUSTOM = {};
@@ -790,7 +790,7 @@ function renderEditor(light){
     sbox.dataset.key = skey;
   }
   const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : lamA(id));
-  $('#wkv').innerHTML = `<span>α = 1 − economy: <b>${fx(ald,2)}</b></span><span>λ: <b>${fx(lam,1)}</b> pts per price doubling</span><span>Quality: <b>${fx(1-w[ECO],2)}</b></span>${isCustom(k,id) ? '<span class="chip perso">custom</span>' : '<span class="chip">default</span>'}`;
+  $('#wkv').innerHTML = `<span>quality share α: <b>${fx(ald,2)}</b></span><span>price share: <b>${fx(1-ald,2)}</b></span><span>λ: <b>${fx(lam,1)}</b> pts per price doubling</span>${isCustom(k,id) ? '<span class="chip perso">custom</span>' : '<span class="chip">default</span>'}`;
   let h = '';
   if(k === 'p'){
     const a = SNAP.edit.default, b = profRes(id);

@@ -18,7 +18,7 @@
 - `src/autopilot.py`: the autopilot pass and its loop, no engine and no HTTP (the work is injected)
 - `src/server.py`: HTTP API, never imports the CLI
 - `src/roster.html`: the whole page, one file, no build step
-- `docs/`: `cli.md`, `method.md`, `DESIGN.md` (tokens and interface rules); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
+- `docs/`: `cli.md`, `method.md`, `design.md` (tokens and interface rules); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
 - `data/`: only `weights.example.json` is versioned; everything else is generated or provided (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
 - no CI: the scores refresh lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`), the repository runs no workflow
 
@@ -66,7 +66,7 @@ Details in `.agents/rules/`; each file has a `description` and, when it applies 
 - `docs.md`: every change carries its documentation (which file for which change)
 - `code.md`: style, comments, module boundaries, single sources of truth
 - `hermes-safety.md`: what may touch a real Hermes install
-- `page.md`: the web page, themes, text; `docs/DESIGN.md` is the authority for its tokens and components
+- `page.md`: the web page, themes, text; `docs/design.md` is the authority for its tokens and components
 - Commits, branches, remotes and secrets are environment tooling, not project knowledge: they live outside this repository (agent notes, profile skills)
 
 - Skills in `.agents/skills/`: `verify`, `refresh-data`

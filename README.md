@@ -94,7 +94,7 @@ Every file option has a default, so `uv run roster update` just works. Full refe
 
 Each candidate gets a quality score per task from seven axes (reasoning, preference, coding, agents and tools, vision, long context, domains), averaged with your weights. A price score comes in through the eighth weight, *Economy*.
 
-An alias is then a rule that picks one model: a quality floor and, optionally, its own weights and bounds. A floor above zero makes a **band** — the default set is a scale of pay grades, its bands kept at least *δ* quality points apart so the org chart has no two identical levels. A floor of zero makes an **open rule** on the whole catalog: the profile's weights (`balanced`), a single axis (`maxdom`), price alone (`value`), or a budget (`max_cost`). Each weight, its origin and its effect is described in [docs/method.md](docs/method.md); the interface rules are in [docs/DESIGN.md](docs/DESIGN.md).
+An alias is then a rule that picks one model: a quality floor and, optionally, its own weights and bounds. A floor above zero makes a **band** — the default set is a scale of pay grades, its bands kept at least *δ* quality points apart so the org chart has no two identical levels. A floor of zero makes an **open rule** on the whole catalog: the profile's weights (`balanced`), a single axis (`maxdom`), price alone (`value`), or a budget (`max_cost`). Each weight, its origin and its effect is described in [docs/method.md](docs/method.md); the interface rules are in [docs/design.md](docs/design.md).
 
 ## Data and credits
 
@@ -110,4 +110,4 @@ Publication to PyPI uses Trusted Publishing (OIDC, no stored token) and stays of
 
 *Any resemblance to a real Human Resources department is purely coincidental. Hermes Roster does not do performance reviews of people, only of models.*
 
-More: [command line](docs/cli.md) · [method](docs/method.md) · [design system](docs/DESIGN.md)
+More: [command line](docs/cli.md) · [method](docs/method.md) · [design system](docs/design.md)
