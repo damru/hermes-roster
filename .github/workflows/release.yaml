@@ -31,10 +31,10 @@ jobs:
       version: ${{ steps.cut.outputs.version }}
       sha: ${{ steps.cut.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v4
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Get Next Version
         id: semver
         uses: ietf-tools/semver-action@v1
@@ -68,10 +68,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.github.outputs.sha || github.sha }}
-      - uses: astral-sh/setup-uv@v4
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Tag matches the package version
         if: github.event_name == 'release'
         run: |
@@ -82,7 +82,7 @@ jobs:
             exit 1
           fi
       - uses: ./.github/actions/build-package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/*
@@ -95,7 +95,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
@@ -114,7 +114,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
