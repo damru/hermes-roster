@@ -84,7 +84,7 @@ At each period the daemon rebuilds the data from the local scores file, then wri
 | `revert` | Put the weights (all, or some profiles/slots) back to those of the last write to Hermes. |
 | `profiles` | List detected Hermes profiles and their description. |
 | `refresh` | Rebuild the model data from the provider catalogs and the LLM Stats scores (a new recruiting round). |
-| `serve` | Serve the page and its local API. `--background` runs it detached. |
+| `serve` | Serve the page and its local API on `127.0.0.1`. `--background` runs it detached; `--lan` binds all interfaces (unauthenticated). |
 | `stop` | Stop the background server. |
 | `autopilot` | Run the schedule in its own daemon: rebuild the data and write the saved plan every 15 minutes to 24 hours. `--install` puts it under a systemd user unit so it survives a reboot without `serve`. Also `--background`, `--minutes`, `--profiles`, `--status`, `--stop`, `--uninstall`. |
 
