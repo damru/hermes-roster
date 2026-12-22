@@ -1,0 +1,20 @@
+name: Build the package
+description: Run the test suite, build the distributions and check them
+
+runs:
+  using: composite
+  steps:
+    - name: Tests
+      shell: bash
+      run: |
+        uv run tests/test_packaging.py
+        uv run tests/test_engine.py
+        uv run tests/test_api.py
+        uv run tests/test_scores.py
+        uv run tests/test_cli.py
+    - name: Build
+      shell: bash
+      run: uv build
+    - name: Check distributions
+      shell: bash
+      run: uvx twine check dist/*
