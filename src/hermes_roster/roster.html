@@ -603,7 +603,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   Data snapshot: <span class="snapdate"></span>.<br>
   &copy; Data by <a href="https://llm-stats.com/" target="_blank" rel="noopener">LLM Stats</a>. <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
   Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
-  <p class="appfoot">Hermes Roster <span id="appver"></span> · <a id="applink" href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener">Sources</a></p>
+  <p class="appfoot">Hermes Roster <a id="appver" href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener"></a> · <a href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener">Sources</a></p>
 </div>
 
 <div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
@@ -1381,7 +1381,7 @@ $('#onbgo').onclick = () => {
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
-    const av = $('#appver'), al = $('#applink'); if (av && st.version) { av.textContent = 'v' + st.version; if (al && st.version !== 'dev') al.href = 'https://github.com/damru/hermes-roster/releases/tag/v' + st.version; }
+    const av = $('#appver'); if (av && st.version) { av.textContent = 'v' + st.version; if (st.version !== 'dev') av.href = 'https://github.com/damru/hermes-roster/releases/tag/v' + st.version; }
     PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
     if(st.refreshing) $('#screfresh').disabled = true;
     if(!st.scores_key) $('#onbkey').hidden = false;
