@@ -43,12 +43,17 @@ jobs:
           branch: main
           patchAll: true
           fallbackTag: v0.0.0
+          skipInvalidTags: true
       - name: Cut the release
         id: cut
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.semver.outputs.next }}
         run: |
+          if git rev-parse "refs/tags/${VERSION}" >/dev/null 2>&1; then
+            echo "::error::tag ${VERSION} already exists — refusing to cut it again (semver-action picked the wrong previous tag?)"
+            exit 1
+          fi
           uv version "${VERSION#v}"
           if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
