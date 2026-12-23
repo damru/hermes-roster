@@ -44,6 +44,12 @@ assert ro['value']['cost'] == round(cheapest['ceff'], 4) and ro['value']['q'] ==
 assert ro['maxdom']['name'] == max((m for m in e4.M if m['Dm'] is not None), key=lambda m: m['Dm'])['name'], ro['maxdom']
 best = e4.compute_open('best', e4.def_w('p', 'default'))
 assert ro['best']['name'] == best['m']['name'] and ro['best']['cost'] == round(best['co'], 4), (ro['best'], best['m']['name'])
+ind = [0.8, 0.8, 0, 0, 0, 0, 0, 0.3]
+custom, *_ = e4.config_to_custom({'version': 2, 'profiles': {'default': {'weights': ind}}})
+assert custom['p:default'] == ind, custom
+for bad in ([0, 0, 0, 0, 0, 0, 0, 0.3], [1.5, 0, 0, 0, 0, 0, 0, 0.3], [0.5, 0, 0, 0, 0, 0, 0, 0.96]):
+    try: e4.config_to_custom({'version': 2, 'profiles': {'default': {'weights': bad}}}); raise AssertionError(bad)
+    except ValueError: pass
 bndcfg = dict(opencfg, aliases={**opencfg['aliases'], 'budget': {'floor': 0, 'max_cost': 2}, 'capped': {'floor': 0, 'sat': 54}})
 rb = Engine(d).run_selection(bndcfg)['profiles']['default']
 assert rb['budget']['cost'] <= 2, rb['budget']

@@ -279,11 +279,10 @@ class Engine:
                 w = e.get('weights') if isinstance(e, dict) else None
                 good = lambda w: isinstance(w, list) and not any(isinstance(x, bool) or not isinstance(x, (int, float)) or not x >= 0 for x in w)
                 if cfg.get('version') == 1 and good(w) and len(w) == 4: w = legacy_w(w, kind == 'a' and id == 'vision')
-                if not good(w) or len(w) != NQ+1: raise ValueError(f'{id}: weights = {NQ+1} numbers >= 0')
-                s = sum(w)
-                if s <= 0: raise ValueError(f'{id}: weights sum to zero')
-                if w[ECO]/s > 0.95 or (s-w[ECO])/s < 0.05: raise ValueError(f'{id}: economy weight out of range 0..0.95')
-                n = [x/s for x in w]
+                if not good(w) or len(w) != NQ+1 or any(x > 1 for x in w): raise ValueError(f'{id}: weights = {NQ+1} numbers in 0..1')
+                if sum(w[:NQ]) <= 0: raise ValueError(f'{id}: quality weights sum to zero')
+                if w[ECO] > 0.95: raise ValueError(f'{id}: economy weight out of range 0..0.95')
+                n = list(w)
                 if kind == 'a':
                     sat = self.spec_of(id)[6] if e.get('sat') is None else float(e['sat'])
                     if not 25 <= sat <= 60: raise ValueError(f'{id}: sat out of range 25..60')
@@ -303,9 +302,9 @@ class Engine:
                 a = dict(id=id, floor=fl)
                 w = e.get('weights') if isinstance(e, dict) else None
                 if w is not None:
-                    if not (isinstance(w, list) and len(w) == NQ+1 and all(not isinstance(x, bool) and isinstance(x, (int, float)) and x >= 0 for x in w)): raise ValueError(f'{id}: weights = {NQ+1} numbers >= 0')
+                    if not (isinstance(w, list) and len(w) == NQ+1 and all(not isinstance(x, bool) and isinstance(x, (int, float)) and 0 <= x <= 1 for x in w)): raise ValueError(f'{id}: weights = {NQ+1} numbers in 0..1')
                     if sum(w) <= 0: raise ValueError(f'{id}: weights sum to zero')
-                    a['weights'] = [x/sum(w) for x in w]
+                    a['weights'] = [float(x) for x in w]
                 for key, lo, hi in (('sat', 0, 100), ('min_cost', 0, COST_CEIL), ('max_cost', 0, COST_CEIL)):
                     v = e.get(key) if isinstance(e, dict) else None
                     if v is None: continue

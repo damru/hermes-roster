@@ -233,9 +233,9 @@ def sel(*extra):
     with contextlib.redirect_stdout(buf): rc = h.main(['select', '--weights', str(wax), '--format', 'json', *extra])
     return rc, json.loads(buf.getvalue()) if rc == 0 else None
 rc, base = sel(); assert rc == 0
-rc, cheap = sel('--axis', 'economy=1')
+rc, cheap = sel('--axis', 'economy=0.95')
 assert cheap['profiles']['default']['frontier']['cost'] <= base['profiles']['default']['frontier']['cost'], (cheap['profiles']['default']['frontier'], base['profiles']['default']['frontier'])
-assert all(cheap['profiles']['default'][t]['cost'] <= base['profiles']['default'][t]['cost'] for t in cheap['profiles']['default'] if cheap['profiles']['default'][t] and base['profiles']['default'].get(t)), 'economy=1 never picks something more expensive'
+assert all(cheap['profiles']['default'][t]['cost'] <= base['profiles']['default'][t]['cost'] for t in cheap['profiles']['default'] if cheap['profiles']['default'][t] and base['profiles']['default'].get(t)), 'economy=0.95 never picks something more expensive'
 rc, coder = sel('--axis', 'coding=1', '--axis', 'economy=0')
 assert rc == 0 and coder['profiles']['default']['frontier']['name'] != cheap['profiles']['default']['frontier']['name'], 'coding=1 must not give the economy pick'
 print('ok axis')
