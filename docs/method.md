@@ -29,6 +29,8 @@ What a weight is:
 - The weights of a **profile** apply to its bands and to any alias that has no weights of its own; an **alias** with weights ranks the whole catalog with them; an **auxiliary slot** has its own set plus a sufficient quality.
 - **Presets**: six ready-made vectors on the same 0..1 scale — `default` (a kind of coordinator), `assistant`, `coding`, `intern` (cheapest possible), `researcher`, `writer` — each described in one line in the Weights editor, shown as a floating bubble; applying one sets the seven quality axes and economy at once (an auxiliary slot keeps its sufficient-quality level). The built-in defaults use the same scale: the strongest quality axis sits at 1 and only the ratios are kept, so the historical picks and `α` are unchanged — except the `default` profile itself, which starts from the `default` preset when nothing is saved for it.
 
+![The weights panel: preset pills inline in the instructions, radar and sliders](img/weights.png)
+
 ## Price: the eighth weight
 
 - Effective cost `C = 0.75·input + 0.25·output` ($ per million tokens; the 0.75 is the input share, adjustable per slot).
@@ -56,6 +58,8 @@ What the economy weight buys is read as `λ`, the quality points accepted for a 
 ## Aliases and the minimum gap
 
 An alias is a named rule that picks one model: a **floor** on the LLM-Stats score plus, optionally, its **own weights** (the profile's otherwise). The floor decides what kind of rule it is.
+
+![The scatter: models by effective cost and score, incumbents circled, bands behind](img/scatter.png)
 
 - **Floor above 0: a band.** A model takes the band with the highest floor it reaches, so the bands partition the catalog (frontier above 58, deep 50–58, medium 40–50, small below 40, by default). The bands of a profile are chosen **together** to maximise the sum of their `S`, subject to `Q(upper) − Q(lower) ≥ δ` for neighbouring bands (δ = *Min. gap*, 3.5 by default). If two incumbents would be too close, one is moved up or down. Near-ties (`ΔS < 0.01`) go to the fewest dominated incumbents, then the larger sum, then the lower cost.
 - **Floor 0: an open rule.** No band and no minimum gap: the alias simply takes the model with the best `S` over the whole catalog, scored with its own weights when it has some (or with the profile's). That is how a specialised alias is defined — `domains` at 100 % gives the best model for that axis, `economy` at 100 % the cheapest — and, with the profile's weights, the best model of everything at once. When every quality weight is 0, the quality counts as 0 and the ranking is made on price alone. The default `balanced` alias is this case with the profile's weights.
