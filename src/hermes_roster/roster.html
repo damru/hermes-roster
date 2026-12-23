@@ -201,6 +201,9 @@ tr.clickable{cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diff .bd.old{background:rgba(255,120,120,.18);color:#ffb3b3;text-decoration-color:rgba(255,179,179,.5)}:root:not([data-theme="light"]) .diff .bd.new{background:rgba(70,200,130,.2);color:#8ee8b8}}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
+#wpresets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+#wpresets .btn{padding:4px 10px;font-size:11.5px}
+#presetdesc{font-size:12.5px;margin:0 0 10px;min-height:1.2em}
 .wresets{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px;display:flex;gap:6px}
 .wresets .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
 .wresets .btn:disabled{opacity:.4}
@@ -392,6 +395,8 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
     <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
+    <div id="wpresets" role="group" aria-label="Weight presets"></div>
+    <p class="muted" id="presetdesc" role="status"></p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -642,7 +647,7 @@ function aliasChanged(){ syncLadder(); staticDone = false; fillSelects(); render
 const SEPS = ['0','2','3.5','5'];
 const KNOWN = () => CALIBRATED;
 const KDESC = {ada:'dev / infra',dewey:'classification',domo:'home automation / tools',hopper:'quality / tests',jan:'search',dieter:'UI/UX, design and visuals',default:'main chat'};
-let HP = [];
+let HP = [], PRESETS = {};
 const profs = () => HP.length ? HP.map(p => p.name) : KNOWN();
 const pdesc = p => (HP.find(x => x.name === p) || {}).description || KDESC[p] || '';
 const cut = (t, n) => t.length > n ? t.slice(0, n-1) + '…' : t;
@@ -671,7 +676,7 @@ const modelCell = (z, opt) => !z ? '–' : `<b style="font-weight:500">${esc(z.m
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
-const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,0,0,.3] : [.2,.3,0,.2,0,0,0,.3,40]);
+const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.7,.8,.5,.7,.3,.5,.3,.3] : [.7,.8,.5,.7,.3,.5,.3,.3,40]);
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
 const isCustom = (k,id) => !!CUSTOM[k+':'+id];
 function setAxis(w, i, v){
@@ -769,7 +774,27 @@ const RC = {cx:220, cy:190, k:118};
 const UV = Array.from({length:ECO+1}, (_,i) => [Math.cos(-Math.PI/2+i*2*Math.PI/(ECO+1)), Math.sin(-Math.PI/2+i*2*Math.PI/(ECO+1))]);
 let dragI = -1;
 function radarPt(i, v){ return [RC.cx + UV[i][0]*v*RC.k, RC.cy + UV[i][1]*v*RC.k]; }
+function renderPresets(){
+  const box = $('#wpresets');
+  if(!box || box.dataset.done || !Object.keys(PRESETS).length) return;
+  box.dataset.done = 1;
+  const show = name => { $('#presetdesc').textContent = PRESETS[name].desc; };
+  Object.entries(PRESETS).forEach(([name, p]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn tert'; b.textContent = name; b.title = p.desc;
+    b.addEventListener('mouseenter', () => show(name));
+    b.addEventListener('focus', () => show(name));
+    b.addEventListener('click', () => {
+      const w = getW(EDIT.k, EDIT.id).slice();
+      p.weights.forEach((v, i) => w[i] = v);
+      show(name);
+      applyW(w);
+    });
+    box.appendChild(b);
+  });
+}
 function renderEditor(light){
+  renderPresets();
   const {k,id} = EDIT, w = getW(k,id), d = defW(k,id), svg = $('#radar');
   const poly = vals => vals.slice(0,ECO+1).map((v,i) => radarPt(i,v).join(',')).join(' ');
   let s = '';
@@ -1392,6 +1417,7 @@ $('#onbgo').onclick = () => {
     if(!st.scores_key) $('#onbkey').hidden = false;
     AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
+    PRESETS = st.presets || {};
     COSTK = st.constants; fillConstants();
     syncLadder();
     const dp = (st.hermes.providers || []).filter(k => (PINFO[k] || {}).ready); if(dp.length) setProviders(dp);
