@@ -49,6 +49,13 @@ AUX_SPECS = {
     'moa_aggregator': [0.5, 0.2, 0.2, 0.1, 0.75, 50, 56],
 }
 
+PRESETS = {
+    'coding': {'weights': [0.8, 0.3, 1, 0.6, 0.1, 0.3, 0, 0.35], 'desc': 'Code first: coding leads, reasoning and agents support; price is secondary.'},
+    'writer': {'weights': [0.5, 1, 0, 0.2, 0.2, 0.5, 1, 0.3], 'desc': 'Prose first: human preference and writing domains lead; light reasoning support.'},
+    'researcher': {'weights': [1, 0.4, 0.3, 0.8, 0.3, 0.9, 0.7, 0.25], 'desc': 'Deep work: reasoning and long context lead, agents/search and domains support.'},
+    'assistant': {'weights': [0.6, 0.8, 0.3, 0.5, 0.3, 0.4, 0.3, 0.5], 'desc': 'Everyday help: balanced axes with economy up — cheap wins ties.'},
+    'default': {'weights': [0.7, 0.8, 0.5, 0.7, 0.3, 0.5, 0.3, 0.3], 'desc': 'Kind-of coordinator: balanced quality, no axis dominates — the reference profile.'},
+}
 
 def legacy_w(w, vis):
     """[s, p, a, eco] -> [reasoning, preference, coding, agents, vision, long context, domains, eco]; vision replaces reasoning for the vision slot."""
@@ -250,12 +257,17 @@ class Engine:
         for n in names:
             if n not in self.PW: self.PW[n] = list(self.PW['default'])
 
+    @staticmethod
+    def _rescale(w):
+        m = max(w[:NQ], default=0)
+        return [x/m for x in w[:NQ]] + list(w[NQ:]) if m > 0 else list(w)
+
     def def_w(self, k, id):
         if k == 'p':
             s, p, a, al = self.PW[id]; q = s+p+a
-            return legacy_w([s/q*al, p/q*al, a/q*al, 1-al], False)
+            return self._rescale(legacy_w([s/q, p/q, a/q, 1-al], False))
         sp = self.spec_of(id)
-        return legacy_w(sp, id == 'vision') + [sp[6]]
+        return self._rescale(legacy_w(sp, id == 'vision')) + [sp[6]]
 
     def config_to_custom(self, cfg):
         if not isinstance(cfg, dict): raise ValueError('config: JSON object expected')
