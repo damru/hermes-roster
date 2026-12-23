@@ -105,7 +105,7 @@ Rules
 
 ### 5.5 Menus and multi-selects
 
-- Anchored to their trigger, `--surface`, 1px `--line-strong`, 2px radius, 6px padding, elevation shadow.
+- Anchored to their trigger, `--surface`, 1px `--line-strong`, 2px radius, 6px padding, elevation shadow. Groups inside a menu open with a non-selectable small-caps heading centred on its own 1px `--line` rule (label riding the separator line) — never by suffixes in the labels.
 - Entries keep their labels, 13.5px, hover `--soft`. A checkbox list is preferred over a native multi-select when the list is short and the choice is a set, with an `all` / `none` shortcut in the list header.
 
 ### 5.6 Help

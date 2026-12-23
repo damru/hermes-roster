@@ -58,6 +58,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .msel .menu{position:absolute;z-index:8;left:0;top:calc(100% + 4px);min-width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px}
 .msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--ink);margin:0;cursor:pointer}
 .msel .menu label:hover{background:var(--soft)}
+.cpdiv{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px;cursor:default}
+.cpdiv::before,.cpdiv::after{content:'';flex:1;border-top:1px solid var(--line)}
 .controls .btn:hover{background:var(--on-bg-soft)}
 .controls details.msel,details.msel{padding:0;border:0}
 .panel .msel summary{background:var(--soft);color:var(--ink);border-color:var(--line-strong);min-width:180px}
@@ -202,7 +204,7 @@ tr.clickable{cursor:pointer}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
 #wpresets{white-space:normal}
-#wpresets .btn{margin:0 1px;vertical-align:baseline}
+#wpresets .btn{margin:3px 4px;vertical-align:baseline}
 #wpresets .btn{padding:2px 9px;font-size:11px;text-transform:capitalize;border-radius:999px;border-color:var(--line-strong);background:var(--surface)}
 .wresets{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px;display:flex;gap:6px}
 .wresets .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
@@ -1253,9 +1255,12 @@ $('#wrevert').onclick = () => {
 };
 let CPT = new Set();
 function renderCopyTargets(){
-  const src = EDIT.k + ':' + EDIT.id, all = profs().map(p => 'p:' + p).concat(AUXL.map(a => 'a:' + a)).filter(k => k !== src);
+  const src = EDIT.k + ':' + EDIT.id;
+  const profList = profs().map(p => 'p:' + p).filter(k => k !== src), auxList = AUXL.map(a => 'a:' + a).filter(k => k !== src), all = profList.concat(auxList);
   CPT = new Set([...CPT].filter(k => all.includes(k)));
-  const rows = all.map(k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2) + (k[0] === 'a' ? ' (aux)' : '')); return l; });
+  const row = k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2)); return l; };
+  const divider = t => { const d = document.createElement('div'); d.className = 'cpdiv'; d.textContent = t; return d; };
+  const rows = [...(profList.length ? [divider('Profiles'), ...profList.map(row)] : []), ...(auxList.length ? [divider('Auxiliary'), ...auxList.map(row)] : [])];
   const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy weights here';
   go.onclick = () => {
     const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
