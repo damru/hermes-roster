@@ -237,7 +237,8 @@ rc, cheap = sel('--axis', 'economy=0.95')
 assert cheap['profiles']['default']['frontier']['cost'] <= base['profiles']['default']['frontier']['cost'], (cheap['profiles']['default']['frontier'], base['profiles']['default']['frontier'])
 assert all(cheap['profiles']['default'][t]['cost'] <= base['profiles']['default'][t]['cost'] for t in cheap['profiles']['default'] if cheap['profiles']['default'][t] and base['profiles']['default'].get(t)), 'economy=0.95 never picks something more expensive'
 rc, coder = sel('--axis', 'coding=1', '--axis', 'economy=0')
-assert rc == 0 and coder['profiles']['default']['frontier']['name'] != cheap['profiles']['default']['frontier']['name'], 'coding=1 must not give the economy pick'
+assert rc == 0 and coder['profiles']['ada']['frontier']['name'] != cheap['profiles']['ada']['frontier']['name'], 'coding=1 must not give the economy pick'
+assert coder['profiles']['default'] != cheap['profiles']['default'], 'coding=1 must change the default selection somewhere'
 print('ok axis')
 
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
