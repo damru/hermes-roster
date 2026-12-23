@@ -67,6 +67,8 @@ Rules
 
 ## 4. Layout and breakpoints
 
+- At ≥1260px the weights panel is docked permanently (the body reserves 412px on the right) and the Profile card's *Edit weights* button is hidden there — it exists only for the overlay/sheet modes below 1260px. An icon-only refresh button rides the Profile title line (rediscover profiles from disk without reloading — no text label next to the title); the selector sits in the card's action row with the profile description (same `.wsub` quote box as the weights panel) directly under it, and the chart's axes are explained in its legend paragraph, not in a title helper. *Edit weights* hides whenever the panel is open (`body.wopen`), docked or sheet — it exists only to open a closed panel.
+
 - 1260px and up: side panel visible, content keeps its column.
 - 760px and below: single column; the editor panels stack.
 - 560px and below: the top control bar goes icon-only (see 5.1).
@@ -105,12 +107,12 @@ Rules
 
 ### 5.5 Menus and multi-selects
 
-- Anchored to their trigger, `--surface`, 1px `--line-strong`, 2px radius, 6px padding, elevation shadow.
+- Anchored to their trigger, `--surface`, 1px `--line-strong`, 2px radius, 6px padding, elevation shadow. Groups inside a menu open with a non-selectable small-caps heading centred on its own 1px `--line` rule (label riding the separator line) — never by suffixes in the labels.
 - Entries keep their labels, 13.5px, hover `--soft`. A checkbox list is preferred over a native multi-select when the list is short and the choice is a set, with an `all` / `none` shortcut in the list header.
 
 ### 5.6 Help
 
-- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph, `cursor: pointer`. The text lives in `data-tip` and shows only when the user asks for it: a click (or Enter/Space once focused) opens it, a second click, a click elsewhere or Escape closes it. It never appears on its own — a dialog that focuses the `?` when it opens must not display the text.
+- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph, `cursor: pointer`. The text lives in `data-tip`; the bubble shows on hover or keyboard focus (`:focus-visible`) — never on plain programmatic focus, so a dialog focusing the `?` when it opens stays clean. One shared mechanism for every helper on the page (preset buttons included): the bubble is `position: fixed`, placed from the trigger's rect by `placeTip` and clamped to the viewport, so it is never clipped by a scrolling ancestor (the weights panel scrolls). Clicking a `?` inside a `<label>` is swallowed (`preventDefault`) so the label's control does not toggle.
 - Tooltips use the `--tip-*` trio, max 280px wide, 13px, sentence case, no uppercase.
 - A destructive or irreversible action states its consequence in the button label or the confirmation, not only in a tooltip.
 
@@ -119,6 +121,9 @@ Rules
 - **Status line**: one line, monospace, 11.5px, `--muted`, ellipsis on overflow, the full text in `title`. Error state: `--free`.
 - **Chip**: 11px uppercase, `--soft` by default; `good`, `free`, `warn`, `accent` variants take their tinted pair.
 - **Table**: header 11px uppercase `--muted`, cells 13.5px, 1px `--line` row separators, numbers in mono. No zebra stripes, no vertical rules.
+- **Incumbent cards** (`.inc`): the graph's selected-point treatment — 2px `--mark` border, `--mark` tinted 10% fill — so a card and its circled scatter point read as the same object.
+- **Preset buttons**: small pill `btn` (999px radius, `capitalize`, 11px) with a sprite icon per preset (`i-code`, `i-writer`, `i-search`, `i-chat`, `i-compass`, `i-tag`); the description rides in a floating tip bubble (`data-tip`, tip tokens) on hover/focus — never a paragraph under the row; the pills continue the panel's lead paragraph inline (no separate block, no card) — presets are a shortcut inside the instructions, not a section of their own; icon-only at ≤560px like the header controls.
+- **Metadata lines** (`.ml`): stacked mono lines under a model name — one per fact (Profile Q, score, price) — each led by a 5px square in `color-mix(in srgb, var(--mc) 55%, transparent)`: `--accent` for Q, `--warn` for score/fallback, `--good` for price. The tick is the only marker: no label beyond the value's own name, no separator rules between lines.
 - **Toast**: transient, top layer, `--tip-bg` / `--tip-fg`, `--free` border for an error, dismisses itself after 8 s and on a click (or Escape when focused): a message the user can drop without waiting.
 
 ## 6. States and interaction

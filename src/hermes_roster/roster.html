@@ -58,6 +58,8 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .msel .menu{position:absolute;z-index:8;left:0;top:calc(100% + 4px);min-width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px}
 .msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--ink);margin:0;cursor:pointer}
 .msel .menu label:hover{background:var(--soft)}
+.cpdiv{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px;cursor:default}
+.cpdiv::before,.cpdiv::after{content:'';flex:1;border-top:1px solid var(--line)}
 .controls .btn:hover{background:var(--on-bg-soft)}
 .controls details.msel,details.msel{padding:0;border:0}
 .panel .msel summary{background:var(--soft);color:var(--ink);border-color:var(--line-strong);min-width:180px}
@@ -99,7 +101,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .pbar select{min-width:160px}
 .pbar .muted{font-size:13px}
 .pinc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
-.pinc .inc{background:var(--soft);border:1px solid var(--line);border-radius:2px;padding:6px 10px;min-width:0;font-size:12.5px}
+.pinc .inc{background:color-mix(in srgb,var(--mark) 10%,var(--surface));border:2px solid var(--mark);border-radius:2px;padding:6px 10px;min-width:0;font-size:12.5px}
 .pinc .inc .al{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pinc .inc.tot{margin-left:auto;text-align:right}
 .pinc .inc.tot b{font-family:var(--head);font-weight:300;font-size:20px;color:var(--head-ink)}
@@ -126,13 +128,15 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .modal-row{display:flex;gap:8px;justify-content:flex-end}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:pointer;position:relative;background:var(--soft);font-weight:500}
-.help::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
-.help[aria-expanded="true"]::after{display:block}
+.help::after,#wpresets .btn::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:40;display:none;white-space:normal;text-align:left}
+.help:hover::after,.help:focus-visible::after,#wpresets .btn:hover::after,#wpresets .btn:focus-visible::after{display:block}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13.5px}
 th{font-weight:500;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
 #wres th{white-space:normal}
+.ml{display:flex;align-items:center;gap:5px}
+.ml::before{content:'';width:5px;height:5px;border-radius:1px;background:color-mix(in srgb,var(--mc,var(--line-strong)) 55%,transparent);flex:0 0 auto}
 tr.sel td{background:var(--mint)}
 tr.clickable{cursor:pointer}
 .chip{display:inline-block;padding:2px 8px;border-radius:2px;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;background:var(--soft);white-space:nowrap}
@@ -164,7 +168,8 @@ tr.clickable{cursor:pointer}
 :not(html):not(body)::-webkit-scrollbar-thumb{background:var(--line-strong);border:2px solid var(--soft);border-radius:2px}
 :not(html):not(body)::-webkit-scrollbar-thumb:hover{background:var(--accent)}
 @supports (-moz-appearance:none){:not(html){scrollbar-width:thin;scrollbar-color:var(--line-strong) var(--soft)}}
-@media (min-width:1260px){body{padding-right:412px}}
+body.wopen #pedit{display:none}
+@media (min-width:1260px){body{padding-right:412px}#pedit{display:none}}
 @media (max-width:1259px){
   #p-weights{display:none;inset:auto 0 0 0;right:0;top:auto;width:100%;max-height:88vh;border-radius:4px 4px 0 0;z-index:41}
   #p-weights.open{display:block}
@@ -199,6 +204,9 @@ tr.clickable{cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diff .bd.old{background:rgba(255,120,120,.18);color:#ffb3b3;text-decoration-color:rgba(255,179,179,.5)}:root:not([data-theme="light"]) .diff .bd.new{background:rgba(70,200,130,.2);color:#8ee8b8}}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
+#wpresets{white-space:normal}
+#wpresets .btn{margin:3px 4px;vertical-align:baseline}
+#wpresets .btn{padding:2px 9px;font-size:11px;text-transform:capitalize;border-radius:999px;border-color:var(--line-strong);background:var(--surface)}
 .wresets{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px;display:flex;gap:6px}
 .wresets .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
 .wresets .btn:disabled{opacity:.4}
@@ -268,6 +276,9 @@ dialog h2{margin:0}
 .onb input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .onb .btn.tert{color:var(--ink)}
 @media (max-width:560px){
+  #wpresets .bt{display:none}
+  #wpresets .btn{padding:6px 8px}
+  #wpresets .ic{margin-right:0}
   .controls .ctl > .btn .bt{display:none}
   .controls .ctl > .btn{padding:10px 12px}
   .controls .ctl > .btn .ic{margin-right:0}
@@ -334,6 +345,12 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5"/></symbol>
 <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.4 2"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5 M16 7l5 5-5 5"/></symbol>
+<symbol id="i-writer" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z M14.5 6.5l3 3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 3h14v11H11l-6 4v-4H5z"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.3"/></symbol>
 </defs></svg>
   <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
   <polygon points="60.0,44.0 71.3,48.7 76.0,60.0 71.3,71.3 60.0,76.0 48.7,71.3 44.0,60.0 48.7,48.7" fill="none" stroke="#f2f2f2" stroke-opacity="0.35" stroke-width="1.6"/>
@@ -389,7 +406,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Eight independent weights, each from 0 to 1: seven quality axes (reasoning, human preference, coding, agents, vision, long context, domains) weight the quality Q, and “economy” sets α = 1 − economy, the share of quality in the score S. So economy = 0 ranks on quality alone and economy = 1 on price alone. Moving one weight never moves the others. Only the ratios between quality axes matter — raising them all together changes nothing. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
-    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
+    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables. Presets: <span id="wpresets" role="group" aria-label="Weight presets"></span></p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -426,10 +443,11 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   </section>
 
   <section class="panel" id="p-map">
-    <div class="ph"><h2>Profile</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
-    <div class="pbar"><select id="psel" aria-label="Profile"></select><button class="btn" id="pedit" type="button">Edit weights</button><span class="muted" id="pdesc"></span></div>
+    <div class="ph"><h2>Profile</h2><button class="btn tert" id="pref" type="button" title="Refresh profiles from disk" aria-label="Refresh profiles from disk"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button></div>
+    <div class="pbar"><select id="psel" aria-label="Profile"></select><button class="btn" id="pedit" type="button">Edit weights</button></div>
+    <p class="wsub" id="pdesc"></p>
     <div class="pinc" id="pinc"></div>
-    <p class="lead">Each point is a model from the catalog. The bands are the aliases. The incumbents of the chosen profile are circled, with their alias.</p>
+    <p class="lead">Each point is a model from the catalog. The bands are the aliases. The incumbents of the chosen profile are circled, with their alias. Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale.</p>
     <div style="display:flex;gap:6px;margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="btn" id="zin" type="button" aria-label="Zoom in">+</button><button class="btn" id="zout" type="button" aria-label="Zoom out">−</button><button class="btn" id="zreset" type="button">Reset zoom</button><span class="muted" style="font-size:12.5px">Ctrl + wheel to zoom, drag to pan, double-click to reset</span></div>
     <div id="scatter"><div class="tip" id="tip"></div></div>
     <div class="legend" id="mapleg"></div>
@@ -640,7 +658,7 @@ function aliasChanged(){ syncLadder(); staticDone = false; fillSelects(); render
 const SEPS = ['0','2','3.5','5'];
 const KNOWN = () => CALIBRATED;
 const KDESC = {ada:'dev / infra',dewey:'classification',domo:'home automation / tools',hopper:'quality / tests',jan:'search',dieter:'UI/UX, design and visuals',default:'main chat'};
-let HP = [];
+let HP = [], PRESETS = {};
 const profs = () => HP.length ? HP.map(p => p.name) : KNOWN();
 const pdesc = p => (HP.find(x => x.name === p) || {}).description || KDESC[p] || '';
 const cut = (t, n) => t.length > n ? t.slice(0, n-1) + '…' : t;
@@ -662,10 +680,14 @@ let AUXL = DEFAULT_AUX.slice();
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fx = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const costPair = (pin, pout) => '$' + fx(pin, 2) + ' / $' + fx(pout, 2);
+const ml = (c, t) => `<span class="ml" style="--mc:var(--${c})">${t}</span>`;
+const metaLines = (z, opt = {}) => ml('accent', (opt.qLabel || 'Q') + ' ' + fx(z.q, 1)) + (opt.score ? ml('warn', 'score ' + fx(z.m.score, 1)) : '') + ml('good', costPair(z.m.pin, z.m.pout)) + (opt.fb || '');
+const modelCell = (z, opt) => !z ? '–' : `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">${metaLines(z, opt)}</div>`;
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
-const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,0,0,.3] : [.2,.3,0,.2,0,0,0,.3,40]);
+const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [1,1,.2,.3,.2,.3,.1,.3] : [1,1,.2,.3,.2,.3,.1,.3,40]);
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
 const isCustom = (k,id) => !!CUSTOM[k+':'+id];
 function setAxis(w, i, v){
@@ -745,6 +767,14 @@ function renderControls(){
     renderControls.bound = true; fillSelects();
     sel.onchange = () => { PR = sel.value; EDIT = {k:'p', id:PR}; renderAll(); };
     $('#pedit').onclick = () => { EDIT = {k:'p', id:PR}; renderAll(); wOpen(true); };
+$('#pref').onclick = async () => {
+  try {
+    const st = await api('GET', '/api/state');
+    if(st.hermes && st.hermes.profiles.length) HP = st.hermes.profiles;
+    fillSelects(); renderAll();
+    cfgMsg('Profiles refreshed from disk (' + profs().length + ').');
+  } catch(e) { cfgMsg('Refresh refused: ' + e.message, true); }
+};
     $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
     $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
   }
@@ -756,14 +786,32 @@ function renderProfile(){
   const res = profRes(PR);
   const tin = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pin : 0), 0), tout = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pout : 0), 0);
   $('#pdesc').textContent = pdesc(PR);
-  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${fx(x.m.pin,2)} / ${fx(x.m.pout,2)} $</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${fx(tin,2)} / ${fx(tout,2)} $</b><div class="muted">in / out, per million tokens</div></div>`;
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${costPair(x.m.pin, x.m.pout)}</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${costPair(tin, tout)}</b><div class="muted">in / out, per million tokens</div></div>`;
 }
 
 const RC = {cx:220, cy:190, k:118};
 const UV = Array.from({length:ECO+1}, (_,i) => [Math.cos(-Math.PI/2+i*2*Math.PI/(ECO+1)), Math.sin(-Math.PI/2+i*2*Math.PI/(ECO+1))]);
 let dragI = -1;
 function radarPt(i, v){ return [RC.cx + UV[i][0]*v*RC.k, RC.cy + UV[i][1]*v*RC.k]; }
+function renderPresets(){
+  const box = $('#wpresets');
+  if(!box || box.dataset.done || !Object.keys(PRESETS).length) return;
+  box.dataset.done = 1;
+  const PICON = {coding: 'i-code', writer: 'i-writer', researcher: 'i-search', assistant: 'i-chat', default: 'i-compass', intern: 'i-tag'};
+  Object.entries(PRESETS).forEach(([name, p]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.dataset.tip = p.desc; b.setAttribute('aria-label', `${name}: ${p.desc}`);
+    b.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${PICON[name]}"/></svg><span class="bt">${name}</span>`;
+    b.addEventListener('click', () => {
+      const w = getW(EDIT.k, EDIT.id).slice();
+      p.weights.forEach((v, i) => w[i] = v);
+      applyW(w);
+    });
+    box.appendChild(b);
+  });
+}
 function renderEditor(light){
+  renderPresets();
   const {k,id} = EDIT, w = getW(k,id), d = defW(k,id), svg = $('#radar');
   const poly = vals => vals.slice(0,ECO+1).map((v,i) => radarPt(i,v).join(',')).join(' ');
   let s = '';
@@ -798,13 +846,13 @@ function renderEditor(light){
     const a = SNAP.edit.default, b = profRes(id);
     h = '<tr><th>Alias</th><th>Default</th><th>With these weights</th></tr>' + ORDER.map(t => {
       const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
-      const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)}<br>Score ${fx(z.m.score,1)}<br>${fx(z.m.pin,2)} / ${fx(z.m.pout,2)} $</div>` : '–';
+      const c = z => modelCell(z);
       return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
     $('#wsub').textContent = pdesc(id) || '';
   $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
-    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)}<br>Score ${fx(z.m.score,1)}<br>${fx(z.m.pin,2)} / ${fx(z.m.pout,2)} $${z.fb || (z.twins || []).length ? '<br>fallback '+fbText(z) : ''}</div>` : '–';
+    const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
     h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
@@ -918,7 +966,7 @@ function drawScatter(){
   const tip = $('#tip'); el.innerHTML = s; el.appendChild(tip); bindZoom(el, W, H, m);
   el.querySelectorAll('[data-i]').forEach(n => {
     n.addEventListener('mousemove', e => { const d = ms[+n.dataset.i]; const r = el.getBoundingClientRect();
-      tip.innerHTML = `<b>${esc(d.name)}</b>${d.free?' (free)':''}<br>score ${fx(d.score,1)} · alias ${esc(d.tier)}<br>input ${fx(d.pin)} / output ${fx(d.pout)} $<br>effective cost ${fx(d.ceff,3)} $<br>Profile Q ${esc(PR)}: ${fx(SNAP.qpr[+n.dataset.i],1)}`;
+      tip.innerHTML = `<b>${esc(d.name)}</b>${d.free?' (free)':''}<br>score ${fx(d.score,1)} · alias ${esc(d.tier)}<br>input ${costPair(d.pin, d.pout)}<br>effective cost ${fx(d.ceff,3)} $<br>Profile Q ${esc(PR)}: ${fx(SNAP.qpr[+n.dataset.i],1)}`;
       tip.style.display='block'; let tx = e.clientX-r.left+12; if(tx>r.width-200) tx = e.clientX-r.left-210; tip.style.left=tx+'px'; tip.style.top=(e.clientY-r.top+12)+'px'; });
     n.addEventListener('mouseleave', ()=>{tip.style.display='none';});
   });
@@ -976,7 +1024,7 @@ function renderMatrix(){
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
-      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>Profile Q ${fx(x.q,1)}<br>score ${fx(x.m.score,1)}<br>${fx(x.m.pin,2)} / ${fx(x.m.pout,2)} $ in / out</small></td>`;
+      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>${metaLines(x, {qLabel: 'Profile Q', score: true})}</small></td>`;
     });
     h += '</tr>';
   });
@@ -986,12 +1034,12 @@ function renderMatrix(){
 
 function renderAux(){
   const mx = 20;
-  let h = '<tr><th>Slot</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Eff. cost</th><th>Fallback</th><th></th></tr>';
+  let h = '<tr><th>Slot</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Costs in/out</th><th>Fallback</th><th></th></tr>';
   AUXL.slice().sort((a,b) => a.localeCompare(b)).forEach(k => {
     const t = auxRes(k), w = getW('a',k), lam = lamA(k);
     h += `<tr class="clickable ${EDIT.k==='a' && EDIT.id===k ? 'sel' : ''}" data-a="${k}"><td><b>${esc(k)}</b>${isCustom('a',k) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
       <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
-      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? fx(t.co,2)+' $' : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
@@ -1217,9 +1265,12 @@ $('#wrevert').onclick = () => {
 };
 let CPT = new Set();
 function renderCopyTargets(){
-  const src = EDIT.k + ':' + EDIT.id, all = profs().map(p => 'p:' + p).concat(AUXL.map(a => 'a:' + a)).filter(k => k !== src);
+  const src = EDIT.k + ':' + EDIT.id;
+  const profList = profs().map(p => 'p:' + p).filter(k => k !== src), auxList = AUXL.map(a => 'a:' + a).filter(k => k !== src), all = profList.concat(auxList);
   CPT = new Set([...CPT].filter(k => all.includes(k)));
-  const rows = all.map(k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2) + (k[0] === 'a' ? ' (aux)' : '')); return l; });
+  const row = k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2)); return l; };
+  const divider = t => { const d = document.createElement('div'); d.className = 'cpdiv'; d.textContent = t; return d; };
+  const rows = [...(profList.length ? [divider('Profiles'), ...profList.map(row)] : []), ...(auxList.length ? [divider('Auxiliary'), ...auxList.map(row)] : [])];
   const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy weights here';
   go.onclick = () => {
     const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
@@ -1237,27 +1288,17 @@ document.addEventListener('click', e => { if(!moreBox.contains(e.target)) moreSe
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && moreBox.classList.contains('open')){ moreSet(false); $('#moretog').focus(); } });
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
 document.querySelectorAll('.help').forEach(h => { if(!h.getAttribute('aria-label')) h.setAttribute('aria-label', h.dataset.tip || 'Help'); });
-const closeTips = except => document.querySelectorAll('.help[aria-expanded="true"]').forEach(h => { if(h !== except) h.setAttribute('aria-expanded', 'false'); });
-const toggleTip = h => { const open = h.getAttribute('aria-expanded') === 'true'; closeTips(h); h.setAttribute('aria-expanded', open ? 'false' : 'true'); if(!open) placeTip(h); };
-document.addEventListener('click', e => {
-  const h = e.target.closest && e.target.closest('.help');
-  if(h) e.preventDefault();
-  closeTips(h);
-  if(h) toggleTip(h); else if(e.target.closest) closeTips(null);
-});
-document.addEventListener('keydown', e => {
-  const h = document.activeElement && document.activeElement.closest && document.activeElement.closest('.help');
-  if(h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleTip(h); }
-  else if(e.key === 'Escape') closeTips(null);
-});
-function placeTip(h){
-  if(!h) return;
-  const r = h.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
-  h.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
-  h.style.setProperty('--ty', (r.bottom + 6) + 'px');
+function placeTip(el){
+  if(!el || !el.dataset.tip) return;
+  const r = el.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
+  el.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
+  el.style.setProperty('--ty', (r.bottom + 6) + 'px');
 }
+document.addEventListener('mouseover', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if(h) placeTip(h); });
+document.addEventListener('focusin', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if(h) placeTip(h); });
+document.addEventListener('click', e => { if(e.target.closest && e.target.closest('.help')) e.preventDefault(); });
 const wp = $('#p-weights'), wsc = $('#wscrim');
-const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); };
+const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); document.body.classList.toggle('wopen', o); };
 $('#wclose').onclick = () => wOpen(false); wsc.onclick = () => wOpen(false);
 document.addEventListener('keydown', e => { if(e.key === 'Escape') wOpen(false); });
 const narrow = () => matchMedia('(max-width:1259px)').matches;
@@ -1386,6 +1427,7 @@ $('#onbgo').onclick = () => {
     if(!st.scores_key) $('#onbkey').hidden = false;
     AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
     if(st.hermes.profiles.length) HP = st.hermes.profiles;
+    PRESETS = st.presets || {};
     COSTK = st.constants; fillConstants();
     syncLadder();
     const dp = (st.hermes.providers || []).filter(k => (PINFO[k] || {}).ready); if(dp.length) setProviders(dp);

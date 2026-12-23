@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'src'))
 from hermes_roster import store
 import support
 support.use_fixture_data()
+from hermes_roster import engine as E
 from hermes_roster.engine import DEFAULT_AUX, Engine
 
 eng = Engine(store.merged_data(['nous', 'openrouter']))
@@ -50,6 +51,17 @@ assert custom['p:default'] == ind, custom
 for bad in ([0, 0, 0, 0, 0, 0, 0, 0.3], [1.5, 0, 0, 0, 0, 0, 0, 0.3], [0.5, 0, 0, 0, 0, 0, 0, 0.96]):
     try: e4.config_to_custom({'version': 2, 'profiles': {'default': {'weights': bad}}}); raise AssertionError(bad)
     except ValueError: pass
+assert list(E.PRESETS) == ['default', 'assistant', 'coding', 'intern', 'researcher', 'writer']
+for name, p in E.PRESETS.items():
+    w = p['weights']
+    assert len(w) == 8 and all(0 <= x <= 1 for x in w) and sum(w[:E.NQ]) > 0 and w[E.ECO] <= 0.95 and p['desc'], (name, p)
+assert e4.def_w('p', 'default') == E.PRESETS['default']['weights']
+for pid, spec in E.PROFILE_SPECS.items():
+    if pid == 'default': continue
+    dw = e4.def_w('p', pid)
+    assert abs(max(dw[:E.NQ]) - 1) < 1e-9 and abs(dw[E.ECO] - (1 - spec[3])) < 1e-9, (pid, dw)
+dw_old = [0.6/0.9*0.7, 0.1/0.9*0.7, 0, 0.2/0.9*0.7, 0, 0, 0]
+assert all(abs(E.Engine.qtask(m, dw_old) - E.Engine.qtask(m, e4.def_w('p', 'ada')[:E.NQ])) < 1e-9 for m in e4.M if any(m.get(f) is not None for f in E.QF))
 bndcfg = dict(opencfg, aliases={**opencfg['aliases'], 'budget': {'floor': 0, 'max_cost': 2}, 'capped': {'floor': 0, 'sat': 54}})
 rb = Engine(d).run_selection(bndcfg)['profiles']['default']
 assert rb['budget']['cost'] <= 2, rb['budget']
