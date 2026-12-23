@@ -60,6 +60,7 @@ def axis_overrides(pairs):
         try: val = float(v)
         except ValueError: raise ValueError(f'--axis {k.strip()}: {v.strip()!r} is not a number')
         if val < 0: raise ValueError(f'--axis {k.strip()}: a weight cannot be negative')
+        if val > 1: raise ValueError(f'--axis {k.strip()}: a weight is at most 1')
         out[AXES[name]] = val
     return out
 

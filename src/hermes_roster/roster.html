@@ -385,7 +385,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 
   <div id="wscrim"></div>
   <section class="panel" id="p-weights" role="dialog" aria-label="Weights">
-    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Eight weights summing to 1: seven quality axes (reasoning, human preference, coding, agents, vision, long context, domains) weight the quality Q, and the “economy” weight sets α = 1 − economy, the share of quality in the score S. So economy = 0 ranks on quality alone and economy = 1 on price alone. Drag a radar point or use the sliders: the other axes share the remainder. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
+    <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Eight independent weights, each from 0 to 1: seven quality axes (reasoning, human preference, coding, agents, vision, long context, domains) weight the quality Q, and “economy” sets α = 1 − economy, the share of quality in the score S. So economy = 0 ranks on quality alone and economy = 1 on price alone. Moving one weight never moves the others. Only the ratios between quality axes matter — raising them all together changes nothing. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
     <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
@@ -668,10 +668,9 @@ const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.2,.3,0,.2,0,
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
 const isCustom = (k,id) => !!CUSTOM[k+':'+id];
 function setAxis(w, i, v){
-  const cap = i === ECO ? 0.95 : 0.97; v = Math.max(0, Math.min(cap, v));
-  const others = Array.from({length:ECO+1}, (_,j) => j).filter(j => j !== i), sum = others.reduce((n,j) => n+w[j], 0), out = w.slice();
-  out[i] = v; const rest = 1-v;
-  if(sum < 1e-9) others.forEach(j => out[j] = rest/ECO); else others.forEach(j => out[j] = w[j]/sum*rest);
+  const cap = i === ECO ? 0.95 : 1;
+  const out = w.slice();
+  out[i] = Math.max(0, Math.min(cap, v));
   return out;
 }
 const differs = (a,b) => a.some((x,i) => Math.abs(x-b[i]) > 0.0005);
@@ -772,7 +771,7 @@ function renderEditor(light){
   const lp = UV.map(u => [RC.cx+u[0]*(RC.k*0.85+14), RC.cy+u[1]*(RC.k*0.85+14)+(u[1] > 0.3 ? 8 : u[1] < -0.3 ? -2 : 4), Math.abs(u[0]) < 0.3 ? 'middle' : u[0] > 0 ? 'start' : 'end']);
   AXN.forEach((n,i) => { s += `<text x="${lp[i][0]}" y="${lp[i][1]}" text-anchor="${lp[i][2]}" style="font-weight:600">${n}</text><text x="${lp[i][0]}" y="${lp[i][1]+14}" text-anchor="${lp[i][2]}" style="font-size:11px;fill:var(--muted);font-family:var(--mono)">${fx(w[i],2)}</text>`; });
   s += `<polygon class="def" points="${poly(d)}"/><polygon class="cur" points="${poly(w)}"/>`;
-  w.slice(0,ECO+1).forEach((v,i) => { const p = radarPt(i,v); s += `<circle class="hd" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="9" tabindex="0" role="slider" aria-label="${AXF[i]}" aria-valuemin="0" aria-valuemax="0.95" aria-valuenow="${v.toFixed(2)}"/>`; });
+  w.slice(0,ECO+1).forEach((v,i) => { const p = radarPt(i,v); s += `<circle class="hd" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="9" tabindex="0" role="slider" aria-label="${AXF[i]}" aria-valuemin="0" aria-valuemax="${i === ECO ? 0.95 : 1}" aria-valuenow="${v.toFixed(2)}"/>`; });
   svg.innerHTML = s;
   svg.querySelectorAll('.hd').forEach(h => {
     h.addEventListener('pointerdown', e => { dragI = +h.dataset.i; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -786,7 +785,7 @@ function renderEditor(light){
     w.slice(0,ECO+1).forEach((v,i) => { const el = $('#sl'+i); if(el !== document.activeElement) el.value = Math.round(v*100); $('#slv'+i).textContent = fx(v,2); });
     if(k === 'a'){ const el = $('#slsat'); if(el !== document.activeElement) el.value = Math.round(w[SAT]); $('#slsatv').textContent = fx(w[SAT],0); }
   } else {
-  $('#sliders').innerHTML = AXF.map((n,i) => `<div class="sl"><label for="sl${i}">${n}</label><span class="mono" id="slv${i}">${fx(w[i],2)}</span><input id="sl${i}" type="range" min="0" max="${i === ECO ? 95 : 97}" step="1" value="${Math.round(w[i]*100)}"><p>${AXD[i]}</p></div>`).join('') + satHtml;
+  $('#sliders').innerHTML = AXF.map((n,i) => `<div class="sl"><label for="sl${i}">${n}</label><span class="mono" id="slv${i}">${fx(w[i],2)}</span><input id="sl${i}" type="range" min="0" max="${i === ECO ? 95 : 100}" step="1" value="${Math.round(w[i]*100)}"><p>${AXD[i]}</p></div>`).join('') + satHtml;
     if(k === 'a') $('#slsat').oninput = e => { const x = getW(k,id).slice(); x[SAT] = +e.target.value; applyW(x, SAT); };
     AXF.forEach((n,i) => { $('#sl'+i).oninput = e => applyW(setAxis(getW(k,id), i, +e.target.value/100), i); });
     sbox.dataset.key = skey;
