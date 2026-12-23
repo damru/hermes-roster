@@ -50,7 +50,7 @@ AUX_SPECS = {
 }
 
 PRESETS = {
-    'default': {'weights': [0.7, 0.8, 0.5, 0.7, 0.3, 0.5, 0.3, 0.3], 'desc': 'Kind-of coordinator: balanced quality, no axis dominates — the reference profile.'},
+    'default': {'weights': [1, 1, 0.2, 0.3, 0.2, 0.3, 0.1, 0.3], 'desc': 'Kind-of coordinator: balanced quality, no axis dominates — the reference profile.'},
     'assistant': {'weights': [0.6, 0.8, 0.3, 0.5, 0.3, 0.4, 0.3, 0.5], 'desc': 'Everyday help: balanced axes with economy up — cheap wins ties.'},
     'coding': {'weights': [0.8, 0.3, 1, 0.6, 0.1, 0.3, 0, 0.35], 'desc': 'Code first: coding leads, reasoning and agents support; price is secondary.'},
     'intern': {'weights': [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.95], 'desc': 'Cheapest possible: economy maxes out, quality axes flat — price decides, quality breaks ties.'},
@@ -265,6 +265,7 @@ class Engine:
 
     def def_w(self, k, id):
         if k == 'p':
+            if id == 'default': return list(PRESETS['default']['weights'])
             s, p, a, al = self.PW[id]; q = s+p+a
             return self._rescale(legacy_w([s/q, p/q, a/q, 1-al], False))
         sp = self.spec_of(id)

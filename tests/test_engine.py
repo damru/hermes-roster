@@ -55,7 +55,9 @@ assert list(E.PRESETS) == ['default', 'assistant', 'coding', 'intern', 'research
 for name, p in E.PRESETS.items():
     w = p['weights']
     assert len(w) == 8 and all(0 <= x <= 1 for x in w) and sum(w[:E.NQ]) > 0 and w[E.ECO] <= 0.95 and p['desc'], (name, p)
+assert e4.def_w('p', 'default') == E.PRESETS['default']['weights']
 for pid, spec in E.PROFILE_SPECS.items():
+    if pid == 'default': continue
     dw = e4.def_w('p', pid)
     assert abs(max(dw[:E.NQ]) - 1) < 1e-9 and abs(dw[E.ECO] - (1 - spec[3])) < 1e-9, (pid, dw)
 dw_old = [0.6/0.9*0.7, 0.1/0.9*0.7, 0, 0.2/0.9*0.7, 0, 0, 0]
