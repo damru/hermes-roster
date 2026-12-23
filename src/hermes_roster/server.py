@@ -1,5 +1,6 @@
 """Local HTTP API for roster: the Python engine computes, the page only displays (`roster serve`)."""
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -16,10 +17,23 @@ from . import store
 
 MAX_BODY = 1 << 20
 
-try:
-    APP_VERSION = pkg_version('hermes-roster')
-except PackageNotFoundError:
-    APP_VERSION = 'dev'
+def version_info(file=__file__):
+    """(label, url) for the footer: `vX.Y.Z` linking its GitHub release when running from an installed wheel (the module lives under site-packages), else the repo's short commit sha linking the commit, else ('dev', None)."""
+    here = Path(file).resolve()
+    if 'site-packages' in here.parts:
+        try: v = pkg_version('hermes-roster')
+        except PackageNotFoundError: return 'dev', None
+        return f'v{v}', f'https://github.com/damru/hermes-roster/releases/tag/v{v}'
+    for parent in here.parents:
+        if (parent / '.git').exists():
+            try: sha = subprocess.run(['git', '-C', str(parent), 'rev-parse', 'HEAD'], capture_output=True, text=True, timeout=5).stdout.strip()
+            except (OSError, subprocess.SubprocessError): sha = ''
+            if len(sha) >= 7: return sha[:7], f'https://github.com/damru/hermes-roster/commit/{sha}'
+            break
+    return 'dev', None
+
+
+APP_VERSION, APP_VERSION_URL = version_info()
 
 
 class ApiError(Exception):
@@ -120,7 +134,7 @@ class Api:
 
     def state(self):
         """What the page needs before any computation: providers, Hermes detection, saved weights, defaults, the cost constants of the economy formula and the autopilot settings."""
-        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name, 'version': APP_VERSION, 'refreshing': self.busy.locked(), 'scores_key': bool(self.scores_key_fn and self.scores_key_fn()),
+        return {'providers': list(PROVIDERS), 'hermes': self.hermes_info(), 'saved': self.saved(), 'applied': self.applied(), 'weights_file': self.weights_path.name, 'version': APP_VERSION, 'version_url': APP_VERSION_URL, 'refreshing': self.busy.locked(), 'scores_key': bool(self.scores_key_fn and self.scores_key_fn()),
                 'constants': {'cost_floor': COST_FLOOR, 'cost_ceil': COST_CEIL},
                 'provider_info': self.provider_info(),
                 'autopilot': self.autopilot(),
