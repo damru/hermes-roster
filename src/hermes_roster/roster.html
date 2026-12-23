@@ -201,8 +201,8 @@ tr.clickable{cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diff .bd.old{background:rgba(255,120,120,.18);color:#ffb3b3;text-decoration-color:rgba(255,179,179,.5)}:root:not([data-theme="light"]) .diff .bd.new{background:rgba(70,200,130,.2);color:#8ee8b8}}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
-#wpresetbox{border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px 10px;margin:0 0 10px}
-.plab{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+#wpresetbox{border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:2px 10px 8px;margin:0 0 10px}
+#wpresetbox legend{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 4px;background:var(--idle)}
 #wpresets{display:flex;gap:6px;flex-wrap:wrap}
 #wpresets .btn{padding:4px 10px;font-size:11.5px}
 .wresets{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px;display:flex;gap:6px}
@@ -405,7 +405,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
     <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
-    <div id="wpresetbox"><span class="plab">Weight presets</span><div id="wpresets" role="group" aria-label="Weight presets"></div></div>
+    <fieldset id="wpresetbox"><legend>Weight presets</legend><div id="wpresets" role="group" aria-label="Weight presets"></div></fieldset>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
