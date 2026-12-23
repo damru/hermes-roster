@@ -105,6 +105,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .pinc .inc .al{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pinc .inc.tot{margin-left:auto;text-align:right}
 .pinc .inc.tot b{font-family:var(--head);font-weight:300;font-size:20px;color:var(--head-ink)}
+.pinc .incmeta{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:3px;display:grid;gap:1px}
 .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:22px 22px 18px;margin-bottom:20px}
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wsub{font-size:13px;color:var(--ink);font-weight:400;margin:0 0 12px;padding:8px 12px;background:var(--soft);border-left:3px solid var(--head-ink)}
@@ -786,7 +787,7 @@ function renderProfile(){
   const res = profRes(PR);
   const tin = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pin : 0), 0), tout = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pout : 0), 0);
   $('#pdesc').textContent = pdesc(PR);
-  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${costPair(x.m.pin, x.m.pout)}</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${costPair(tin, tout)}</b><div class="muted">in / out, per million tokens</div></div>`;
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="incmeta">${metaLines(x, {score: true})}</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${costPair(tin, tout)}</b><div class="muted">in / out, per million tokens</div></div>`;
 }
 
 const RC = {cx:220, cy:190, k:118};
