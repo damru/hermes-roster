@@ -124,6 +124,8 @@ Rules
 - **Incumbent cards** (`.inc`): the graph's selected-point treatment — 2px `--mark` border, `--mark` tinted 10% fill — so a card and its circled scatter point read as the same object.
 - **Preset buttons**: small pill `btn` (999px radius, `capitalize`, 11px) with a sprite icon per preset (`i-code`, `i-writer`, `i-search`, `i-chat`, `i-compass`, `i-tag`); the description rides in a floating tip bubble (`data-tip`, tip tokens) on hover/focus — never a paragraph under the row; the pills continue the panel's lead paragraph inline (no separate block, no card) — presets are a shortcut inside the instructions, not a section of their own; icon-only at ≤560px like the header controls.
 - **Metadata lines** (`.ml`): stacked mono lines under a model name — one per fact (Profile Q, score, price) — each led by a 5px square in `color-mix(in srgb, var(--mc) 55%, transparent)`: `--accent` for Q, `--warn` for score/fallback, `--good` for price. The tick is the only marker: no label beyond the value's own name, no separator rules between lines.
+
+![Metadata lines in table cells: Profile Q, score and in/out price, one ticked line each](img/models.png)
 - **Toast**: transient, top layer, `--tip-bg` / `--tip-fg`, `--free` border for an error, dismisses itself after 8 s and on a click (or Escape when focused): a message the user can drop without waiting.
 
 ## 6. States and interaction

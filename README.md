@@ -36,18 +36,36 @@ Two ways in, one engine: a **web page** to explore and tweak, and a **command li
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) and, to write into Hermes, the `hermes` CLI. `uv` installs Python and the one dependency (`ruamel.yaml`) for you on the first run.
+1. **Install.** You need [uv](https://docs.astral.sh/uv/) and, to write into Hermes, the `hermes` CLI. `uv` installs Python and the one dependency (`ruamel.yaml`) on first run:
 
-```bash
-git clone https://github.com/damru/hermes-roster
-cd hermes-roster
-uv run roster refresh --scores path/to/llmstats.json
-uv run roster serve
-```
+   ```bash
+   git clone https://github.com/damru/hermes-roster
+   cd hermes-roster
+   uv sync
+   ```
 
-Prefer plain Python, or no clone at all? Build the wheel once (`uv build`), then install it as a tool: `uv tool install dist/hermes_roster-*.whl` puts a `roster` command on your PATH — the same CLI and web app (`roster serve`), with its files in `~/.local/share/hermes-roster/` (override with `ROSTER_DATA`). Installing from the clone (`python -m pip install .`) gives you the same `roster` command.
+   No clone needed? Build the wheel once (`uv build`) and install it as a tool — `uv tool install dist/hermes_roster-*.whl` puts a `roster` command on your PATH, with its files in `~/.local/share/hermes-roster/` (override with `ROSTER_DATA`): same CLI and web app. Server flags (`--lan`, `--host`, `--background`) are in [docs/cli.md](docs/cli.md#serve-and-stop-the-web-page).
 
-Open <http://127.0.0.1:8765>. The page lists your Hermes profiles and slots, shows who currently wins each alias with its input and output price, and saves your weights as you move them.
+2. **Get the scores.** Create a free LLM Stats account and key following [docs/method.md](docs/method.md#getting-the-scores-yourself) (quota and key hygiene are detailed there), then build the data files the page ranks:
+
+   ```bash
+   uv run roster refresh-scores   # every scored model, into data/llmstats.json
+   uv run roster refresh          # provider catalogs and prices
+   ```
+
+   (`uv run` drops away once the wheel is installed as a tool.)
+
+3. **Serve and open.** `uv run roster serve`, then open <http://127.0.0.1:8765>.
+
+![Hermes Roster at startup: incumbent per alias in the Profile card, weights panel docked beside the chart](docs/img/dashboard.png)
+
+4. **What startup looks like — two cases.**
+   - **Data already on disk** (weights file plus refreshed scores/catalogs): your Hermes profiles and declared auxiliary slots are detected, and the incumbents already chosen show per alias with their in/out prices and the total cost.
+   - **Fresh install**: the page still works, on built-in defaults — the default alias ladder (`free`, `small` 25, `medium` 40, `deep` 50, `frontier` 58, `balanced` 0 — rules in [docs/cli.md](docs/cli.md#weights-file)), the calibrated profile specs, and the `default` profile starting from the `default` weight preset (every preset in [docs/method.md](docs/method.md#quality-seven-axes)). Until scores and catalogs exist the tables stay empty and the onboarding banner walks you through step 2 — paste the key right there when it asks.
+
+5. **Tune, then save.** Move radar points or sliders, or click a preset inline in the panel's instructions — incumbents follow live. **Save** writes your weights file; pushing the plan into Hermes is the next section.
+
+![The weights panel: preset pills inline in the instructions, radar and sliders](docs/img/weights.png)
 
 No page needed? Compute and print the selection, and set a single weight for one run without touching any file:
 
