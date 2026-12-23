@@ -23,7 +23,7 @@ Each index is first rescaled to the mean and standard deviation of the overall s
 
 What a weight is:
 
-- A **share**, not a threshold: the eight numbers are renormalised to sum to 1, so only their ratios matter. `[0.2, 0.3, 0, 0.1, 0, 0, 0, 0.4]` and `[2, 3, 0, 1, 0, 0, 0, 4]` are the same profile.
+- **Independent**, each from 0 to 1, never renormalised: among the seven quality axes only the ratios matter (`Q` is a weighted mean), so doubling all seven changes nothing, while economy stays outside that mean and sets `α` on its own. Raising one quality axis lowers the relative weight of the others inside `Q`, but no number is ever taken from another axis to fill it.
 - A weight of **0 removes the axis** from `Q`: the axis is ignored, not made cheap. A model with no index on an axis is not penalised either — the denominator `Σ wᵢ` only counts the axes it has.
 - The last one, **Economy**, is not an axis of quality. It sets `α = 1 − economy` in the blended score, and the profile's `λ` says what it buys: the number of quality points the task accepts to lose for a doubling of the price (`λ = 0` on quality alone, `λ = ∞` on price alone).
 - The weights of a **profile** apply to its bands and to any alias that has no weights of its own; an **alias** with weights ranks the whole catalog with them; an **auxiliary slot** has its own set plus a sufficient quality.
