@@ -126,8 +126,8 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .modal-row{display:flex;gap:8px;justify-content:flex-end}
 .lead{color:var(--muted);font-size:13.5px;margin:2px 0 12px;max-width:80ch}
 .help{vertical-align:top;display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);font-size:11px;color:var(--muted);cursor:pointer;position:relative;background:var(--soft);font-weight:500}
-.help::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:20;display:none;white-space:normal;text-align:left}
-.help[aria-expanded="true"]::after{display:block}
+.help::after,#wpresets .btn::after{content:attr(data-tip);position:fixed;left:var(--tx,0);top:var(--ty,0);width:max-content;max-width:min(280px,70vw);background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;border-radius:2px;font-size:13px;line-height:1.5;font-weight:400;font-family:var(--font);letter-spacing:0;text-transform:none;z-index:40;display:none;white-space:normal;text-align:left}
+.help:hover::after,.help:focus-visible::after,#wpresets .btn:hover::after,#wpresets .btn:focus-visible::after{display:block}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13.5px}
@@ -201,9 +201,10 @@ tr.clickable{cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diff .bd.old{background:rgba(255,120,120,.18);color:#ffb3b3;text-decoration-color:rgba(255,179,179,.5)}:root:not([data-theme="light"]) .diff .bd.new{background:rgba(70,200,130,.2);color:#8ee8b8}}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
-#wpresets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+#wpresetbox{border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px 10px;margin:0 0 10px}
+.plab{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+#wpresets{display:flex;gap:6px;flex-wrap:wrap}
 #wpresets .btn{padding:4px 10px;font-size:11.5px}
-#presetdesc{font-size:12.5px;margin:0 0 10px;min-height:1.2em}
 .wresets{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px;display:flex;gap:6px}
 .wresets .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
 .wresets .btn:disabled{opacity:.4}
@@ -273,6 +274,9 @@ dialog h2{margin:0}
 .onb input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .onb .btn.tert{color:var(--ink)}
 @media (max-width:560px){
+  #wpresets .bt{display:none}
+  #wpresets .btn{padding:6px 8px}
+  #wpresets .ic{margin-right:0}
   .controls .ctl > .btn .bt{display:none}
   .controls .ctl > .btn{padding:10px 12px}
   .controls .ctl > .btn .ic{margin-right:0}
@@ -339,6 +343,12 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5"/></symbol>
 <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.4 2"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5 M16 7l5 5-5 5"/></symbol>
+<symbol id="i-writer" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19l-4 1z M14.5 6.5l3 3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 3h14v11H11l-6 4v-4H5z"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.3"/></symbol>
 </defs></svg>
   <header class="hero"><h1><svg class="logo" viewBox="0 0 120 120" role="img" aria-label="" aria-hidden="true"><rect width="120" height="120" rx="14" fill="#0000f2"/>
   <polygon points="60.0,44.0 71.3,48.7 76.0,60.0 71.3,71.3 60.0,76.0 48.7,71.3 44.0,60.0 48.7,48.7" fill="none" stroke="#f2f2f2" stroke-opacity="0.35" stroke-width="1.6"/>
@@ -395,8 +405,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
     <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
-    <div id="wpresets" role="group" aria-label="Weight presets"></div>
-    <p class="muted" id="presetdesc" role="status"></p>
+    <div id="wpresetbox"><span class="plab">Weight presets</span><div id="wpresets" role="group" aria-label="Weight presets"></div></div>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -778,16 +787,14 @@ function renderPresets(){
   const box = $('#wpresets');
   if(!box || box.dataset.done || !Object.keys(PRESETS).length) return;
   box.dataset.done = 1;
-  const show = name => { $('#presetdesc').textContent = PRESETS[name].desc; };
+  const PICON = {coding: 'i-code', writer: 'i-writer', researcher: 'i-search', assistant: 'i-chat', default: 'i-compass', intern: 'i-tag'};
   Object.entries(PRESETS).forEach(([name, p]) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'btn tert'; b.textContent = name; b.title = p.desc;
-    b.addEventListener('mouseenter', () => show(name));
-    b.addEventListener('focus', () => show(name));
+    b.type = 'button'; b.className = 'btn tert'; b.dataset.tip = p.desc; b.setAttribute('aria-label', `${name}: ${p.desc}`);
+    b.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${PICON[name]}"/></svg><span class="bt">${name}</span>`;
     b.addEventListener('click', () => {
       const w = getW(EDIT.k, EDIT.id).slice();
       p.weights.forEach((v, i) => w[i] = v);
-      show(name);
       applyW(w);
     });
     box.appendChild(b);
@@ -1268,25 +1275,15 @@ document.addEventListener('click', e => { if(!moreBox.contains(e.target)) moreSe
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && moreBox.classList.contains('open')){ moreSet(false); $('#moretog').focus(); } });
 $('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
 document.querySelectorAll('.help').forEach(h => { if(!h.getAttribute('aria-label')) h.setAttribute('aria-label', h.dataset.tip || 'Help'); });
-const closeTips = except => document.querySelectorAll('.help[aria-expanded="true"]').forEach(h => { if(h !== except) h.setAttribute('aria-expanded', 'false'); });
-const toggleTip = h => { const open = h.getAttribute('aria-expanded') === 'true'; closeTips(h); h.setAttribute('aria-expanded', open ? 'false' : 'true'); if(!open) placeTip(h); };
-document.addEventListener('click', e => {
-  const h = e.target.closest && e.target.closest('.help');
-  if(h) e.preventDefault();
-  closeTips(h);
-  if(h) toggleTip(h); else if(e.target.closest) closeTips(null);
-});
-document.addEventListener('keydown', e => {
-  const h = document.activeElement && document.activeElement.closest && document.activeElement.closest('.help');
-  if(h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleTip(h); }
-  else if(e.key === 'Escape') closeTips(null);
-});
-function placeTip(h){
-  if(!h) return;
-  const r = h.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
-  h.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
-  h.style.setProperty('--ty', (r.bottom + 6) + 'px');
+function placeTip(el){
+  if(!el || !el.dataset.tip) return;
+  const r = el.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
+  el.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
+  el.style.setProperty('--ty', (r.bottom + 6) + 'px');
 }
+document.addEventListener('mouseover', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if(h) placeTip(h); });
+document.addEventListener('focusin', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if(h) placeTip(h); });
+document.addEventListener('click', e => { if(e.target.closest && e.target.closest('.help')) e.preventDefault(); });
 const wp = $('#p-weights'), wsc = $('#wscrim');
 const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); };
 $('#wclose').onclick = () => wOpen(false); wsc.onclick = () => wOpen(false);

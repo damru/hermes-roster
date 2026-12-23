@@ -110,7 +110,7 @@ Rules
 
 ### 5.6 Help
 
-- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph, `cursor: pointer`. The text lives in `data-tip` and shows only when the user asks for it: a click (or Enter/Space once focused) opens it, a second click, a click elsewhere or Escape closes it. It never appears on its own — a dialog that focuses the `?` when it opens must not display the text.
+- A 17px circle with `?`, `--soft` fill, `--line` border, `--muted` glyph, `cursor: pointer`. The text lives in `data-tip`; the bubble shows on hover or keyboard focus (`:focus-visible`) — never on plain programmatic focus, so a dialog focusing the `?` when it opens stays clean. One shared mechanism for every helper on the page (preset buttons included): the bubble is `position: fixed`, placed from the trigger's rect by `placeTip` and clamped to the viewport, so it is never clipped by a scrolling ancestor (the weights panel scrolls). Clicking a `?` inside a `<label>` is swallowed (`preventDefault`) so the label's control does not toggle.
 - Tooltips use the `--tip-*` trio, max 280px wide, 13px, sentence case, no uppercase.
 - A destructive or irreversible action states its consequence in the button label or the confirmation, not only in a tooltip.
 
@@ -119,6 +119,7 @@ Rules
 - **Status line**: one line, monospace, 11.5px, `--muted`, ellipsis on overflow, the full text in `title`. Error state: `--free`.
 - **Chip**: 11px uppercase, `--soft` by default; `good`, `free`, `warn`, `accent` variants take their tinted pair.
 - **Table**: header 11px uppercase `--muted`, cells 13.5px, 1px `--line` row separators, numbers in mono. No zebra stripes, no vertical rules.
+- **Preset buttons**: small `btn tert` with a sprite icon per preset (`i-code`, `i-writer`, `i-search`, `i-chat`, `i-compass`, `i-tag`); the description rides in a floating tip bubble (`data-tip`, tip tokens) on hover/focus — never a paragraph under the row; the row sits in a labelled inset box (`.plab` caption) separating it from the editor; icon-only at ≤560px like the header controls.
 - **Metadata lines** (`.ml`): stacked mono lines under a model name — one per fact (Profile Q, score, price) — each led by a 5px square in `color-mix(in srgb, var(--mc) 55%, transparent)`: `--accent` for Q, `--warn` for score/fallback, `--good` for price. The tick is the only marker: no label beyond the value's own name, no separator rules between lines.
 - **Toast**: transient, top layer, `--tip-bg` / `--tip-fg`, `--free` border for an error, dismisses itself after 8 s and on a click (or Escape when focused): a message the user can drop without waiting.
 
