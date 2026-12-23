@@ -1379,7 +1379,7 @@ $('#onbgo').onclick = () => {
 (async function init(){
   try{
     const st = await api('GET', '/api/state');
-    const av = $('#appver'); if (av && st.version) { av.textContent = 'v' + st.version; if (st.version !== 'dev') av.href = 'https://github.com/damru/hermes-roster/releases/tag/v' + st.version; }
+    const av = $('#appver'); if (av && st.version) { av.textContent = st.version; if (st.version_url) av.href = st.version_url; }
     PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
     if(st.refreshing) $('#screfresh').disabled = true;
     if(!st.scores_key) $('#onbkey').hidden = false;
