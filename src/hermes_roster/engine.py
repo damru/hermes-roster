@@ -50,11 +50,12 @@ AUX_SPECS = {
 }
 
 PRESETS = {
-    'coding': {'weights': [0.8, 0.3, 1, 0.6, 0.1, 0.3, 0, 0.35], 'desc': 'Code first: coding leads, reasoning and agents support; price is secondary.'},
-    'writer': {'weights': [0.5, 1, 0, 0.2, 0.2, 0.5, 1, 0.3], 'desc': 'Prose first: human preference and writing domains lead; light reasoning support.'},
-    'researcher': {'weights': [1, 0.4, 0.3, 0.8, 0.3, 0.9, 0.7, 0.25], 'desc': 'Deep work: reasoning and long context lead, agents/search and domains support.'},
-    'assistant': {'weights': [0.6, 0.8, 0.3, 0.5, 0.3, 0.4, 0.3, 0.5], 'desc': 'Everyday help: balanced axes with economy up — cheap wins ties.'},
     'default': {'weights': [0.7, 0.8, 0.5, 0.7, 0.3, 0.5, 0.3, 0.3], 'desc': 'Kind-of coordinator: balanced quality, no axis dominates — the reference profile.'},
+    'assistant': {'weights': [0.6, 0.8, 0.3, 0.5, 0.3, 0.4, 0.3, 0.5], 'desc': 'Everyday help: balanced axes with economy up — cheap wins ties.'},
+    'coding': {'weights': [0.8, 0.3, 1, 0.6, 0.1, 0.3, 0, 0.35], 'desc': 'Code first: coding leads, reasoning and agents support; price is secondary.'},
+    'intern': {'weights': [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.95], 'desc': 'Cheapest possible: economy maxes out, quality axes flat — price decides, quality breaks ties.'},
+    'researcher': {'weights': [1, 0.4, 0.3, 0.8, 0.3, 0.9, 0.7, 0.25], 'desc': 'Deep work: reasoning and long context lead, agents/search and domains support.'},
+    'writer': {'weights': [0.5, 1, 0, 0.2, 0.2, 0.5, 1, 0.3], 'desc': 'Prose first: human preference and writing domains lead; light reasoning support.'},
 }
 
 def legacy_w(w, vis):

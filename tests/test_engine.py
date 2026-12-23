@@ -51,7 +51,7 @@ assert custom['p:default'] == ind, custom
 for bad in ([0, 0, 0, 0, 0, 0, 0, 0.3], [1.5, 0, 0, 0, 0, 0, 0, 0.3], [0.5, 0, 0, 0, 0, 0, 0, 0.96]):
     try: e4.config_to_custom({'version': 2, 'profiles': {'default': {'weights': bad}}}); raise AssertionError(bad)
     except ValueError: pass
-assert set(E.PRESETS) == {'coding', 'writer', 'researcher', 'assistant', 'default'}
+assert list(E.PRESETS) == ['default', 'assistant', 'coding', 'intern', 'researcher', 'writer']
 for name, p in E.PRESETS.items():
     w = p['weights']
     assert len(w) == 8 and all(0 <= x <= 1 for x in w) and sum(w[:E.NQ]) > 0 and w[E.ECO] <= 0.95 and p['desc'], (name, p)
