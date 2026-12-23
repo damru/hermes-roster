@@ -797,13 +797,13 @@ function renderEditor(light){
     const a = SNAP.edit.default, b = profRes(id);
     h = '<tr><th>Alias</th><th>Default</th><th>With these weights</th></tr>' + ORDER.map(t => {
       const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
-      const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,2)} $</div>` : '–';
+      const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.m.pin,2)} / ${fx(z.m.pout,2)} $</div>` : '–';
       return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
     $('#wsub').textContent = pdesc(id) || '';
   $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
-    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.co,3)} $${z.fb || (z.twins || []).length ? ' · fallback '+fbText(z) : ''}</div>` : '–';
+    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">Q ${fx(z.q,1)} · ${fx(z.m.pin,2)} / ${fx(z.m.pout,2)} $${z.fb || (z.twins || []).length ? ' · fallback '+fbText(z) : ''}</div>` : '–';
     h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
