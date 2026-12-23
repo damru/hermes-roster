@@ -119,6 +119,7 @@ Rules
 - **Status line**: one line, monospace, 11.5px, `--muted`, ellipsis on overflow, the full text in `title`. Error state: `--free`.
 - **Chip**: 11px uppercase, `--soft` by default; `good`, `free`, `warn`, `accent` variants take their tinted pair.
 - **Table**: header 11px uppercase `--muted`, cells 13.5px, 1px `--line` row separators, numbers in mono. No zebra stripes, no vertical rules.
+- **Metadata lines** (`.ml`): stacked mono lines under a model name — one per fact (Profile Q, score, price) — each led by a 5px square in `color-mix(in srgb, var(--mc) 55%, transparent)`: `--accent` for Q, `--warn` for score/fallback, `--good` for price. The tick is the only marker: no label beyond the value's own name, no separator rules between lines.
 - **Toast**: transient, top layer, `--tip-bg` / `--tip-fg`, `--free` border for an error, dismisses itself after 8 s and on a click (or Escape when focused): a message the user can drop without waiting.
 
 ## 6. States and interaction
