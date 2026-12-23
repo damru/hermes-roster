@@ -109,6 +109,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.help:focus-visi
 .ph{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wsub{font-size:13px;color:var(--ink);font-weight:400;margin:0 0 12px;padding:8px 12px;background:var(--soft);border-left:3px solid var(--head-ink)}
 .wsub:empty{display:none}
+.ph #psel{margin-left:auto;font-size:15px;font-weight:600;color:var(--head-ink);background:transparent;border:0;border-bottom:1px solid var(--line);padding:2px 2px 3px;cursor:pointer;max-width:45%}
 .wid{font-family:var(--head);font-size:22px;font-weight:400;color:var(--head-ink);margin:0 0 8px}
 .wid small{font-family:var(--body,inherit);font-size:11px;font-weight:400;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:6px}
 #p-weights .lead{font-size:12.5px;color:var(--muted);font-style:italic}
@@ -275,6 +276,7 @@ dialog h2{margin:0}
 .onb input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .onb .btn.tert{color:var(--ink)}
 @media (max-width:560px){
+  #pref .bt{display:none}
   #wpresets .bt{display:none}
   #wpresets .btn{padding:6px 8px}
   #wpresets .ic{margin-right:0}
@@ -442,8 +444,9 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   </section>
 
   <section class="panel" id="p-map">
-    <div class="ph"><h2>Profile</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span></div>
-    <div class="pbar"><select id="psel" aria-label="Profile"></select><button class="btn" id="pedit" type="button">Edit weights</button><span class="muted" id="pdesc"></span></div>
+    <div class="ph"><h2>Profile</h2><span class="help" tabindex="0" data-tip="Vertical axis: LLM-Stats score (overall rating, used to rank aliases). Horizontal axis: effective cost = 0.75 × input price + 0.25 × output price, in $ per million tokens, log scale. Circled points are the incumbents of the chosen profile.">?</span><select id="psel" aria-label="Profile"></select></div>
+    <p class="wsub" id="pdesc"></p>
+    <div class="pbar"><button class="btn tert" id="pref" type="button" title="Refresh profiles from disk" aria-label="Refresh profiles from disk"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Profiles</span></button><button class="btn" id="pedit" type="button">Edit weights</button></div>
     <div class="pinc" id="pinc"></div>
     <p class="lead">Each point is a model from the catalog. The bands are the aliases. The incumbents of the chosen profile are circled, with their alias.</p>
     <div style="display:flex;gap:6px;margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="btn" id="zin" type="button" aria-label="Zoom in">+</button><button class="btn" id="zout" type="button" aria-label="Zoom out">−</button><button class="btn" id="zreset" type="button">Reset zoom</button><span class="muted" style="font-size:12.5px">Ctrl + wheel to zoom, drag to pan, double-click to reset</span></div>
@@ -765,6 +768,14 @@ function renderControls(){
     renderControls.bound = true; fillSelects();
     sel.onchange = () => { PR = sel.value; EDIT = {k:'p', id:PR}; renderAll(); };
     $('#pedit').onclick = () => { EDIT = {k:'p', id:PR}; renderAll(); wOpen(true); };
+$('#pref').onclick = async () => {
+  try {
+    const st = await api('GET', '/api/state');
+    if(st.hermes && st.hermes.profiles.length) HP = st.hermes.profiles;
+    fillSelects(); renderAll();
+    cfgMsg('Profiles refreshed from disk (' + profs().length + ').');
+  } catch(e) { cfgMsg('Refresh refused: ' + e.message, true); }
+};
     $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
     $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
   }
