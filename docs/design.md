@@ -67,7 +67,7 @@ Rules
 
 ## 4. Layout and breakpoints
 
-- At ≥1260px the weights panel is docked permanently (the body reserves 412px on the right) and the Profile card's *Edit weights* button is hidden there — it exists only for the overlay/sheet modes below 1260px. The profile selector rides the Profile card's title line (borderless, `--head-ink`, underlined) and its description renders as the same `.wsub` quote box the weights panel uses.
+- At ≥1260px the weights panel is docked permanently (the body reserves 412px on the right) and the Profile card's *Edit weights* button is hidden there — it exists only for the overlay/sheet modes below 1260px. An icon-only refresh button rides the Profile title line (rediscover profiles from disk without reloading — no text label next to the title); the selector sits in the card's action row with the profile description (same `.wsub` quote box as the weights panel) directly under it, and the chart's axes are explained in its legend paragraph, not in a title helper. *Edit weights* hides whenever the panel is open (`body.wopen`), docked or sheet — it exists only to open a closed panel.
 
 - 1260px and up: side panel visible, content keeps its column.
 - 760px and below: single column; the editor panels stack.
