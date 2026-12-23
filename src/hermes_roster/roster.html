@@ -201,9 +201,8 @@ tr.clickable{cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .diff .bd.old{background:rgba(255,120,120,.18);color:#ffb3b3;text-decoration-color:rgba(255,179,179,.5)}:root:not([data-theme="light"]) .diff .bd.new{background:rgba(70,200,130,.2);color:#8ee8b8}}
 .diff .bd.unset{text-decoration:none;font-style:italic}
 .diff .ar{opacity:.6}
-#wpresetbox{border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:6px 8px;margin:0 0 8px;display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
-.plab{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-#wpresets{display:flex;gap:4px 6px;flex-wrap:wrap;align-items:center}
+#wpresets{white-space:normal}
+#wpresets .btn{margin:0 1px;vertical-align:baseline}
 #wpresets .btn{padding:2px 9px;font-size:11px;text-transform:capitalize;border-radius:999px;border-color:var(--line-strong);background:var(--surface)}
 .wresets{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px;background:var(--idle);padding:8px;display:flex;gap:6px}
 .wresets .btn{flex:1 1 0;min-width:0;min-height:0;padding:4px 6px;font-size:11.5px;white-space:nowrap;letter-spacing:.03em;opacity:.85}
@@ -404,8 +403,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="ph"><h2>Weights</h2><span class="help" tabindex="0" data-tip="Eight independent weights, each from 0 to 1: seven quality axes (reasoning, human preference, coding, agents, vision, long context, domains) weight the quality Q, and “economy” sets α = 1 − economy, the share of quality in the score S. So economy = 0 ranks on quality alone and economy = 1 on price alone. Moving one weight never moves the others. Only the ratios between quality axes matter — raising them all together changes nothing. The dashed outline is the default value.">?</span><button class="btn wclose" id="wclose" type="button" aria-label="Close"><svg class="ic" aria-hidden="true" style="margin:0"><use href="#i-x"/></svg></button></div>
     <div class="wid" id="wtitle"></div>
     <p class="wsub" id="wsub"></p>
-    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables.</p>
-    <div id="wpresetbox"><span class="plab">Presets</span><div id="wpresets" role="group" aria-label="Weight presets"></div></div>
+    <p class="lead">Move the radar points or the sliders for the profile chosen in “Profile”, or for the auxiliary slot clicked in its table. Incumbents follow your changes, and a modified profile is flagged “custom” in the tables. Presets: <span id="wpresets" role="group" aria-label="Weight presets"></span></p>
     <div class="editor">
       <div class="radar-wrap">
         <div style="display:flex;gap:6px;margin:0 0 6px;align-items:center;flex-wrap:wrap"><button class="btn" id="rzin" type="button" aria-label="Zoom in">+</button><button class="btn" id="rzout" type="button" aria-label="Zoom out">−</button><button class="btn" id="rzreset" type="button">Reset zoom</button></div>
@@ -685,7 +683,7 @@ const modelCell = (z, opt) => !z ? '–' : `<b style="font-weight:500">${esc(z.m
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
-const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [.7,.8,.5,.7,.3,.5,.3,.3] : [.7,.8,.5,.7,.3,.5,.3,.3,40]);
+const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [1,1,.2,.3,.2,.3,.1,.3] : [1,1,.2,.3,.2,.3,.1,.3,40]);
 const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
 const isCustom = (k,id) => !!CUSTOM[k+':'+id];
 function setAxis(w, i, v){
