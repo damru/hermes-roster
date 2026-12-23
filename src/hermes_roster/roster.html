@@ -664,6 +664,10 @@ let AUXL = DEFAULT_AUX.slice();
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fx = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const costPair = (pin, pout) => '$' + fx(pin, 2) + ' / $' + fx(pout, 2);
+const ml = (c, t) => `<span class="ml" style="--mc:var(--${c})">${t}</span>`;
+const metaLines = (z, opt = {}) => ml('accent', (opt.qLabel || 'Q') + ' ' + fx(z.q, 1)) + (opt.score ? ml('warn', 'score ' + fx(z.m.score, 1)) : '') + ml('good', costPair(z.m.pin, z.m.pout)) + (opt.fb || '');
+const modelCell = (z, opt) => !z ? '–' : `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">${metaLines(z, opt)}</div>`;
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
 
@@ -758,7 +762,7 @@ function renderProfile(){
   const res = profRes(PR);
   const tin = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pin : 0), 0), tout = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pout : 0), 0);
   $('#pdesc').textContent = pdesc(PR);
-  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · $${fx(x.m.pin,2)} / $${fx(x.m.pout,2)}</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>$${fx(tin,2)} / $${fx(tout,2)}</b><div class="muted">in / out, per million tokens</div></div>`;
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="muted">Q ${fx(x.q,1)} · ${costPair(x.m.pin, x.m.pout)}</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${costPair(tin, tout)}</b><div class="muted">in / out, per million tokens</div></div>`;
 }
 
 const RC = {cx:220, cy:190, k:118};
@@ -800,13 +804,13 @@ function renderEditor(light){
     const a = SNAP.edit.default, b = profRes(id);
     h = '<tr><th>Alias</th><th>Default</th><th>With these weights</th></tr>' + ORDER.map(t => {
       const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
-      const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px"><span class="ml" style="--mc:var(--accent)">Q ${fx(z.q,1)}</span><span class="ml" style="--mc:var(--good)">$${fx(z.m.pin,2)} / $${fx(z.m.pout,2)}</span></div>` : '–';
+      const c = z => modelCell(z);
       return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
     $('#wsub').textContent = pdesc(id) || '';
   $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
-    const c = z => z ? `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px"><span class="ml" style="--mc:var(--accent)">Q ${fx(z.q,1)}</span><span class="ml" style="--mc:var(--good)">$${fx(z.m.pin,2)} / $${fx(z.m.pout,2)}${z.fb || (z.twins || []).length ? '</span><span class="ml" style="--mc:var(--warn)">fallback '+fbText(z) : ''}</span></div>` : '–';
+    const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
     h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
@@ -920,7 +924,7 @@ function drawScatter(){
   const tip = $('#tip'); el.innerHTML = s; el.appendChild(tip); bindZoom(el, W, H, m);
   el.querySelectorAll('[data-i]').forEach(n => {
     n.addEventListener('mousemove', e => { const d = ms[+n.dataset.i]; const r = el.getBoundingClientRect();
-      tip.innerHTML = `<b>${esc(d.name)}</b>${d.free?' (free)':''}<br>score ${fx(d.score,1)} · alias ${esc(d.tier)}<br>input $${fx(d.pin)} / output $${fx(d.pout)}<br>effective cost ${fx(d.ceff,3)} $<br>Profile Q ${esc(PR)}: ${fx(SNAP.qpr[+n.dataset.i],1)}`;
+      tip.innerHTML = `<b>${esc(d.name)}</b>${d.free?' (free)':''}<br>score ${fx(d.score,1)} · alias ${esc(d.tier)}<br>input ${costPair(d.pin, d.pout)}<br>effective cost ${fx(d.ceff,3)} $<br>Profile Q ${esc(PR)}: ${fx(SNAP.qpr[+n.dataset.i],1)}`;
       tip.style.display='block'; let tx = e.clientX-r.left+12; if(tx>r.width-200) tx = e.clientX-r.left-210; tip.style.left=tx+'px'; tip.style.top=(e.clientY-r.top+12)+'px'; });
     n.addEventListener('mouseleave', ()=>{tip.style.display='none';});
   });
@@ -978,7 +982,7 @@ function renderMatrix(){
     TIERS.forEach(t => {
       const x = r[t];
       if(!x){ h += '<td>–</td>'; return; }
-      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small><span class="ml" style="--mc:var(--accent)">Profile Q ${fx(x.q,1)}</span><span class="ml" style="--mc:var(--warn)">score ${fx(x.m.score,1)}</span><span class="ml" style="--mc:var(--good)">$${fx(x.m.pin,2)} / $${fx(x.m.pout,2)}</span></small></td>`;
+      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>${metaLines(x, {qLabel: 'Profile Q', score: true})}</small></td>`;
     });
     h += '</tr>';
   });
@@ -993,7 +997,7 @@ function renderAux(){
     const t = auxRes(k), w = getW('a',k), lam = lamA(k);
     h += `<tr class="clickable ${EDIT.k==='a' && EDIT.id===k ? 'sel' : ''}" data-a="${k}"><td><b>${esc(k)}</b>${isCustom('a',k) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
       <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
-      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? '$'+fx(t.m.pin,2)+' / $'+fx(t.m.pout,2) : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
