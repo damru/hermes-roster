@@ -67,6 +67,8 @@ Rules
 
 ## 4. Layout and breakpoints
 
+- At ≥1260px the weights panel is docked permanently (the body reserves 412px on the right) and the Profile card's *Edit weights* button is hidden there — it exists only for the overlay/sheet modes below 1260px.
+
 - 1260px and up: side panel visible, content keeps its column.
 - 760px and below: single column; the editor panels stack.
 - 560px and below: the top control bar goes icon-only (see 5.1).
