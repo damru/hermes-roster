@@ -34,7 +34,7 @@ No page wanted? [Command line](cli.md) is the same engine.
 
 - **Header**: the model count and data date, and — only while something is missing — the onboarding banner.
 - **Control bar**: *Min. gap*, the gap required between two neighbouring aliases; *Providers*, which decide the candidates; then the more-actions menu (import, export, revert all, reset all), **Auto**, and **Save**.
-- **Profile** card: the profile selector, its description from `profile.yaml`, the incumbent per alias as cards, and the chart of the whole catalog behind them.
+- **Profile** card: the profile selector, its description (`description:` in `profile.yaml`, else the built-in short label), the incumbent per alias as cards, and the chart of the whole catalog behind them.
 
   ![The chart: every model by effective cost and score, the aliases as bands, the incumbents circled](img/scatter.png)
 

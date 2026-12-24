@@ -2,10 +2,14 @@
 """Capture the documentation screenshots from the served page.
 
 The images under `docs/user/img/` are renders of the real page, never drawings:
-run a server (`uv run roster serve`), then this script, and every documented view
-is captured again from the running HTML. Point it at a server started with
-`ROSTER_DATA` on an empty folder to get the first-run screenshots (the page then
-shows its onboarding banner instead of a plan).
+serve the page, run this script, and every documented view is captured again from
+the running HTML. That is how a page change reaches the documentation.
+
+Capture against a throw-away Hermes home holding one empty alias map and a
+minimal weights file, never against a real install: the screenshots are
+published, and a profile description or a private profile name would be too. The
+full recipe (both servers, including the keyless one for the onboarding banner)
+is in `docs/user/README.md`.
 
 Driving the page needs a browser: Chromium is required (no other dependency).
 """

@@ -85,7 +85,7 @@ uv run roster select --format hermes    # config.yaml-style snippet
 ```bash
 uv run roster update                                        # writes live.json only
 uv run roster update --apply --dry-run --profile default    # preview
-uv run roster update --apply --profile default --profile ada
+uv run roster update --apply --profile default --profile work
 uv run roster update --apply --all                          # every detected profile
 ```
 
@@ -97,7 +97,7 @@ Without `--apply` it only writes `live.json` (weights and selection) and never t
 | `--dry-run` | With `--apply`: print only. |
 | `--profile NAME` | Target profile, repeatable (default: `default`). |
 | `--all` | All detected profiles. |
-| `--axis NAME=VALUE` | One weight for this run only, for the targeted profiles: `--apply --profile ada --axis economy=0.3`. Repeatable, writes no weights file. |
+| `--axis NAME=VALUE` | One weight for this run only, for the targeted profiles: `--apply --profile work --axis economy=0.3`. Repeatable, writes no weights file. |
 | `--live-file FILE` | Where to write the live file. |
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
@@ -117,7 +117,7 @@ What gets written, per profile:
 
 ```bash
 uv run roster revert                              # everything
-uv run roster revert --profile ada --slot vision  # only these
+uv run roster revert --profile work --slot vision  # only these
 ```
 
 Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `roster-weights.saved.json`, next to the weights file. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, never aliases or the slot list. Exit code 3 if nothing was ever written. In the page: **Revert to saved**, for the selected entity.
@@ -126,7 +126,7 @@ Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) rec
 
 ```bash
 uv run roster remove alias tiny --all
-uv run roster remove aux monitor --profile ada
+uv run roster remove aux monitor --profile work
 ```
 
 Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias or a slot and confirm.
@@ -244,7 +244,7 @@ The mode is a separate process, not a thread in `serve`: it runs headless, with 
 ```bash
 uv run roster select --axis coding=1 --axis economy=0        # the best coder, whatever the price
 uv run roster select --axis economy=1 --axis reasoning=0     # the cheapest, on every alias
-uv run roster update --apply --profile ada --axis longctx=0.8
+uv run roster update --apply --profile work --axis longctx=0.8
 ```
 
 Names: `reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`. Without `--profile`, the override applies to every profile of the run. `data/weights.example.json` is a minimal file that works as it is.
