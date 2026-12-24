@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEAD_PATH = re.compile(r'src/(roster|server|hermes|engine|store|providers|llmstats|catalog|autopilot)\.(py|html)\b')
-SCAN = ['src/hermes_roster/roster.html', 'AGENTS.md', 'CLAUDE.md', 'README.md',
-        'docs/cli.md', 'docs/method.md', 'docs/design.md', 'docs/index.md']
+SCAN = ['src/hermes_roster/roster.html', 'AGENTS.md', 'CLAUDE.md', 'README.md']
+SCAN += [str(p.relative_to(ROOT)) for p in (ROOT / 'docs').rglob('*.md')]
 SCAN += [str(p.relative_to(ROOT)) for p in (ROOT / '.agents').rglob('*.md')]
 
 stale = []

@@ -1,34 +1,30 @@
 <p align="center"><img src="banner.svg" width="640" alt="Hermes Roster: HR for your AI agents. We hire the best model for every role, at a fair salary."></p>
 
-# Hermes Roster
+# Documentation
 
-*HR for your agents. Not Human Resources, Hermes Roster.*
+Two sets. The user set tells you how to get a plan into Hermes; the project set tells you what the app must stay true to when you change it.
 
-**Pick the model for every Hermes alias, profile and auxiliary slot from quality scores and prices, with weights you control — and get the same answer every run.**
+| Set | Read it when | What is inside |
+|---|---|---|
+| **[User](user/README.md)** | you installed Hermes Roster and want the right model in every alias and slot | onboarding by command line and by page, every command and option, how the choice is computed |
+| **[Project](project/README.md)** | you change the code, the page or the interface | product requirements, design system, architecture |
 
-Candidates come from your providers' catalogs (Nous, OpenRouter, models.dev). The résumé is the LLM Stats quality score, the salary is the price per million tokens. You set the weights per profile and per slot — the last one, *Economy*, slides from "best hire, whatever the salary" to "cheapest who is good enough". An alias is a named rule: a quality floor, optionally its own weights, a cap, a price ceiling.
+## Layout
 
-Nothing is written into `config.yaml` without a preview that lists the changes setting by setting, and every file it touches is backed up first. One engine, two front ends: the `roster` command line, and a local page.
-
-## Install
-
-```bash
-uv tool install hermes-roster
-roster refresh-scores          # needs LLMSTATS_API_KEY
-roster refresh
-roster serve                   # http://127.0.0.1:8765
 ```
-
-From a clone instead: `git clone https://github.com/damru/hermes-roster && cd hermes-roster`, then `uv run roster <command>`; the environment and `ruamel.yaml` are installed on the first call.
-
-**The one rough edge:** you need your own scores. `refresh` fails outright without them, and the scores file cannot be shipped — LLM Stats' Community terms forbid redistribution. So either a free `LLMSTATS_API_KEY` of your own, or `--scores FILE` in the same JSON shape. After that everything works offline.
-
-## Documentation
-
-| Page | What it covers |
-|---|---|
-| [Method](method.html) | The score, λ, the seven axes plus economy, aliases, bands and the minimum gap |
-| [Command line](cli.html) | Every command and option, the scores file format, the autopilot |
-| [Design](design.html) | The page's tokens, type, spacing and component rules |
+docs/
+├── README.md            this page: what is here, and which doc to open
+├── user/
+│   ├── README.md        the user set: reading order and table of contents
+│   ├── cli.md           command line: onboarding, commands, options, weights file
+│   ├── ui.md            the local page: onboarding, screens, saving to Hermes
+│   ├── method.md        how a model is chosen: axes, score, prices, aliases, data
+│   └── img/             screenshots, rendered from the running page
+└── project/
+    ├── README.md        the project set: reading order and table of contents
+    ├── prd.md           what the product is for, what it does, what it refuses to do
+    ├── design.md        the interface: tokens, type, components, states
+    └── architecture.md  modules, data pipeline, write path, local API, new provider
+```
 
 Source, issues and releases: [github.com/damru/hermes-roster](https://github.com/damru/hermes-roster).

@@ -15,5 +15,5 @@ paths: "src/**/*.py,tests/**/*.py"
 - Nothing under `data/` is committed except `weights.example.json`: `llmstats.json` is local and unversioned (never committed, never shipped: LLM Stats forbids redistribution) and `data-<provider>.json` comes from `roster refresh`, never edited by hand
 - Tests never read `data/`: they build their data from `tests/fixtures/` with `tests/support.py`
 - Profile and slot calibrations (`PROFILE_SPECS`, `AUX_SPECS`) live in `engine.py`, not in the data files
-- A new route, option or exit code is documented in `docs/cli.md` in the same change
-- A change to the scoring maths is documented in `docs/method.md` and in the Method section of the page
+- A new route, option or exit code is documented in `docs/user/cli.md` in the same change
+- A change to the scoring maths is documented in `docs/user/method.md` and in the Method section of the page
