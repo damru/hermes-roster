@@ -8,8 +8,8 @@
 ## Layout
 
 - `src/hermes_roster/engine.py`: selection maths, no I/O
-- `src/hermes_roster/providers.py`: one adapter per model provider, common interface (see `docs/cli.md`, Adding a provider)
-  - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/cli.md`)
+- `src/hermes_roster/providers.py`: one adapter per model provider, common interface (see `docs/project/architecture.md`, Adding a provider)
+  - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/project/architecture.md`)
 - `src/hermes_roster/llmstats.py`: LLM Stats API client, rewrites the scores file (`refresh-scores`)
 - `src/hermes_roster/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
 - `src/hermes_roster/store.py`: data files, weights file, saved snapshot
@@ -18,13 +18,13 @@
 - `src/hermes_roster/autopilot.py`: the autopilot pass and its loop, no engine and no HTTP (the work is injected)
 - `src/hermes_roster/server.py`: HTTP API, never imports the CLI
 - `src/hermes_roster/roster.html`: the whole page, one file, no build step
-- `docs/`: `cli.md`, `method.md`, `design.md` (tokens and interface rules); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from
+- `docs/`: `README.md` is the entry point; `user/` explains the tool to whoever runs it (`cli.md`, `ui.md`, `method.md`, screenshots in `user/img/`), `project/` constrains the code (`prd.md`, `design.md` for tokens and interface rules, `architecture.md` for modules, pipeline, write path and local API); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from; `tests/screenshots.py` renders the page screenshots
 - `data/`: only `weights.example.json` is versioned; everything else is generated or provided (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
 - CI lives in `.github/workflows/`: `ci.yaml` builds the package on every PR, `release.yaml` cuts releases and publishes to PyPI; the scores refresh itself lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`)
 
 ## Setup and run
 
-- Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/cli.md`
+- Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/user/cli.md`
 - Scores file `data/llmstats.json`: built by `roster refresh-scores` (key `LLMSTATS_API_KEY`), or given whole with `--scores`; never invent it, never redistribute it
 - LLM Stats key: `LLMSTATS_API_KEY` in roster's `.env` file (root of a clone, data folder when installed — `store.env_file()`), filled by the user; never read, print or ask for its value
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
@@ -61,6 +61,8 @@ node tests/uitest13.js
 
 - All must pass before a commit
 - `uv run` installs `ruamel.yaml`; with plain `python`, the direct-write tests are skipped with a message when it is missing
+- A change to `src/hermes_roster/roster.html` is followed by `python3 tests/screenshots.py` against a running `serve` (chromium required): the images in `docs/user/img/` are renders of the served page, never edited by hand. Regenerating against the unchanged page reproduces the committed files byte for byte, so a diff under `docs/user/img/` means a screen the docs describe has moved
+- The onboarding banner needs a server without a key: `ROSTER_DATA=$(mktemp -d) uv run roster serve --port 8767`, then `python3 tests/screenshots.py --url http://127.0.0.1:8767/ --only onboarding`
 
 ## Rules
 
@@ -69,8 +71,8 @@ Details in `.agents/rules/`; each file has a `description` and, when it applies 
 - `docs.md`: every change carries its documentation (which file for which change)
 - `code.md`: style, comments, module boundaries, single sources of truth
 - `hermes-safety.md`: what may touch a real Hermes install
-- `page.md`: the web page, themes, text; `docs/design.md` is the authority for its tokens and components
-- Backend, docs and page texts move together: a behaviour change updates every surface that describes it in the same commit; drift between code, `docs/` and `roster.html` is a bug (`.agents/rules/page.md`, `.agents/rules/docs.md`; `tests/test_ui_texts.py` guards dead paths and non-English UI text)
+- `page.md`: the web page, themes, text; `docs/project/design.md` is the authority for its tokens and components
+- Backend, docs and page texts move together: a behaviour change updates every surface that describes it in the same commit; drift between code, `docs/user/`, `docs/project/` and `roster.html` is a bug (`.agents/rules/page.md`, `.agents/rules/docs.md`; `tests/test_ui_texts.py` guards dead paths and non-English UI text)
 - Commits, branches, remotes and secrets are environment tooling, not project knowledge: they live outside this repository (agent notes, profile skills)
 
 - Skills in `.agents/skills/`: `verify`, `refresh-data`

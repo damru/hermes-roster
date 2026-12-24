@@ -18,7 +18,7 @@
 | Reference | Link |
 |---|---|
 | Issue / request | _link or quote_ |
-| Docs | `docs/cli.md` · `docs/method.md` · `docs/design.md` |
+| Docs | `docs/user/` · `docs/project/` |
 
 ---
 
@@ -50,9 +50,12 @@
 - [ ] Visual proof attached when the UI changes (before/after, localized on the modified element)
 
 ### Documentation (tick all that changed)
-- [ ] `docs/cli.md` — command, route or file layout changed
-- [ ] `docs/method.md` — scoring, data sources or calculation changed
-- [ ] `docs/design.md` — page structure or behaviour changed
+- [ ] `docs/user/cli.md` — command, option or file layout changed
+- [ ] `docs/user/ui.md` — screen, control or screenshot changed
+- [ ] `docs/user/method.md` — scoring, data sources or calculation changed
+- [ ] `docs/project/design.md` — page structure or behaviour changed
+- [ ] `docs/project/prd.md` / `architecture.md` — scope, module or route changed
+- [ ] screenshots regenerated (`python3 tests/screenshots.py`) when the page changed
 - [ ] `README.md` — install or quick-start changed
 
 ---

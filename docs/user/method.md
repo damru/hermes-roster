@@ -2,6 +2,8 @@
 
 How Hermes Roster turns scores and prices into a choice. The page's folded *Method and data* section holds the same material with live figures.
 
+Commands and options: [Command line](cli.md). The screens: [The page](ui.md).
+
 ## Quality: seven axes
 
 [LLM Stats](https://llm-stats.com) publishes an overall score and dozens of category indices. Hermes Roster reads thirteen of them and groups those into seven axes:
