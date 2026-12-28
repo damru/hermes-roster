@@ -611,3 +611,909 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     </div>
     <div id="appcmd" class="diff"></div>
     <p class="muted" id="dlgst" role="status" style="font-size:12.5px;margin:0 0 12px"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" id="appdlgx" type="button"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Cancel</button>
+      <button class="btn primary" id="appgo" type="button" disabled><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Write to Hermes</button>
+    </div>
+  </dialog>
+  <dialog id="apdlg" class="lite" aria-labelledby="apdlgt">
+    <div class="ahd"><h2 id="apdlgt">Autopilot <span class="help" tabindex="0" data-tip="At every pass the model data is refreshed, the best model is recomputed for every profile and every auxiliary slot, and Hermes is updated: only what changed, only for the ticked profiles. It keeps running when the page is closed; the next pass comes one period after the switch is turned on.">?</span></h2><div class="ahr"><label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
+    <div class="abody">
+      <label for="apmin">Every</label>
+      <div class="f"><select id="appre" aria-label="Period presets"></select><span class="eq" aria-hidden="true">=</span><input id="apmin" type="number" min="15" max="1440" step="15" aria-label="Period in minutes"><span class="dim">min</span><span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></div>
+      <label id="aprobl">Profiles</label>
+      <div class="aprofs" role="group" aria-labelledby="aprobl">
+        <div class="apfh"><span class="dim">written at each pass</span><button class="lnk" id="apall" type="button">all</button></div>
+        <div class="apfl" id="apfl"></div>
+      </div>
+    </div>
+    <p class="ast" id="apst" role="status"></p>
+    <div class="aft"><button class="btn" id="apz" type="button">Cancel</button><button class="btn primary" id="apgo" type="button">Apply</button></div>
+  </dialog>
+  <div id="toasts" aria-live="polite"></div>
+  <p class="foot">Prices in dollars per million tokens, from the catalogs of <span id="provlinks"></span>. <button type="button" id="catrefresh" title="Download the catalogs of the selected providers and rebuild the data"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh catalog</span></button><br>
+  Data snapshot: <span class="snapdate"></span>.<br>
+  &copy; Data by <a href="https://llm-stats.com/" target="_blank" rel="noopener">LLM Stats</a>. <button type="button" id="screfresh" title="Fetch the scores from the LLM Stats API (key in the .env file), then rebuild the data of the providers"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="bt">Refresh scores</span></button><br>
+  Prices of the direct providers: <a href="https://models.dev" target="_blank" rel="noopener">models.dev</a>.</p>
+  <p class="appfoot">Hermes Roster <a id="appver" href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener"></a> · <a href="https://github.com/damru/hermes-roster" target="_blank" rel="noopener">Sources</a></p>
+</div>
+
+<div id="delmodal" class="modal"><div class="modal-card"><p id="delq"></p><div class="modal-row"><button class="btn" id="delyes">Remove from config too</button><button class="btn" id="delno">Keep in config</button></div></div></div>
+<script>
+const NQ = 7, ECO = 7, SAT = 8;
+const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
+const PKEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+document.addEventListener('click', e => { document.querySelectorAll('details.msel[open]').forEach(d => { if(!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', e => { if(e.key !== 'Escape') return; const d = document.querySelector('details.msel[open]'); if(d){ d.open = false; d.querySelector('summary').focus(); } });
+let DEFAULT_AUX = [], DEFAULT_ALIASES = [], GENERIC_AUX = [.2,.3,.2,.3,.75,25,40];
+const TORD = [], ORDER = [], FLOORS = {};
+let PROVS = ['nous'], FREEONLY = [], ALLPROV = ['nous'], SNAP = null, M = [], MUS = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
+let PERSL = [];
+const specOf = id => AUX[id] || GENERIC_AUX;
+const sid = m => m.src+'|'+m.id;
+let PINFO = {};
+const PROVN = new Proxy({}, {get: (_, k) => (PINFO[k] || {}).label || k});
+const provLabel = () => PROVS.map(k => (PROVN[k] || k) + (FREEONLY.includes(k) ? ' (free)' : '')).join(' + ');
+const provSrc = k => { const i = PINFO[k] || {}; return esc(i.source || '') + ' (<a href="' + esc(i.url || '#') + '" target="_blank" rel="noopener">' + esc(i.url || '') + '</a>)'; };
+const TIERS = ORDER;
+const api = async (method, path, body) => {
+  const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
+  const j = await r.json(); if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
+};
+const lab = t => t[0].toUpperCase() + t.slice(1);
+const fbText = t => esc([...(t.twins || []).map(m => 'same model at ' + (PROVN[m.src] || m.src)), t.fb].filter(Boolean).join(' → '));
+let ALIASL = [], HASFREE = true;
+const aliasDefault = () => HASFREE && JSON.stringify(ALIASL.slice().sort((a,b) => a.floor-b.floor)) === JSON.stringify(DEFAULT_ALIASES);
+function syncLadder(){ const l = ALIASL.slice().sort((a,b) => a.floor-b.floor); TORD.length = 0; ORDER.length = 0; Object.keys(FLOORS).forEach(k => delete FLOORS[k]); l.forEach(a => { TORD.push(a.id); FLOORS[a.id] = a.floor; }); for(let i = l.length-1; i >= 0; i--) ORDER.push(l[i].id); }
+const hex = c => [1,3,5].map(i => parseInt(c.slice(i,i+2),16));
+function aliasCol(t){
+  const n = TORD.length, f = n > 1 ? TORD.indexOf(t)/(n-1) : 1, a = hex(cssv('--t-small')), b = hex(cssv('--t-frontier'));
+  return '#' + a.map((x,i) => Math.round(x+(b[i]-x)*f).toString(16).padStart(2,'0')).join('');
+}
+function aliasChanged(){ syncLadder(); staticDone = false; fillSelects(); renderAll(); }
+const SEPS = ['0','2','3.5','5'];
+const KNOWN = () => CALIBRATED;
+const KDESC = {ada:'dev / infra',dewey:'classification',domo:'home automation / tools',hopper:'quality / tests',jan:'search',dieter:'UI/UX, design and visuals',default:'main chat'};
+let HP = [], PRESETS = {};
+const profs = () => HP.length ? HP.map(p => p.name) : KNOWN();
+const pdesc = p => (HP.find(x => x.name === p) || {}).description || KDESC[p] || '';
+const cut = (t, n) => t.length > n ? t.slice(0, n-1) + '…' : t;
+const AXN = ['Reasoning','Preference','Coding','Agents & tools','Vision','Long context','Domains','Economy'];
+const AXF = ['Reasoning','Human preference','Coding','Agents & tools','Vision','Long context','Domains','Economy (price)'];
+const AXD = ['Reasoning and Math indices: logic, maths, knowledge. Raw capability on fixed tests.',
+ 'LLM-Stats overall score, proxy for user preference in real conditions (LMArena unavailable).',
+ 'Coding index: writing and fixing code.',
+ 'Agents, Tools and Search indices: multi-step tasks, tool calls, web search.',
+ 'Vision index: understanding images and documents.',
+ 'Long Ctx index: keeping quality over long contexts.',
+ 'Writing, Finance, Legal, Health indices: writing and professional domains. Few models have these indices.',
+ 'Price weight, the share of price in S; the rest, α = 1 − economy, is the share of quality. The higher it is, the more a cheap model wins over a better but more expensive one: at 1 it ranks on price alone.'];
+const AXS = ['Reas.','Pref.','Code','Agents','Vision','Long ctx','Domains','Econ.'];
+let SEPV = '3.5', PR = 'default', EDIT = {k:'p', id:'default'};
+const CUSTOM = {};
+let AUXL = DEFAULT_AUX.slice();
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fx = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const costPair = (pin, pout) => '$' + fx(pin, 2) + ' / $' + fx(pout, 2);
+const ml = (c, t) => `<span class="ml" style="--mc:var(--${c})">${t}</span>`;
+const metaLines = (z, opt = {}) => ml('accent', (opt.qLabel || 'Q') + ' ' + fx(z.q, 1)) + (opt.score ? ml('warn', 'score ' + fx(z.m.score, 1)) : '') + ml('good', costPair(z.m.pin, z.m.pout)) + (opt.fb || '');
+const modelCell = (z, opt) => !z ? '–' : `<b style="font-weight:500">${esc(z.m.name)}</b>${chips(z.m)}<div class="mono muted" style="font-size:11.5px">${metaLines(z, opt)}</div>`;
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function chips(m, noSrc){ let h=PROVS.length > 1 && !noSrc ? ' <span class="chip src">'+esc(PROVN[m.src] || m.src)+'</span>' : ''; if(m.free) h+=' <span class="chip free">free</span>'; if(m.promo) h+=' <span class="chip promo">promo</span>'; return h; }
+
+const defW = (k,id) => (SNAP && SNAP.defw[k][id]) || (k === 'p' ? [1,1,.2,.3,.2,.3,.1,.3] : [1,1,.2,.3,.2,.3,.1,.3,40]);
+const getW = (k,id) => CUSTOM[k+':'+id] || defW(k,id);
+const isCustom = (k,id) => !!CUSTOM[k+':'+id];
+function setAxis(w, i, v){
+  const cap = i === ECO ? 0.95 : 1;
+  const out = w.slice();
+  out[i] = Math.max(0, Math.min(cap, v));
+  return out;
+}
+const differs = (a,b) => a.some((x,i) => Math.abs(x-b[i]) > 0.0005);
+function setCustom(k,id,w){ const d = defW(k,id); if(differs(w,d)) CUSTOM[k+':'+id] = w; else delete CUSTOM[k+':'+id]; }
+const profRes = id => (SNAP && SNAP.profiles[id]) || {};
+const auxRes = id => (SNAP && SNAP.aux[id]) || null;
+const lamP = id => (SNAP && SNAP.lam.p[id]) || 0;
+const lamA = id => (SNAP && SNAP.lam.a[id]) || 0;
+const perRes = id => (SNAP && SNAP.staff[id]) || null;
+const lamE = id => (SNAP && SNAP.lam.e[id]) || 0;
+
+function fillSelects(){
+  if(!profs().length) return;
+  if(!profs().includes(PR)) PR = profs()[0];
+  if(EDIT.k === 'p' && !profs().includes(EDIT.id)) EDIT = {k:'p', id:PR};
+  const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+  const sel = $('#psel');
+  sel.replaceChildren(...profs().map(p => opt(p, p)));
+  if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
+  if(EDIT.k === 'e' && !PERSL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
+  renderTargets();
+  sel.value = PR;
+}
+let TGT = null;
+function renderTargets(){
+  const all = profs(), menu = $('#tgtmenu');
+  if(TGT) TGT = TGT.filter(p => all.includes(p));
+  if(TGT && !TGT.length) TGT = null;
+  const sel = TGT || all;
+  menu.replaceChildren(...[['*', 'All'], ...all.map(p => [p, p])].map(([v, t]) => {
+    const l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.value = v; c.checked = v === '*' ? !TGT : sel.includes(v); c.disabled = v !== '*' && sel.length === 1 && c.checked;
+    l.append(c, ' ' + t); return l;
+  }));
+  $('#tgtsum').textContent = TGT ? TGT.join(', ') : 'All profiles (' + all.length + ')';
+}
+$('#tgtmenu').onchange = e => {
+  const all = profs(), sel = TGT || all, v = e.target.value, on = e.target.checked;
+  const next = v === '*' ? (on ? all : all.slice(0, 1)) : (on ? sel.concat(v) : sel.filter(p => p !== v));
+  TGT = next.length === all.length ? null : next; renderTargets(); if($('#appdlg').open) showPreview();
+};
+function setProviders(list){
+  const ks = ALLPROV.filter(k => list.includes(k));
+  if(!ks.length || ks.join() === PROVS.join()) return;
+  PROVS = ks; FREEONLY = FREEONLY.filter(k => ks.includes(k)); staticDone = false; fillSelects();
+}
+function renderProviders(){
+  const all = ALLPROV, menu = $('#provmenu');
+  if(!renderProviders.bound){
+    renderProviders.bound = true;
+    const row = (v, t) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = v; l.append(c, ' ' + t); if(v !== '*'){ const b = document.createElement('button'); b.type = 'button'; b.className = 'fo'; b.dataset.p = v; b.title = 'Free only: keep this provider\u2019s free models alone, its paid ones out of the analysis'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'free'; l.append(b); } menu.appendChild(l); return c; };
+    row('*', 'All');
+    all.forEach(k => row(k, PROVN[k] || k));
+    menu.onclick = e => { const b = e.target.closest('button.fo'); if(!b) return; e.preventDefault(); e.stopPropagation();
+      const v = b.dataset.p, on = b.getAttribute('aria-pressed') !== 'true';
+      FREEONLY = on ? FREEONLY.concat(v) : FREEONLY.filter(k => k !== v);
+      renderProviders(); renderAll(); };
+    menu.onchange = async e => {
+      const v = e.target.value, on = e.target.checked;
+      if(on && v !== '*' && (PINFO[v] || {}).ready === false){
+        toast('Downloading ' + esc(PROVN[v]) + '…');
+        try{ PINFO = (await api('POST', '/api/refresh', {providers:[v]})).provider_info; }catch(err){ toast(esc(err.message), true); renderProviders(); return; }
+      }
+      const next = v === '*' ? (on ? all.filter(k => (PINFO[k] || {}).ready !== false) : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
+      setProviders(next.length ? next : PROVS); renderAll();
+    };
+  }
+  menu.querySelectorAll('input').forEach(c => { const ready = c.value === '*' || (PINFO[c.value] || {}).ready !== false; c.checked = c.value === '*' ? PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; c.parentElement.title = ready ? '' : 'No data yet: checking it downloads its catalog'; c.parentElement.style.opacity = ready ? '' : '.6'; });
+  menu.querySelectorAll('button.fo').forEach(b => b.setAttribute('aria-pressed', FREEONLY.includes(b.dataset.p) ? 'true' : 'false'));
+  const lbl = () => PROVS.map(k => esc(PROVN[k] || k)).join(' + ');
+  $('#provsum').innerHTML = PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length ? 'All (' + lbl() + ')' : lbl();
+}
+function renderControls(){
+  renderProviders();
+  const ss = $('#sepsel');
+  ss.replaceChildren(...SEPS.map(k => { const o = document.createElement('option'); o.value = k; o.textContent = k === '0' ? 'None' : fx(+k,1).replace('.0','')+' pts'; return o; }));
+  ss.value = SEPV; ss.onchange = () => { SEPV = ss.value; renderAll(); };
+  const sel = $('#psel');
+  if(!renderControls.bound){
+    renderControls.bound = true; fillSelects();
+    sel.onchange = () => { PR = sel.value; EDIT = {k:'p', id:PR}; renderAll(); };
+    $('#pedit').onclick = () => { EDIT = {k:'p', id:PR}; renderAll(); wOpen(true); };
+$('#pref').onclick = async () => {
+  try {
+    const st = await api('GET', '/api/state');
+    if(st.hermes && st.hermes.profiles.length) HP = st.hermes.profiles;
+    fillSelects(); renderAll();
+    cfgMsg('Profiles refreshed from disk (' + profs().length + ').');
+  } catch(e) { cfgMsg('Refresh refused: ' + e.message, true); }
+};
+    $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; PERSL = []; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
+    $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
+  }
+  sel.value = PR;
+  $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault() && !PERSL.length;
+$('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
+}
+function renderProfile(){
+  const res = profRes(PR);
+  const tin = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pin : 0), 0), tout = ORDER.reduce((k, t) => k + (res[t] ? res[t].m.pout : 0), 0);
+  $('#pdesc').textContent = pdesc(PR);
+  $('#pinc').innerHTML = ORDER.map(t => { const x = res[t]; return `<div class="inc"><span class="al">${esc(t)}</span><b>${x ? esc(x.m.name) : '–'}</b>${x ? `<div class="incmeta">${metaLines(x, {score: true})}</div>` : ''}</div>`; }).join('') + `<div class="inc tot"><span class="al">Total, ${ORDER.length} incumbents</span><b>${costPair(tin, tout)}</b><div class="muted">in / out, per million tokens</div></div>`;
+}
+
+const RC = {cx:220, cy:190, k:118};
+const UV = Array.from({length:ECO+1}, (_,i) => [Math.cos(-Math.PI/2+i*2*Math.PI/(ECO+1)), Math.sin(-Math.PI/2+i*2*Math.PI/(ECO+1))]);
+let dragI = -1;
+function radarPt(i, v){ return [RC.cx + UV[i][0]*v*RC.k, RC.cy + UV[i][1]*v*RC.k]; }
+function renderPresets(){
+  const box = $('#wpresets');
+  if(!box || box.dataset.done || !Object.keys(PRESETS).length) return;
+  box.dataset.done = 1;
+  const PICON = {coding: 'i-code', writer: 'i-writer', researcher: 'i-search', assistant: 'i-chat', default: 'i-compass', intern: 'i-tag'};
+  Object.entries(PRESETS).forEach(([name, p]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.dataset.tip = p.desc; b.setAttribute('aria-label', `${name}: ${p.desc}`);
+    b.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${PICON[name]}"/></svg><span class="bt">${name}</span>`;
+    b.addEventListener('click', () => {
+      const w = getW(EDIT.k, EDIT.id).slice();
+      p.weights.forEach((v, i) => w[i] = v);
+      applyW(w);
+    });
+    box.appendChild(b);
+  });
+}
+function renderEditor(light){
+  renderPresets();
+  const {k,id} = EDIT, w = getW(k,id), d = defW(k,id), svg = $('#radar');
+  const poly = vals => vals.slice(0,ECO+1).map((v,i) => radarPt(i,v).join(',')).join(' ');
+  let s = '';
+  [0.2,0.4,0.6,0.8].forEach(g => { s += `<polygon class="gl" points="${poly(UV.map(() => g))}"/>`; s += `<text x="${RC.cx+4}" y="${RC.cy-g*RC.k-2}" style="font-size:10px;fill:var(--muted)">${fx(g,1)}</text>`; });
+  UV.forEach((u,i) => { const e = radarPt(i,0.85); s += `<line class="ax" x1="${RC.cx}" y1="${RC.cy}" x2="${e[0]}" y2="${e[1]}"/>`; });
+  const lp = UV.map(u => [RC.cx+u[0]*(RC.k*0.85+14), RC.cy+u[1]*(RC.k*0.85+14)+(u[1] > 0.3 ? 8 : u[1] < -0.3 ? -2 : 4), Math.abs(u[0]) < 0.3 ? 'middle' : u[0] > 0 ? 'start' : 'end']);
+  AXN.forEach((n,i) => { s += `<text x="${lp[i][0]}" y="${lp[i][1]}" text-anchor="${lp[i][2]}" style="font-weight:600">${n}</text><text x="${lp[i][0]}" y="${lp[i][1]+14}" text-anchor="${lp[i][2]}" style="font-size:11px;fill:var(--muted);font-family:var(--mono)">${fx(w[i],2)}</text>`; });
+  s += `<polygon class="def" points="${poly(d)}"/><polygon class="cur" points="${poly(w)}"/>`;
+  w.slice(0,ECO+1).forEach((v,i) => { const p = radarPt(i,v); s += `<circle class="hd" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="9" tabindex="0" role="slider" aria-label="${AXF[i]}" aria-valuemin="0" aria-valuemax="${i === ECO ? 0.95 : 1}" aria-valuenow="${v.toFixed(2)}"/>`; });
+  svg.innerHTML = s;
+  svg.querySelectorAll('.hd').forEach(h => {
+    h.addEventListener('pointerdown', e => { dragI = +h.dataset.i; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+    h.addEventListener('keydown', e => { const i = +h.dataset.i; const st = e.shiftKey ? 0.05 : 0.01;
+      if(['ArrowUp','ArrowRight'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]+st)); e.preventDefault(); }
+      if(['ArrowDown','ArrowLeft'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]-st)); e.preventDefault(); } });
+  });
+  const satHtml = k !== 'p' ? `<div class="sl"><label for="slsat">Sufficient quality level</label><span class="mono" id="slsatv">${fx(w[SAT],0)}</span><input id="slsat" type="range" min="25" max="60" step="1" value="${Math.round(w[SAT])}"><p>LLM-Stats quality from which the task is well done. Beyond it, a better model gains nothing: the cheaper one wins. 40 ≈ small, 48 ≈ middle of medium.</p></div>` : '';
+  const sbox = $('#sliders'), skey = k+':'+id;
+  if(light && sbox.dataset.key === skey && $('#sl0')){
+    w.slice(0,ECO+1).forEach((v,i) => { const el = $('#sl'+i); if(el !== document.activeElement) el.value = Math.round(v*100); $('#slv'+i).textContent = fx(v,2); });
+    if(k !== 'p'){ const el = $('#slsat'); if(el !== document.activeElement) el.value = Math.round(w[SAT]); $('#slsatv').textContent = fx(w[SAT],0); }
+  } else {
+  $('#sliders').innerHTML = AXF.map((n,i) => `<div class="sl"><label for="sl${i}">${n}</label><span class="mono" id="slv${i}">${fx(w[i],2)}</span><input id="sl${i}" type="range" min="0" max="${i === ECO ? 95 : 100}" step="1" value="${Math.round(w[i]*100)}"><p>${AXD[i]}</p></div>`).join('') + satHtml;
+    if(k !== 'p') $('#slsat').oninput = e => { const x = getW(k,id).slice(); x[SAT] = +e.target.value; applyW(x, SAT); };
+    AXF.forEach((n,i) => { $('#sl'+i).oninput = e => applyW(setAxis(getW(k,id), i, +e.target.value/100), i); });
+    sbox.dataset.key = skey;
+  }
+  const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : k === 'a' ? lamA(id) : lamE(id));
+  $('#wkv').innerHTML = `<span>quality share α: <b>${fx(ald,2)}</b></span><span>price share: <b>${fx(1-ald,2)}</b></span><span>λ: <b>${fx(lam,1)}</b> pts per price doubling</span>${isCustom(k,id) ? '<span class="chip perso">custom</span>' : '<span class="chip">default</span>'}`;
+  let h = '';
+  if(k === 'p'){
+    const a = SNAP.edit.default, b = profRes(id);
+    h = '<tr><th>Alias</th><th>Default</th><th>With these weights</th></tr>' + ORDER.map(t => {
+      const x = a[t], y = b[t]; const chg = x && y && sid(x.m) !== sid(y.m);
+      const c = z => modelCell(z);
+      return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
+    $('#wsub').textContent = pdesc(id) || '';
+  $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
+  } else if(k === 'e'){
+    const a = SNAP.edit.default, b = perRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
+    const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
+    h = `<tr><th>Key</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b>${id === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}${id === 'cron' ? ` <span class="chip warn" data-tip="${esc(CRON_WARN)}" title="${esc(CRON_WARN)}">cron fleet</span>` : ''}</td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
+    $('#wsub').textContent = '';
+    $('#wnote').textContent = 'Staff key '+(id === 'cron' ? 'cron' : 'staff.'+id)+': a mother key — Hermes receives '+(id === 'model' ? 'staff.model.default and staff.model.provider' : id === 'cron' ? 'cron.model and cron.model_provider' : 'staff.'+id+'.model and staff.'+id+'.provider')+', the model elected for this position with the key\'s weights, like an auxiliary slot. Generic weights, quality floor 25, sufficient quality '+fx(w[SAT],0)+'.'+(id === 'model' ? ' '+MODEL_WARN : id === 'cron' ? ' '+CRON_WARN : '');
+  } else {
+    const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
+    const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
+    h = `<tr><th>Slot</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b></td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
+    $('#wsub').textContent = '';
+    $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
+  }
+  $('#wres').innerHTML = h;
+  $('#wtitle').innerHTML = `<small>${k === 'p' ? 'Profile' : k === 'a' ? 'Auxiliary slot' : 'Staff key'}</small> ${esc(id)}`;
+}
+function applyW(w, fromSlider){
+  setCustom(EDIT.k, EDIT.id, w);
+  renderAll(fromSlider !== undefined);
+}
+let pinching = false;
+function bindPinch(svg, apply){
+  const P = new Map(); let d0 = 0;
+  const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]); };
+  svg.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse') return; P.set(e.pointerId, [e.clientX, e.clientY]); pinching = P.size === 2; d0 = pinching ? dist() : 0; });
+  svg.addEventListener('pointermove', e => {
+    if(!P.has(e.pointerId)) return;
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    if(P.size !== 2) return;
+    const d = dist(), [a, b] = [...P.values()];
+    if(d0 && d) apply(d0/d, (a[0]+b[0])/2, (a[1]+b[1])/2);
+    d0 = d;
+  });
+  const end = e => { P.delete(e.pointerId); pinching = P.size === 2; d0 = 0; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+}
+(function bindRadarZoom(){
+  const svg = $('#radar'), W = 440, H = 380;
+  let v = [0, 0, W, H];
+  const set = (x, y, w) => { w = Math.min(W, Math.max(W/4, w)); const h = H*w/W; v = [Math.min(W-w, Math.max(0, x)), Math.min(H-h, Math.max(0, y)), w, h]; svg.setAttribute('viewBox', v.join(' ')); };
+  const zoom = (f, cx = v[0]+v[2]/2, cy = v[1]+v[3]/2) => set(cx-(cx-v[0])*f, cy-(cy-v[1])*f, v[2]*f);
+  const reset = () => set(0, 0, W);
+  $('#rzin').onclick = () => zoom(.7);
+  $('#rzout').onclick = () => zoom(1/.7);
+  $('#rzreset').onclick = reset;
+  svg.addEventListener('dblclick', e => { if(!e.target.closest('.hd')) reset(); });
+  bindPinch(svg, (f, x, y) => { const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(f, p.x, p.y); });
+  svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); zoom(e.deltaY < 0 ? .8 : 1.25, p.x, p.y); }, {passive:false});
+  svg.addEventListener('pointerdown', e => {
+    if(e.button !== 0 || e.target.closest('.hd') || v[2] >= W) return;
+    const s = v.slice(), k = s[2]/svg.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY;
+    const move = ev => pinching ? up() : set(s[0]-(ev.clientX-x0)*k, s[1]-(ev.clientY-y0)*k, s[2]);
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  });
+})();
+(function bindDrag(){
+  const svg = $('#radar');
+  svg.addEventListener('pointermove', e => {
+    if(dragI < 0) return;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const v = ((p.x-RC.cx)*UV[dragI][0] + (p.y-RC.cy)*UV[dragI][1])/RC.k;
+    applyW(setAxis(getW(EDIT.k,EDIT.id), dragI, v));
+  });
+  const end = () => { dragI = -1; };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+})();
+(function bindSliderGuard(){
+  const box = $('#sliders'); let s = null;
+  const down = (t, o) => Math.abs(t.clientY-o.y) > 12 && Math.abs(t.clientY-o.y) > 1.5*Math.abs(t.clientX-o.x);
+  box.addEventListener('touchstart', e => {
+    const i = e.target.closest('input[type=range]'); s = null;
+    if(!i || e.touches.length !== 1) return;
+    const t = e.touches[0]; s = {el:i, x:t.clientX, y:t.clientY, v:i.value, down:false};
+  }, {passive:true});
+  box.addEventListener('touchmove', e => { if(s && e.touches.length === 1 && down(e.touches[0], s)) s.down = true; }, {passive:true});
+  box.addEventListener('touchend', () => {
+    const el = s && document.getElementById(s.el.id);
+    if(s && s.down && el && el.value !== s.v){ el.value = s.v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+    s = null;
+  }, {passive:true});
+})();
+
+function drawScatter(){
+  const el = $('#scatter'); const W = Math.max(300, el.clientWidth); const H = Math.round(Math.max(340, Math.min(500, W*0.55)));
+  const m = {l:42,r:12,t:10,b:36}; const {X0, X1, Y0, Y1} = ZV;
+  const x = c => m.l + (Math.log(c)-Math.log(X0))/(Math.log(X1)-Math.log(X0))*(W-m.l-m.r);
+  const y = q => H-m.b - (q-Y0)/(Y1-Y0)*(H-m.t-m.b);
+  const ms = M; const pk = profRes(PR);
+  const col = {}; TORD.forEach(t => col[t] = aliasCol(t));
+  const bands = TORD.map((t,i) => [t, i ? FLOORS[t] : Y0, i < TORD.length-1 ? FLOORS[TORD[i+1]] : Y1]).reverse();
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter plot of quality score against effective cost, by alias"><clipPath id="zc"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath>`;
+  bands.forEach((b,i) => { const lo = Math.max(b[1],Y0), hi = Math.min(b[2],Y1); if(hi <= lo) return;
+    s += `<rect x="${m.l}" y="${y(hi)}" width="${W-m.l-m.r}" height="${y(lo)-y(hi)}" fill="${col[b[0]]}" opacity="${i%2? .07:.12}"/>`; s += `<text x="${m.l+6}" y="${y(hi)+13}">${esc(lab(b[0]))}${b[0]===TORD[0]&&TORD.length>1?' (<'+b[2]+')':' ≥'+b[1]}</text>`; });
+  xtk(X0, X1).forEach(v => { s += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${cssv('--line')}"/><text x="${x(v)}" y="${H-m.b+15}" text-anchor="middle">${v<1?fx(v,v<.1?2:1):v}</text>`; });
+  ztk(Y0, Y1).forEach(v => { s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${cssv('--line')}" stroke-dasharray="${TORD.some(t => FLOORS[t] === v)?'0':'2 3'}"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`; });
+  s += `<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">effective cost, $ per million tokens (log scale)</text>`;
+  s += `<text transform="translate(11 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">LLM-Stats score</text>`;
+  const srt = ms.slice().sort((a,b)=>a.ceff-b.ceff||b.score-a.score); let best=-1, pf=[];
+  srt.forEach(d => { if(d.score>best){best=d.score; pf.push(d);} });
+  s += `<polyline clip-path="url(#zc)" fill="none" stroke="${cssv('--mark')}" stroke-width="1.5" stroke-dasharray="5 4" points="${pf.map(d=>x(d.ceff)+','+y(d.score)).join(' ')}"/>`;
+  ms.forEach((d,i) => {
+    const px = x(d.ceff), py = y(d.score);
+    if(px < m.l || px > W-m.r || py < m.t || py > H-m.b) return;
+    if(d.free) s += `<path data-i="${i}" d="M${px} ${py-7}L${px+7} ${py}L${px} ${py+7}L${px-7} ${py}Z" fill="${cssv('--free')}" stroke="${cssv('--ink')}" stroke-width=".8"/>`;
+    else s += `<circle data-i="${i}" cx="${px}" cy="${py}" r="4.6" fill="${col[d.tier]}" stroke="${cssv('--ink')}" stroke-width=".6" opacity=".92"/>`;
+  });
+  const seen = {}; ORDER.forEach(t => { const p = pk[t]; if(!p) return; (seen[sid(p.m)] = seen[sid(p.m)] || {m:p.m, t:[]}).t.push(t); });
+  const items = Object.values(seen).map(o => ({d:o.m, t:o.t, px:x(o.m.ceff), py:y(o.m.score)})).filter(o => o.px >= m.l && o.px <= W-m.r && o.py >= m.t && o.py <= H-m.b).sort((a,b)=>a.py-b.py);
+  let lastY = -99;
+  items.forEach(o => {
+    s += `<circle cx="${o.px}" cy="${o.py}" r="${o.d.free?11:9.5}" fill="none" stroke="${cssv('--mark')}" stroke-width="2.2"/>`;
+    let ty = Math.max(o.py+4, lastY+15); lastY = ty;
+    const lab = o.d.name+' · '+o.t.join(', ');
+    const tx = o.px + 15; const anchor = (tx + lab.length*6.2 > W-4) ? 'end' : 'start';
+    s += `<text class="pk" x="${anchor==='end'? o.px-15 : tx}" y="${ty}" text-anchor="${anchor}">${esc(lab)}</text>`;
+  });
+  s += '</svg>';
+  const tip = $('#tip'); el.innerHTML = s; el.appendChild(tip); bindZoom(el, W, H, m);
+  el.querySelectorAll('[data-i]').forEach(n => {
+    n.addEventListener('mousemove', e => { const d = ms[+n.dataset.i]; const r = el.getBoundingClientRect();
+      tip.innerHTML = `<b>${esc(d.name)}</b>${d.free?' (free)':''}<br>score ${fx(d.score,1)} · alias ${esc(d.tier)}<br>input ${costPair(d.pin, d.pout)}<br>effective cost ${fx(d.ceff,3)} $<br>Profile Q ${esc(PR)}: ${fx(SNAP.qpr[+n.dataset.i],1)}`;
+      tip.style.display='block'; let tx = e.clientX-r.left+12; if(tx>r.width-200) tx = e.clientX-r.left-210; tip.style.left=tx+'px'; tip.style.top=(e.clientY-r.top+12)+'px'; });
+    n.addEventListener('mouseleave', ()=>{tip.style.display='none';});
+  });
+  $('#mapleg').innerHTML = TIERS.map(t=>`<span><span class="dot" style="background:${col[t]}"></span>${esc(lab(t))}</span>`).join('') +
+    `<span><span class="dot" style="background:${cssv('--free')};border-radius:2px;transform:rotate(45deg)"></span>Free</span><span><span class="dot" style="border:2px solid ${cssv('--mark')};background:transparent"></span>Incumbent of ${esc(PR)}</span><span>Dashes: best quality reached at increasing cost</span>`;
+}
+
+const ZV0 = {X0:0.08, X1:25, Y0:24, Y1:62};
+let ZV = Object.assign({}, ZV0);
+const xtk = (a, b) => (b/a > 30 ? [0.01,0.03,0.1,0.3,1,3,10,30,100] : [0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100]).filter(v => v >= a && v <= b);
+const ztk = (a, b) => { const st = b-a > 20 ? 10 : b-a > 8 ? 5 : b-a > 3 ? 2 : .5, o = []; for(let v = Math.ceil(a/st)*st; v <= b; v += st) o.push(+v.toFixed(1)); return o; };
+const zfit = (a, b, lo, hi) => { if(b-a >= hi-lo) return [lo, hi]; if(a < lo){ b += lo-a; a = lo; } if(b > hi){ a -= b-hi; b = hi; } return [a, b]; };
+function zset(lx0, lx1, y0, y1){
+  const [a, b] = zfit(lx0, lx1, Math.log(ZV0.X0), Math.log(ZV0.X1)), [c, d] = zfit(y0, y1, ZV0.Y0, ZV0.Y1);
+  ZV = {X0:Math.exp(a), X1:Math.exp(b), Y0:c, Y1:d}; drawScatter();
+}
+const zreset = () => zset(Math.log(ZV0.X0), Math.log(ZV0.X1), ZV0.Y0, ZV0.Y1);
+function zoomBy(f, cx = .5, cy = .5){
+  const lx0 = Math.log(ZV.X0), lx1 = Math.log(ZV.X1), xc = lx0+(lx1-lx0)*cx, yc = ZV.Y1-(ZV.Y1-ZV.Y0)*cy;
+  if(f < 1 && (lx1-lx0)*f < .05*(Math.log(ZV0.X1)-Math.log(ZV0.X0))) return;
+  zset(xc-(xc-lx0)*f, xc+(lx1-xc)*f, yc-(yc-ZV.Y0)*f, yc+(ZV.Y1-yc)*f);
+}
+function bindZoom(el, W, H, m){
+  const pw = W-m.l-m.r, ph = H-m.t-m.b, clamp = v => Math.min(1, Math.max(0, v));
+  const frac = e => { const r = el.querySelector('svg').getBoundingClientRect(); return [clamp(((e.clientX-r.left)*(W/r.width)-m.l)/pw), clamp(((e.clientY-r.top)*(H/r.height)-m.t)/ph)]; };
+  const svg = el.querySelector('svg');
+  svg.addEventListener('wheel', e => { if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [cx, cy] = frac(e); zoomBy(e.deltaY < 0 ? .8 : 1.25, cx, cy); }, {passive:false});
+  svg.addEventListener('dblclick', zreset);
+  bindPinch(svg, (f, x, y) => { const [cx, cy] = frac({clientX: x, clientY: y}); zoomBy(f, cx, cy); });
+  svg.addEventListener('pointerdown', e => {
+    if(e.button !== 0) return;
+    const s = Object.assign({}, ZV), [ax, ay] = frac(e), lx0 = Math.log(s.X0), lx1 = Math.log(s.X1);
+    const x0 = e.clientX, y0 = e.clientY, sc = document.scrollingElement || document.documentElement, top0 = sc.scrollTop;
+    let mode = e.pointerType === 'mouse' ? 'pan' : '';
+    const move = ev => {
+      if(pinching) return up();
+      if(!mode && (Math.abs(ev.clientX-x0) > 6 || Math.abs(ev.clientY-y0) > 6)) mode = Math.abs(ev.clientY-y0) > Math.abs(ev.clientX-x0) ? 'scroll' : 'pan';
+      if(mode === 'scroll'){ sc.scrollTop = top0 - (ev.clientY-y0); return; }
+      const [bx, by] = frac(ev), dx = (bx-ax)*(lx1-lx0), dy = (by-ay)*(s.Y1-s.Y0);
+      zset(lx0-dx, lx1-dx, s.Y0+dy, s.Y1+dy);
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  });
+}
+$('#zin').onclick = () => zoomBy(.7);
+$('#zout').onclick = () => zoomBy(1/.7);
+$('#zreset').onclick = zreset;
+
+function renderMatrix(){
+  let h = '<tr><th>Profile</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th>' + TIERS.map(t=>`<th>${esc(lab(t))}</th>`).join('') + '</tr>';
+  profs().forEach(p => {
+    const r = profRes(p);
+    h += `<tr class="clickable ${p===PR?'sel':''}" data-p="${p}"><td><b>${p}</b>${isCustom('p',p) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted" style="font-size:12px" title="${esc(pdesc(p))}">${esc(cut(pdesc(p), 90))}</div></td><td class="mono">${fx(lamP(p),1)}</td>`;
+    TIERS.forEach(t => {
+      const x = r[t];
+      if(!x){ h += '<td>–</td>'; return; }
+      h += `<td class="cell"><b>${esc(x.m.name)}</b>${chips(x.m)}${x.moved==='up'?' <span class="chip good" title="Moved up: unconstrained, '+esc(x.ind.name)+'">↑</span>':x.moved==='down'?' <span class="chip promo" title="Moved down: unconstrained, '+esc(x.ind.name)+'">↓</span>':''}<small>${metaLines(x, {qLabel: 'Profile Q', score: true})}</small></td>`;
+    });
+    h += '</tr>';
+  });
+  const tb = $('#matrix'); tb.innerHTML = h;
+  tb.querySelectorAll('tr[data-p]').forEach(r => r.onclick = () => { PR = r.dataset.p; EDIT = {k:'p', id:PR}; renderAll(); if(narrow()) wOpen(true); });
+  }
+
+function renderAux(){
+  const mx = 20;
+  let h = '<tr><th>Slot</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Costs in/out</th><th>Fallback</th><th></th></tr>';
+  AUXL.slice().sort((a,b) => a.localeCompare(b)).forEach(k => {
+    const t = auxRes(k), w = getW('a',k), lam = lamA(k);
+    h += `<tr class="clickable ${EDIT.k==='a' && EDIT.id===k ? 'sel' : ''}" data-a="${k}"><td><b>${esc(k)}</b>${isCustom('a',k) ? ' <span class="chip perso">custom</span>' : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
+      <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td><td class="muted">${t && (t.fb || (t.twins || []).length) ? fbText(t) : '–'}</td>
+      <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
+  });
+  if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"><datalist id="auxpre"></datalist><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
+  const tb = $('#auxt'); tb.innerHTML = h;
+  $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
+    if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
+    if(AUXL.includes(id)){ msg.textContent = id + ' is already in the list.'; return; }
+    AUXL = AUXL.concat(id); inp.value = ''; msg.textContent = id in AUX ? '' : id + ': generic weights, adjust them in the editor.';
+    EDIT = {k:'a', id}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
+  tb.querySelectorAll('tr[data-a]').forEach(r => r.onclick = () => { EDIT = {k:'a', id:r.dataset.a}; renderAll(); if(narrow()) wOpen(true); });
+  tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
+    const r = await askRemove('the auxiliary slot ' + id);
+    if(r === 'cancel') return;
+    if(r === 'yes') await removePlanEntry('aux', id, () => { AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
+  });
+  $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
+}
+
+
+const MODEL_WARN = 'Default model: this key writes staff.model.default, the model every new session starts with. Changing it changes the default for all new sessions of every written profile.';
+const CRON_WARN = 'Cron fleet: this key writes cron.model and cron.model_provider, the model every unpinned scheduled job runs on, independent of the chat model.';
+function renderStaff(){
+  const mx = 20;
+  let h = '<tr><th>Key</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Costs in/out</th><th></th></tr>';
+  PERSL.slice().sort((a,b) => a.localeCompare(b)).forEach(k => {
+    const t = perRes(k), w = getW('e',k), lam = lamE(k);
+    h += `<tr class="clickable ${EDIT.k==='e' && EDIT.id===k ? 'sel' : ''}" data-e="${esc(k)}"><td><b>${esc(k)}</b>${isCustom('e',k) ? ' <span class="chip perso">custom</span>' : ''}${k === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}${k === 'cron' ? ` <span class="chip warn" data-tip="${esc(CRON_WARN)}" title="${esc(CRON_WARN)}">cron fleet</span>` : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
+      <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td>
+      <td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
+  });
+  if(!PERSL.length) h += '<tr><td colspan="6" class="muted">No key: nothing will be written under staff.</td></tr>';
+  h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. delegation" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"><div id="permsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="peraddbtn" type="button">Add</button></td></tr>';
+  const tb = $('#pert'); tb.innerHTML = h;
+  $('#peraddbtn').onclick = () => { const key = $('#pernew').value.trim().toLowerCase(), msg = $('#permsg');
+    const segs = key.split('.');
+    if(!key || segs.length > 5 || segs.some(s => !PKEY.test(s))){ msg.textContent = 'Invalid key: 1 to 5 dot-separated segments, each starting with a letter or a digit (- and _ allowed).'; return; }
+    if(PERSL.some(k => k === key || k.startsWith(key + '.') || key.startsWith(k + '.'))){ msg.textContent = 'This key conflicts with another one: a key cannot extend another.'; return; }
+    PERSL = PERSL.concat(key); $('#pernew').value = ''; msg.textContent = key === 'model' ? MODEL_WARN : key === 'cron' ? CRON_WARN : '';
+    EDIT = {k:'e', id:key}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
+  tb.querySelectorAll('tr[data-e]').forEach(r => r.onclick = () => { EDIT = {k:'e', id:r.dataset.e}; renderAll(); if(narrow()) wOpen(true); });
+  tb.querySelectorAll('.perdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const key = b.dataset.d;
+    const r = await askRemove('the staff key ' + key);
+    if(r === 'cancel') return;
+    if(r === 'yes') await removePlanEntry('staff', key, () => { PERSL = PERSL.filter(x => x !== key); delete CUSTOM['e:'+key]; fillSelects(); renderAll(); });
+  });
+}
+
+
+function bindModalX(modal, onClose){
+  let x = modal.querySelector('.modal-x');
+  if(!x){ x = document.createElement('button'); x.className = 'btn wclose delx modal-x'; x.type = 'button'; x.setAttribute('aria-label','Close'); x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>'; (modal.querySelector('.modal-card')||modal).appendChild(x); }
+  x.onclick = () => onClose();
+  modal.addEventListener('click', e => { if(e.target === modal) onClose(); });
+  if(modal.tagName !== 'DIALOG'){ const h = e => { if(e.key === 'Escape'){ document.removeEventListener('keydown', h); onClose(); } }; document.addEventListener('keydown', h); }
+}
+function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); bindModalX(m, () => done('cancel')); }); }
+async function removeFromConfig(kind, id){ return await api('POST', '/api/remove', {type: kind, name: id, all: true}); }
+const planSnap = () => JSON.stringify({a: AUXL, e: PERSL, l: ALIASL, f: HASFREE, c: CUSTOM, ed: EDIT});
+const planRestore = snap => { const o = JSON.parse(snap); AUXL = o.a; PERSL = o.e; ALIASL = o.l; HASFREE = o.f; CUSTOM = o.c; EDIT = o.ed; aliasChanged(); };
+async function removePlanEntry(kind, id, afterPlan){
+  const snap = planSnap();
+  afterPlan();
+  const t = document.createElement('div'); t.className = 'toast busy'; t.setAttribute('role', 'status');
+  t.textContent = 'Removing ' + id + ' from the Hermes configs…';
+  $('#toasts').appendChild(t);
+  let res;
+  try { res = await removeFromConfig(kind, id); }
+  catch(e){ t.remove(); planRestore(snap); toast('Could not remove ' + esc(id) + ' from the Hermes configs (kept in the plan): ' + esc(e.message), true); return false; }
+  t.remove();
+  if(!res.ok){ planRestore(snap); toast('Could not remove from the Hermes configs (kept in the plan).', true); return false; }
+  toast(res.removed > 0 ? 'Removed from the plan and from the Hermes configs.' : 'Removed from the plan (not present in the Hermes configs).');
+  return true;
+}
+function renderAlias(){
+  const bound = a => m => (a.min_cost == null || m.ceff >= a.min_cost) && (a.max_cost == null || m.ceff <= a.max_cost);
+  const cnt = t => { const a = ALIASL.find(x => x.id === t) || {}, ok = bound(a); return M.filter(m => m.tier === t && ok(m)).length; };
+  const cntOpen = t => { const a = ALIASL.find(x => x.id === t) || {}, ok = bound(a); return M.filter(ok).length; };
+  const axisSel = (id, w) => {
+    const one = w && w.length === ECO+1 && w.filter(x => x > 0).length === 1 ? String(w.findIndex(x => x > 0)) : '';
+    return `<select class="alw" data-a="${esc(id)}" aria-label="Weights of ${esc(id)}" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)">`
+      + `<option value=""${one === '' ? ' selected' : ''}>profile weights</option>`
+      + AXN.map((n, i) => `<option value="${i}"${one === String(i) ? ' selected' : ''}>${esc(n)} only</option>`).join('') + '</select>';
+  };
+  let h = '<tr><th>Alias</th><th>LLM-Stats floor</th><th>Rule</th><th>Bounds</th><th>Models</th><th></th></tr>';
+  if(HASFREE) h += `<tr><td><b>free</b></td><td class="muted">none: best free model of the profile</td><td class="muted">—</td><td class="muted">—</td><td class="mono">${M.filter(m => m.free).length}</td><td><button class="btn aldel" data-d="free" aria-label="Delete the free alias" title="Delete">✕</button></td></tr>`;
+  const num = (id, kind, v, ph, wd) => `<input class="${kind}" data-a="${esc(id)}" type="number" min="0" step="0.1" value="${v == null ? '' : v}" placeholder="${ph}" aria-label="${ph} of ${esc(id)}" style="width:${wd}px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)">`;
+  ORDER.forEach(t => { const a = ALIASL.find(x => x.id === t) || {id: t, floor: FLOORS[t]};
+    h += `<tr><td><b>${esc(t)}</b></td><td><input class="alfl mono" data-a="${esc(t)}" type="number" min="0" max="100" step="1" value="${FLOORS[t]}" aria-label="Floor of ${esc(t)}" style="width:84px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>`
+      + `<td>${FLOORS[t] > 0 ? '<span class="muted">band</span>' : axisSel(t, a.weights)}</td>`
+      + `<td class="lims"><label class="lim" title="Hard price bound: a model whose effective cost is above it is refused"><span>≤ $</span>${num(t, 'almx', a.max_cost, 'any', 58)}</label><label class="lim" title="Quality cap: beyond it the quality stops counting and the cheaper model wins"><span>Q ≤</span>${num(t, 'alsat', a.sat, 'max', 52)}</label></td>`
+      + `<td class="mono" title="${FLOORS[t] > 0 ? 'models of the band within the bounds' : 'models within the bounds'}">${FLOORS[t] > 0 ? cnt(t) : cntOpen(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
+  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
+    + '<td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
+    + `<td>${axisSel('', null)}</td><td class="muted">after adding</td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>`;
+  const tb = $('#alt'); tb.innerHTML = h;
+  const wsel = el => { const v = el.value; if(v === '') return null; const w = new Array(ECO+1).fill(0); w[+v] = 1; return w; };
+  tb.querySelectorAll('.alw').forEach(s => s.onchange = () => { const id = s.dataset.a, w = wsel(s);
+    ALIASL = ALIASL.map(a => { if(a.id !== id) return a; const b = Object.assign({}, a); if(w) b.weights = w; else delete b.weights; return b; }); aliasChanged(); });
+  const setNum = (cls, key) => tb.querySelectorAll('.' + cls).forEach(i => i.onchange = () => { const id = i.dataset.a, raw = i.value.trim(), v = raw === '' ? null : +raw;
+    if(v !== null && !(v >= 0)) return;
+    ALIASL = ALIASL.map(a => { if(a.id !== id) return a; const b = Object.assign({}, a); if(v === null) delete b[key]; else b[key] = v; return b; });
+    aliasChanged(); });
+  setNum('almx', 'max_cost'); setNum('alsat', 'sat');
+  $('#aladdbtn').onclick = () => { const id = $('#alnew').value.trim().toLowerCase().replace(/^model_aliases\./, ''), fv = $('#alfloor2').value, msg = $('#almsg'), w = wsel($('.alw[data-a=""]'));
+    if(!ANAME.test(id)){ msg.textContent = 'Invalid name: lowercase letters, digits and _, starting with a letter.'; return; }
+    if(id === 'free'){ if(HASFREE){ msg.textContent = 'free is already in the list.'; return; } HASFREE = true; }
+    else { const v = fv === '' ? NaN : +fv; if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; return; } if(v > 0 && ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; return; }
+      ALIASL = ALIASL.concat(w ? {id, floor:v, weights:w} : {id, floor:v}); }
+    $('#alnew').value = ''; $('#alfloor2').value = ''; msg.textContent = ''; aliasChanged(); };
+  tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
+    const r = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
+    if(r === 'cancel') return;
+    if(r === 'yes') await removePlanEntry('alias', id, () => { if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id); $('#almsg').textContent = ''; aliasChanged(); });
+  });
+  tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
+    if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; renderAlias(); return; }
+    if(v > 0 && ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; renderAlias(); return; }
+    ALIASL = ALIASL.map(a => a.id === id ? Object.assign({}, a, {floor:v}) : a); msg.textContent = ''; aliasChanged(); });
+}
+
+
+function renderMethod(){
+  const L = SNAP.meta.log, tot = SNAP.meta.n_nous;
+  const LAB = {'no score':'Unscored','aliases/batch merged':'Aliases and batches merged','embeddings excluded':'Embeddings excluded','region/TEE variant merged':'Region, TEE or suffix variants','duplicate (same model)':'Duplicates'};
+  const COL = [cssv('--muted'), cssv('--t-medium'), cssv('--t-small'), cssv('--t-deep'), cssv('--t-frontier')];
+  const seg = [['Kept',SNAP.meta.n_scored,cssv('--mark')]].concat(Object.entries(L).map(([k,v],i) => [LAB[k] || k, v, COL[i % COL.length]]));
+  const srcs = PROVS.map(k => '<b>' + PROVN[k] + '</b> : ' + provSrc(k)).join('<br>');
+  $('#srcprice').innerHTML = srcs; $('#srcprice2').innerHTML = srcs;
+  $('#provlinks').innerHTML = PROVS.map(k => { const p = (PINFO[k] || {}).platform; return p ? '<a href="' + esc(p) + '" target="_blank" rel="noopener">' + esc(PROVN[k]) + '</a>' : esc(PROVN[k]); }).join(', ');
+  $('#nousnote').hidden = !PROVS.includes('nous');
+  const offered = list => new Set(list.map(m => m.name + '|' + m.free + '|' + m.pin.toFixed(6) + '|' + m.pout.toFixed(6))).size;
+  const ns = offered(M), nu = offered(MUS.filter(m => !M.some(s => s.name === m.name && s.free === m.free && +s.pin === +m.pin && +s.pout === +m.pout)));
+  $('#modsum').textContent = 'All models · ' + ns + '/' + (ns + nu) + ' scored';
+  $('#noscore').textContent = (L['no score'] || 0) + ' entries (' + provLabel() + ") have no score (models too recent or missing from the LLM-Stats extract): they cannot be incumbents.";
+  $('#funnel').innerHTML = seg.map(s=>`<span style="width:${s[1]/tot*100}%;background:${s[2]}" title="${s[0]} : ${s[1]}"></span>`).join('');
+  $('#funnelleg').innerHTML = seg.map(s=>`<span><span class="dot" style="background:${s[2]}"></span>${s[0]} <span class="mono">${s[1]}</span></span>`).join('');
+}
+let sortK='score', sortD=-1, q='';
+function renderModels(){
+  const cols = [['name','Model'],['prov','Publisher'],['tier','Alias'],['score','Score'],['pin','Input $'],['pout','Output $'],['ceff','Eff. cost $'],['tools','Tools'],['vision','Vision'],['ctx','Context']];
+  const by = new Map(), key = m => m.name + '|' + m.free + '|' + m.pin.toFixed(6) + '|' + m.pout.toFixed(6);
+  M.forEach(m => { const k = key(m), g = by.get(k); if(!g) by.set(k, [m]); else g.push(m); });
+  let rows = [...by.values()].map(g => { g.sort((a, b) => a.ceff - b.ceff || (a.id < b.id ? -1 : 1)); return {...g[0], others: g.slice(1)}; });
+  MUS.forEach(m => { if(!by.has(key(m))) rows.push({...m, tier: '–', score: null, ceff: 0.75*m.pin + 0.25*m.pout, others: []}); });
+  const offers = {}; rows.forEach(m => { const k = m.name + '|' + m.free; offers[k] = (offers[k] || 0) + 1; });
+  rows = rows.filter(m => (m.name+' '+m.prov).toLowerCase().includes(q));
+  const also = m => m.others.length ? '<div class="muted" style="font-size:11.5px">also at ' + m.others.map(o => esc(PROVN[o.src] || o.src)).join(' · ') + '</div>' : '';
+  rows.sort((a,b) => { const v = m => m[sortK] == null ? (sortK === 'score' ? -Infinity : '') : m[sortK]; const x = v(a), y = v(b);
+    return (typeof x === 'string' ? x.localeCompare(y) : (x > y) - (x < y)) * sortD; });
+  $('#mtab').innerHTML = '<tr>' + cols.map(c=>`<th data-k="${c[0]}" tabindex="0" aria-sort="${c[0]===sortK?(sortD<0?'descending':'ascending'):'none'}">${c[1]}${c[0]===sortK?(sortD<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>' +
+   rows.map(m=>`<tr${m.score == null ? ' class="noscore"' : ''}><td>${esc(m.name)}${m.score == null ? ' <span class="chip">no score</span>' : chips(m, offers[m.name + '|' + m.free] < 2)}${also(m)}</td><td>${esc(m.prov)}</td><td>${m.tier}</td><td class="mono">${m.score == null ? '–' : fx(m.score,1)}</td><td class="mono">${fx(m.pin)}</td><td class="mono">${fx(m.pout)}</td><td class="mono">${fx(m.ceff,3)}</td><td>${m.tools?'yes':'no'}</td><td>${m.vision?'yes':'no'}</td><td class="mono">${m.ctx>=1e6?fx(m.ctx/1e6,1)+' M':Math.round(m.ctx/1000)+' k'}</td></tr>`).join('');
+  $('#mtab').querySelectorAll('th[data-k]').forEach(th => { const go=()=>{ const k=th.dataset.k; if(sortK===k) sortD*=-1; else {sortK=k; sortD=(k==='name'||k==='prov'||k==='tier')?1:-1;} renderModels(); }; th.onclick=go; th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}}; });
+}
+$('#msearch').addEventListener('input', e => { q = e.target.value.toLowerCase(); renderModels(); });
+
+let saveTimer = 0, lastSaved = null;
+function saveState(){
+  if(!SNAP) return;
+  const txt = JSON.stringify(SNAP.config);
+  if(txt === lastSaved) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => api('POST', '/api/save', {config: SNAP.config}).then(() => { lastSaved = txt; renderStore(); }, e => cfgMsg('Save refused: '+e.message, true)), 500);
+}
+const cfgObj = () => SNAP ? SNAP.config : null;
+function renderStore(){ $('#savest').textContent = 'Weights saved automatically in '+SERVED_FILE+'.'; $('#savest').style.color = ''; }
+async function applyConfig(cfg){
+  const r = await api('POST', '/api/config', {config: cfg});
+  setProviders(r.providers);
+  FREEONLY = (r.free_only || []).filter(k => PROVS.includes(k));
+  Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; PERSL = r.staff || []; syncLadder(); staticDone = false;
+  if(cfg.hermes_profiles != null) HP = r.hermes_profiles;
+  fillSelects();
+  return Object.keys(r.custom).length;
+}
+const cfgText = () => JSON.stringify(cfgObj(), null, 2);
+const cfgMsg = (t, bad) => { for(const m of [$('#dlgst'), $('#savest')]){ m.textContent = t; m.style.color = bad ? 'var(--free)' : 'var(--muted)'; } };
+async function importText(t){
+  try{
+    let o = JSON.parse(t);
+    if(o && o.config && o.selection) o = o.config;
+    if(o && o.hermes_profiles && !('profiles' in o) && !('aux' in o) && !('delta' in o)){
+      HP = o.hermes_profiles.map(p => ({name:String(p.name), description:String(p.description || '').slice(0,300)}));
+      const ax = Array.isArray(o.hermes_aux) ? [...new Set(o.hermes_aux.filter(k => typeof k === 'string' && ANAME.test(k)))] : null;
+      if(ax && ax.length){ AUXL = ax; Object.keys(CUSTOM).filter(k => k[0] === 'a' && !ax.includes(k.slice(2))).forEach(k => delete CUSTOM[k]); }
+      fillSelects(); renderAll();
+      cfgMsg(HP.length + ' Hermes profile(s) imported' + (ax && ax.length ? ', ' + ax.length + ' auxiliary slot(s) from the default profile.' : '.')); return;
+    }
+    const n = await applyConfig(o); renderAll(); cfgMsg('Applied: '+n+' custom entity(ies), minimum gap '+SEPV+'.'); }
+  catch(e){ cfgMsg('Refused: '+e.message, true); }
+}
+$('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => cfgMsg('Copied.'), () => cfgMsg('Copy refused by the browser.', true));
+$('#mexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
+$('#screfresh').onclick = async e => {
+  const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Refreshing the LLM Stats scores (about 2 minutes)…');
+  try{ PINFO = (await api('POST', '/api/refresh-scores', {})).provider_info; toast('Scores refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
+  b.disabled = false; t.textContent = label;
+};
+$('#catrefresh').onclick = async e => {
+  const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Downloading the catalogs of the selected providers…');
+  try{ PINFO = (await api('POST', '/api/refresh', {providers: PROVS})).provider_info; if(SNAP) delete SNAP.models_key; toast('Catalog refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
+  b.disabled = false; t.textContent = label;
+};
+const toast = (html, bad) => {
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.innerHTML = html;
+  const close = () => { clearTimeout(timer); t.remove(); };
+  const timer = setTimeout(close, 8000);
+  t.tabIndex = 0; t.title = 'Click to close'; t.setAttribute('role', 'status');
+  t.onclick = close;
+  t.onkeydown = e => { if(['Escape','Enter',' '].includes(e.key)){ e.preventDefault(); close(); } };
+  $('#toasts').appendChild(t);
+};
+const badge = (v, cls) => '<span class="bd ' + cls + (v == null ? ' unset' : '') + '">' + (v == null ? 'unset' : esc(typeof v === 'string' ? v : JSON.stringify(v))) + '</span>';
+const shown = v => { if(v == null) return null; try{ const l = JSON.parse(v); if(Array.isArray(l)) return l.map(x => x.provider + '/' + x.model).join(', '); }catch(e){} return v; };
+function diffHtml(rows){
+  if(!rows.length) return '<p class="muted" style="margin:0">Nothing to change.</p>';
+  const by = {};
+  rows.forEach(r => { const parts = r.key.split('.'); ((by[r.profile] ||= {})[parts.slice(0, -1).join('.')] ||= []).push([parts[parts.length - 1], r]); });
+  return Object.entries(by).map(([prof, groups]) => '<section><h3>Profile <b>' + esc(prof) + '</b></h3>' + Object.entries(groups).map(([g, fields]) => {
+    const i = g.indexOf('.'), sec = g.slice(0, i), name = g.slice(i + 1);
+    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : sec === 'staff' ? 'key' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
+      fields.map(([f, r]) => '<div class="dr"><span class="df">' + esc(f.replace('fallback_chain', 'fallback')) + '</span>' + badge(shown(r.old), 'old') + '<span class="ar" aria-label="becomes">→</span>' + badge(shown(r.value), 'new') + '</div>').join('') + '</div>';
+  }).join('') + '</section>').join('');
+}
+const showPreview = async () => {
+  const go = $('#appgo'), st = $('#dlgst'); go.disabled = true; st.style.color = ''; st.textContent = 'Computing changes…';
+  try{
+    const r = await applyReq(true);
+    $('#appcmd').innerHTML = diffHtml(r.rows.filter(x => x.changed));
+    st.textContent = r.changed ? r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.' : 'Hermes already matches. Writing only marks these weights as saved.'; go.disabled = false;
+  }catch(e){ $('#appcmd').innerHTML = ''; cfgMsg('Preview refused: ' + e.message, true); }
+};
+const openSave = () => { $('#appdlg').showModal(); showPreview(); };
+$('#appdlg').addEventListener('click', e => { if(e.target === $('#appdlg')) $('#appdlg').close(); });
+$('#appdlg').addEventListener('cancel', e => {}); bindModalX($('#appdlg'), () => $('#appdlg').close());
+$('#save').onclick = openSave; $('#wsave').onclick = openSave;
+$('#appdlgx').onclick = () => $('#appdlg').close();
+$('#appgo').onclick = async () => {
+  const btn = $('#appgo');
+  try{
+    btn.disabled = true; cfgMsg('Writing to Hermes…');
+    const id = (await applyReq(false)).job; let job, r;
+    for(;;){
+      await new Promise(ok => setTimeout(ok, 700));
+      job = await api('GET', '/api/job/' + id);
+      if(job.status === 'running'){ cfgMsg('Writing to Hermes…' + (job.total ? ' ' + job.done + '/' + job.total : '')); continue; }
+      if(job.status === 'failed') throw new Error(job.error);
+      r = job.result; break;
+    }
+    const done = r.files.filter(f => f.changes);
+    cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
+    done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));
+    SAVED = JSON.parse(JSON.stringify(CUSTOM));
+    if(!r.changed) toast('Hermes already matches: weights marked as saved.');
+    $('#appdlg').close();
+  }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); btn.disabled = false; }
+};
+let SAVED = null;
+const loadSaved = async cfg => { SAVED = cfg ? (await api('POST', '/api/config', {config: cfg})).custom : null; };
+const savedKey = () => EDIT.k + ':' + EDIT.id;
+$('#wrevert').onclick = () => {
+  const k = savedKey();
+  if(SAVED[k]) CUSTOM[k] = SAVED[k].slice(); else delete CUSTOM[k];
+  cfgMsg('Weights of ' + EDIT.id + ' reverted to the last write to Hermes.'); renderAll();
+};
+let CPT = new Set();
+function renderCopyTargets(){
+  const src = EDIT.k + ':' + EDIT.id;
+  const profList = profs().map(p => 'p:' + p).filter(k => k !== src), auxList = AUXL.map(a => 'a:' + a).filter(k => k !== src), perList = PERSL.map(e => 'e:' + e).filter(k => k !== src), all = profList.concat(auxList, perList);
+  CPT = new Set([...CPT].filter(k => all.includes(k)));
+  const row = k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2)); return l; };
+  const divider = t => { const d = document.createElement('div'); d.className = 'cpdiv'; d.textContent = t; return d; };
+  const rows = [...(profList.length ? [divider('Profiles'), ...profList.map(row)] : []), ...(auxList.length ? [divider('Auxiliary'), ...auxList.map(row)] : []), ...(perList.length ? [divider('Staff'), ...perList.map(row)] : [])];
+  const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy weights here';
+  go.onclick = () => {
+    const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
+    CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'p' ? w.slice() : w.concat(getW(kk, id)[SAT])); });
+    CPT = new Set(); $('#cpsel').open = false; cfgMsg('Weights of ' + EDIT.id + ' copied to ' + n + ' entity(ies).'); renderAll();
+  };
+  const h = document.createElement('div'); h.className = 'muted'; h.style.cssText = 'font-size:12px;padding:4px 10px'; h.textContent = 'Copy ' + EDIT.id + ' weights to';
+  $('#cpmenu').replaceChildren(h, ...rows, go);
+}
+$('#mimp').onclick = () => $('#cfgin').click();
+const moreBox = $('#moresel'), moreSet = o => { moreBox.classList.toggle('open', o); $('#moretog').setAttribute('aria-expanded', o); };
+$('#moretog').onclick = () => moreSet(!moreBox.classList.contains('open'));
+$('#moremenu').onclick = e => { if(e.target.closest('button')) moreSet(false); };
+document.addEventListener('click', e => { if(!moreBox.contains(e.target)) moreSet(false); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && moreBox.classList.contains('open')){ moreSet(false); $('#moretog').focus(); } });
+$('#cfgin').onchange = e => { const f = e.target.files[0]; if(f) f.text().then(importText); e.target.value = ''; };
+document.querySelectorAll('.help').forEach(h => { if(!h.getAttribute('aria-label')) h.setAttribute('aria-label', h.dataset.tip || 'Help'); });
+function placeTip(el){
+  if(!el || !el.dataset.tip) return;
+  const r = el.getBoundingClientRect(), w = Math.min(280, innerWidth * .7);
+  el.style.setProperty('--tx', Math.max(8, Math.min(r.left, innerWidth - w - 24)) + 'px');
+  el.style.setProperty('--ty', (r.bottom + 6) + 'px');
+}
+document.addEventListener('mouseover', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if(h) placeTip(h); });
+document.addEventListener('focusin', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if(h) placeTip(h); });
+document.addEventListener('click', e => { if(e.target.closest && e.target.closest('.help')) e.preventDefault(); });
+const wp = $('#p-weights'), wsc = $('#wscrim');
+const wOpen = o => { wp.classList.toggle('open', o); wsc.classList.toggle('open', o); document.body.classList.toggle('wopen', o); };
+$('#wclose').onclick = () => wOpen(false); wsc.onclick = () => wOpen(false);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') wOpen(false); });
+const narrow = () => matchMedia('(max-width:1259px)').matches;
+let staticDone = false, inflight = false, dirty = false, pendingLight;
+function renderAll(light){
+  pendingLight = pendingLight === undefined ? !!light : (pendingLight && !!light);
+  if(inflight){ dirty = true; return; }
+  refresh();
+}
+async function refresh(){
+  inflight = true; const light = pendingLight; pendingLight = undefined;
+  try{
+    const b = await api('POST', '/api/bundle', {providers:PROVS, free_only:FREEONLY, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, staff:PERSL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
+    if(b.models) staticDone = false; else b.models = SNAP.models;
+    SNAP = b; M = b.models; MUS = b.unscored || []; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
+    const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
+    Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd); Object.values(b.staff || {}).forEach(hyd);
+    if(b.edit.default && b.edit.default.mi !== undefined) hyd(b.edit.default); else Object.values(b.edit.default || {}).forEach(hyd);
+    paint(light);
+  }catch(e){ cfgMsg('Calculation refused: '+e.message, true); }
+  inflight = false;
+  if(dirty){ dirty = false; refresh(); }
+}
+const snapDate = () => SNAP.meta.fetched_at || 'unknown date (run refresh)';
+function paint(light){
+  saveState();
+  renderCopyTargets();
+  const sk = savedKey(); $('#wrevert').disabled = !SAVED || JSON.stringify(SAVED[sk] || null) === JSON.stringify(CUSTOM[sk] || null);
+  renderStore();
+  $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
+  $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
+  document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
+  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux(); renderStaff();
+  if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
+}
+let COSTK = {cost_floor: 0.10, cost_ceil: 60};
+function fillConstants(){
+  const f = {'k-floor': fx(COSTK.cost_floor, 2), 'k-ceil': fx(COSTK.cost_ceil, 0), 'k-log2': fx(Math.log2(COSTK.cost_ceil / COSTK.cost_floor), 2)};
+  for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });
+}
+let AP = {enabled: false, minutes: 60, profiles: ['default'], last_run: null, last_result: ''};
+const AP_PRESETS = [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [180, '3 hours'], [360, '6 hours'], [720, '12 hours'], [1440, '1 day']];
+function apPresets(min){
+  const opts = AP_PRESETS.map(([m, l]) => `<option value="${m}"${m === min ? ' selected' : ''}>${l}</option>`).join('');
+  $('#appre').innerHTML = (AP_PRESETS.some(([m]) => m === min) ? '' : '<option value="" selected>Custom…</option>') + opts;
+  $('#apmin').value = min;
+}
+function apSync(){
+  const v = +$('#apmin').value, sel = $('#appre');
+  const hit = [...sel.options].find(o => o.value !== '' && +o.value === v);
+  if(hit){ sel.value = hit.value; return; }
+  if(![...sel.options].some(o => o.value === '')) sel.insertAdjacentHTML('afterbegin', '<option value="">Custom…</option>');
+  sel.value = '';
+}
+function apAll(){
+  const bs = [...$('#apfl').querySelectorAll('input')];
+  $('#apall').textContent = bs.length && bs.every(b => b.checked) ? 'none' : 'all';
+  $('#apall').hidden = !bs.length;
+}
+function apProfiles(want){
+  const known = (HP || []).map(p => typeof p === 'string' ? p : p.name).filter(Boolean);
+  const all = [...new Set([...known, ...(want || [])])];
+  $('#apfl').innerHTML = all.map(n => `<label><input type="checkbox" value="${esc(n)}"${(want || []).includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('');
+  apAll();
+}
+function apShow(){
+  const st = AP || {};
+  $('#apbtn').classList.toggle('on', !!st.enabled);
+  $('#apbtn').title = st.enabled ? `Autopilot on, every ${st.minutes} min` : 'Autopilot: rebuild the data and write the saved plan at each period';
+  $('#apen').checked = !!st.enabled; $('#apdlg .sw').classList.toggle('on', !!st.enabled); apPresets(st.minutes || 360);
+  apProfiles(st.profiles || ['default']);
+  const nx = st.enabled ? (st.next_run && st.next_run * 1000) : null;
+  const due = nx ? (nx <= Date.now() ? 'due now' : 'next ' + new Date(nx).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})) : '';
+  const lr = st.last_result || '', when = lr.slice(11, 16), bad = /failed|not rebuilt/.test(lr);
+  const st_ = $('#apst');
+  st_.className = 'ast' + (bad ? ' bad' : '');
+  st_.innerHTML = esc([st.running ? 'running' : 'stopped', due, when ? 'last ' + when + (bad ? ' failed' : ' ok') : 'no pass yet'].filter(Boolean).join(' · '));
+  st_.title = lr;
+}
+$('#apen').onchange = () => $('#apdlg .sw').classList.toggle('on', $('#apen').checked);
+$('#appre').onchange = () => { const v = +$('#appre').value; if(v) $('#apmin').value = v; };
+$('#apmin').oninput = apSync;
+$('#apall').onclick = () => { const bs = [...$('#apfl').querySelectorAll('input')], on = bs.some(b => !b.checked); bs.forEach(b => { b.checked = on; }); apAll(); };
+$('#apfl').addEventListener('change', apAll);
+$('#apbtn').onclick = () => { apShow(); $('#apdlg').showModal(); };
+$('#apx').onclick = () => $('#apdlg').close();
+$('#apz').onclick = () => $('#apdlg').close();
+$('#apgo').onclick = async () => {
+  const profs = [...$('#apfl').querySelectorAll('input:checked')].map(b => b.value);
+  const m = +$('#apmin').value;
+  if(!(m >= 15 && m <= 1440)){ toast('Pick a period.', true); return; }
+  if(!profs.length){ toast('At least one profile.', true); return; }
+  try{ const r = await api('POST', '/api/autopilot', {enabled: $('#apen').checked, minutes: m, profiles: profs});
+    AP = r.autopilot; apShow(); $('#apdlg').close();
+    toast(AP.enabled ? `Autopilot on, every ${AP.minutes} min.` : 'Autopilot off.');
+  }catch(err){ toast(esc(err.message), true); }
+};
+$('#onbform').onsubmit = async e => {
+  e.preventDefault();
+  const v = $('#onbkeyin').value.trim();
+  if(!v){ toast('Paste the key first.', true); return; }
+  const b = $('#onbsave'), label = b.textContent;
+  b.disabled = true; b.textContent = 'Saving…';
+  try{
+    await api('POST', '/api/scores-key', {key: v});
+    $('#onbkeyin').value = ''; $('#onbkey').hidden = true;
+    toast('Key saved. Use “Refresh scores” at the bottom of the page to fetch the scores.');
+  }catch(err){ toast(esc(err.message), true); }
+  b.disabled = false; b.textContent = label;
+};
+$('#onbgo').onclick = () => {
+  const box = $('#methbox'), doc = $('#scoredoc');
+  box.open = true; doc.open = true;
+  setTimeout(() => {
+    const bar = document.querySelector('.controls');
+    const off = (bar ? bar.getBoundingClientRect().height : 0) + 14;
+    window.scrollTo({top: box.getBoundingClientRect().top + window.scrollY - off});
+  }, 60);
+};
+(async function init(){
+  try{
+    const st = await api('GET', '/api/state');
+    const av = $('#appver'); if (av && st.version) { av.textContent = st.version; if (st.version_url) av.href = st.version_url; }
+    PINFO = st.provider_info || {}; ALLPROV = st.providers; DEFAULT_AUX = st.defaults.aux; DEFAULT_ALIASES = st.defaults.aliases; GENERIC_AUX = st.defaults.generic_aux; SERVED_FILE = st.weights_file;
+    if(st.refreshing) $('#screfresh').disabled = true;
+    if(!st.scores_key) $('#onbkey').hidden = false;
+    AUXL = (st.hermes.aux.length ? st.hermes.aux : DEFAULT_AUX).slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a));
+    if(st.hermes.profiles.length) HP = st.hermes.profiles;
+    PRESETS = st.presets || {};
+    COSTK = st.constants; fillConstants();
+    syncLadder();
+    const dp = (st.hermes.providers || []).filter(k => (PINFO[k] || {}).ready); if(dp.length) setProviders(dp);
+    if(st.saved){ try{ await applyConfig(st.saved); }catch(e){ cfgMsg('Weights file refused: '+e.message, true); } }
+    if(st.hermes.profiles.length){ HP = st.hermes.profiles; fillSelects(); }
+    try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
+    AP = st.autopilot || AP; apShow();
+    renderAll();
+  }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>uv run roster serve</code>.</p>'); }
+})();
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawScatter, 120); });
+</script>
+</body>
+</html>
