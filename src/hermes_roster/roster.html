@@ -264,6 +264,9 @@ dialog h2{margin:0}
 .toast{background:var(--tip-bg);color:var(--tip-fg);border:1px solid var(--tip-line);border-radius:2px;padding:10px 14px;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer}
 .toast:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
 .toast.bad{border-color:var(--free)}
+.toast.busy{display:flex;align-items:center;gap:9px;cursor:default}
+.toast.busy::before{content:"";flex:none;width:12px;height:12px;border:2px solid var(--tip-line);border-top-color:var(--mark);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .toast small{display:block;opacity:.75;font-family:var(--mono);font-size:11.5px;word-break:break-all}
 .hero{padding:30px 0 20px}
 .hero h1 .logo{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em}
@@ -477,8 +480,8 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   </section>
 
   <section class="panel" id="p-staff">
-    <div class="ph"><h2>Staff keys</h2><span class="help" tabindex="0" data-tip="Elected keys written under staff in config.yaml, next to model_aliases and auxiliary. A key is a mother key: Hermes receives staff.<key>.model and staff.<key>.provider, the model elected for that position with the key's weights (generic by default, click a row to adjust them). The key model alone writes staff.model.default: the default model of every new session.">?</span></div>
-    <p class="lead">One row per <span class="mono">staff.&lt;key&gt;</span> written into each profile: a mother key of up to 5 dot-separated segments, filled with the model elected for its weights, like an auxiliary slot. The key <span class="mono">model</span> sets the default model of all new sessions.</p>
+    <div class="ph"><h2>Staff keys</h2><span class="help" tabindex="0" data-tip="Elected keys written under staff in config.yaml, next to model_aliases and auxiliary. A key is a mother key: Hermes receives staff.<key>.model and staff.<key>.provider, the model elected for that position with the key's weights (generic by default, click a row to adjust them). The key model alone writes staff.model.default: the default model of every new session. The key cron writes cron.model and cron.model_provider: the model of every unpinned scheduled job, independent of the chat model.">?</span></div>
+    <p class="lead">One row per <span class="mono">staff.&lt;key&gt;</span> written into each profile: a mother key of up to 5 dot-separated segments, filled with the model elected for its weights, like an auxiliary slot. The key <span class="mono">model</span> sets the default model of all new sessions; the key <span class="mono">cron</span> sets the model of the scheduled jobs. Deleting a row removes it from the plan at once and from the Hermes configs in the background: it comes back if the removal fails.</p>
     <div class="scroll"><table id="pert"></table></div>
   </section>
 
@@ -875,9 +878,9 @@ function renderEditor(light){
   } else if(k === 'e'){
     const a = SNAP.edit.default, b = perRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
     const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
-    h = `<tr><th>Key</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b>${id === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}</td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
+    h = `<tr><th>Key</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b>${id === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}${id === 'cron' ? ` <span class="chip warn" data-tip="${esc(CRON_WARN)}" title="${esc(CRON_WARN)}">cron fleet</span>` : ''}</td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
-    $('#wnote').textContent = 'Staff key staff.'+id+': a mother key — Hermes receives staff.'+id+(id === 'model' ? '.default' : '.model')+' and staff.'+id+'.provider, the model elected for this position with the key\'s weights, like an auxiliary slot. Generic weights, quality floor 25, sufficient quality '+fx(w[SAT],0)+'.'+(id === 'model' ? ' '+MODEL_WARN : '');
+    $('#wnote').textContent = 'Staff key '+(id === 'cron' ? 'cron' : 'staff.'+id)+': a mother key — Hermes receives '+(id === 'model' ? 'staff.model.default and staff.model.provider' : id === 'cron' ? 'cron.model and cron.model_provider' : 'staff.'+id+'.model and staff.'+id+'.provider')+', the model elected for this position with the key\'s weights, like an auxiliary slot. Generic weights, quality floor 25, sufficient quality '+fx(w[SAT],0)+'.'+(id === 'model' ? ' '+MODEL_WARN : id === 'cron' ? ' '+CRON_WARN : '');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
     const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
@@ -1089,12 +1092,13 @@ function renderAux(){
 
 
 const MODEL_WARN = 'Default model: this key writes staff.model.default, the model every new session starts with. Changing it changes the default for all new sessions of every written profile.';
+const CRON_WARN = 'Cron fleet: this key writes cron.model and cron.model_provider, the model every unpinned scheduled job runs on, independent of the chat model.';
 function renderStaff(){
   const mx = 20;
   let h = '<tr><th>Key</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Costs in/out</th><th></th></tr>';
   PERSL.slice().sort((a,b) => a.localeCompare(b)).forEach(k => {
     const t = perRes(k), w = getW('e',k), lam = lamE(k);
-    h += `<tr class="clickable ${EDIT.k==='e' && EDIT.id===k ? 'sel' : ''}" data-e="${esc(k)}"><td><b>${esc(k)}</b>${isCustom('e',k) ? ' <span class="chip perso">custom</span>' : ''}${k === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
+    h += `<tr class="clickable ${EDIT.k==='e' && EDIT.id===k ? 'sel' : ''}" data-e="${esc(k)}"><td><b>${esc(k)}</b>${isCustom('e',k) ? ' <span class="chip perso">custom</span>' : ''}${k === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}${k === 'cron' ? ` <span class="chip warn" data-tip="${esc(CRON_WARN)}" title="${esc(CRON_WARN)}">cron fleet</span>` : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
       <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
       <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td>
       <td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
@@ -1106,7 +1110,7 @@ function renderStaff(){
     const segs = key.split('.');
     if(!key || segs.length > 5 || segs.some(s => !PKEY.test(s))){ msg.textContent = 'Invalid key: 1 to 5 dot-separated segments, each starting with a letter or a digit (- and _ allowed).'; return; }
     if(PERSL.some(k => k === key || k.startsWith(key + '.') || key.startsWith(k + '.'))){ msg.textContent = 'This key conflicts with another one: a key cannot extend another.'; return; }
-    PERSL = PERSL.concat(key); $('#pernew').value = ''; msg.textContent = key === 'model' ? MODEL_WARN : '';
+    PERSL = PERSL.concat(key); $('#pernew').value = ''; msg.textContent = key === 'model' ? MODEL_WARN : key === 'cron' ? CRON_WARN : '';
     EDIT = {k:'e', id:key}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
   tb.querySelectorAll('tr[data-e]').forEach(r => r.onclick = () => { EDIT = {k:'e', id:r.dataset.e}; renderAll(); if(narrow()) wOpen(true); });
   tb.querySelectorAll('.perdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const key = b.dataset.d;
@@ -1126,12 +1130,19 @@ function bindModalX(modal, onClose){
 }
 function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); bindModalX(m, () => done('cancel')); }); }
 async function removeFromConfig(kind, id){ return await api('POST', '/api/remove', {type: kind, name: id, all: true}); }
+const planSnap = () => JSON.stringify({a: AUXL, e: PERSL, l: ALIASL, f: HASFREE, c: CUSTOM, ed: EDIT});
+const planRestore = snap => { const o = JSON.parse(snap); AUXL = o.a; PERSL = o.e; ALIASL = o.l; HASFREE = o.f; CUSTOM = o.c; EDIT = o.ed; aliasChanged(); };
 async function removePlanEntry(kind, id, afterPlan){
+  const snap = planSnap();
+  afterPlan();
+  const t = document.createElement('div'); t.className = 'toast busy'; t.setAttribute('role', 'status');
+  t.textContent = 'Removing ' + id + ' from the Hermes configs…';
+  $('#toasts').appendChild(t);
   let res;
   try { res = await removeFromConfig(kind, id); }
-  catch(e){ toast(e.message, true); return false; }
-  if(!res.ok){ toast('Could not remove from the Hermes configs (kept in the plan).', true); return false; }
-  afterPlan();
+  catch(e){ t.remove(); planRestore(snap); toast('Could not remove ' + esc(id) + ' from the Hermes configs (kept in the plan): ' + esc(e.message), true); return false; }
+  t.remove();
+  if(!res.ok){ planRestore(snap); toast('Could not remove from the Hermes configs (kept in the plan).', true); return false; }
   toast(res.removed > 0 ? 'Removed from the plan and from the Hermes configs.' : 'Removed from the plan (not present in the Hermes configs).');
   return true;
 }

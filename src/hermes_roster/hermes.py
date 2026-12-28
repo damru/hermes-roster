@@ -113,7 +113,7 @@ def chain(r):
 
 
 def plan(res, profiles):
-    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots + staff mother keys. A staff key X writes `staff.X.model` (the key `model` alone writes `staff.model.default`) and `staff.X.provider`. Aliases removed from the config are not deleted from Hermes."""
+    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots + staff mother keys. A staff key X writes `staff.X.model` (the key `model` alone writes `staff.model.default`) and `staff.X.provider`; the key `cron` writes the top-level `cron.model` and `cron.model_provider` instead. Aliases removed from the config are not deleted from Hermes."""
     out = []
     for p in profiles:
         if p not in res['profiles']: raise ValueError(f'unknown profile: {p}')
@@ -125,7 +125,9 @@ def plan(res, profiles):
                 out += [(p, f'auxiliary.{slot}.model', r['id']), (p, f'auxiliary.{slot}.provider', hermes_provider(r))]
                 if r.get('chain'): out.append((p, f'auxiliary.{slot}.fallback_chain', chain(r)))
         for key, r in (res.get('staff') or {}).items():
-            if r: out += [(p, f"staff.{key}.{'default' if key == 'model' else 'model'}", r['id']), (p, f'staff.{key}.provider', hermes_provider(r))]
+            if r:
+                if key == 'cron': out += [(p, 'cron.model', r['id']), (p, 'cron.model_provider', hermes_provider(r))]
+                else: out += [(p, f"staff.{key}.{'default' if key == 'model' else 'model'}", r['id']), (p, f'staff.{key}.provider', hermes_provider(r))]
     return out
 
 
@@ -298,7 +300,7 @@ def _staff_key_exists(root, profile, name):
 
 
 def remove_entries(root, kind, name, profiles=None):
-    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `staff.<name>` (kind 'staff', a dotted mother key: the subtree goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. A staff key kept flat under its full dotted name is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
+    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `staff.<name>` (kind 'staff', a dotted mother key: the subtree goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A staff key kept flat under its full dotted name is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
     if kind == 'staff':
         try: check_staff_key(name)
         except ValueError:
@@ -313,6 +315,16 @@ def remove_entries(root, kind, name, profiles=None):
         if not path.is_file(): lines.append(f'  [{p}] no config'); continue
         y = yaml_rt()
         data = y.load(path.read_text(encoding='utf-8')) or {}
+        if kind == 'staff' and name == 'cron':
+            sec = data.get('cron')
+            if not isinstance(sec, dict) or not ('model' in sec or 'model_provider' in sec):
+                lines.append(f'  [{p}] cron.model not found'); continue
+            backup(path)
+            sec.pop('model', None); sec.pop('model_provider', None)
+            if not sec: data.pop('cron', None)
+            write_yaml(path, y, data)
+            done += 1; lines.append(f'  [{p}] removed cron.model')
+            continue
         if kind == 'staff':
             sec = data.get(section)
             if not isinstance(sec, dict): sec = {}
