@@ -18,7 +18,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 6. **Be operable from two front ends over one engine**: a command line for scripting and a local page for exploring; both read and write the same files, and neither computes anything the other cannot.
 7. **Keep the data fresh without a scheduler of its own**: a daemon rebuilds the data and rewrites the plan at a period the user sets, and the quality scores refresh on their own slower clock. No cron entry, no systemd timer, no agent-scheduled task.
 8. **Work offline after the data is fetched**, except for the downloads themselves.
-9. **Carry staff keys as elected positions**: a key the user wants Hermes to hold under `staff.<key>` (up to 5 dot-separated segments) is a mother key — Hermes receives `staff.<key>.model` and `.provider`, the model elected for that key's weights like an auxiliary slot (the key `model` alone receives `staff.model.default`: the default model of every new session).
+9. **Carry staff keys as elected positions**: a key the user wants Hermes to hold under `staff.<key>` (up to 5 dot-separated segments) is a mother key — Hermes receives `staff.<key>.model` and `.provider`, the model elected for that key's weights like an auxiliary slot (the key `model` alone receives `staff.model.default`: the default model of every new session; the key `cron` receives the top-level `cron.model` and `cron.model_provider`: the model of every unpinned scheduled job).
 
 ## What it refuses to do
 

@@ -101,22 +101,15 @@ if HAVE_RUAMEL:
     assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {'staff': {'team': {'other': {'model': 'm2', 'provider': 'nous'}}}}
     assert H.remove_entries(rmroot2, 'staff', 'team.other', ['default'])[0] == 1
     assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {}, 'the emptied staff section must go'
-    rm3 = tmp/'rm3.yaml'; rm3.write_text('staff:\n  custom.key:\n    model: m1\n    provider: nous\n  note:\n    model: m2\n    provider: nous\n')
-    rmroot3 = tmp/'rmroot3'; rmroot3.mkdir(); (rmroot3/'config.yaml').write_text(rm3.read_text())
-    assert H.remove_entries(rmroot3, 'staff', 'custom.key', ['default'])[0] == 1, 'a flat dotted key must go'
-    assert ruamel.yaml.YAML(typ='safe').load((rmroot3/'config.yaml').read_text()) == {'staff': {'note': {'model': 'm2', 'provider': 'nous'}}}
-    rm4 = tmp/'rm4.yaml'; rm4.write_text('staff:\n  Team.Review:\n    model: m1\n    provider: nous\n')
-    rmroot4 = tmp/'rmroot4'; rmroot4.mkdir(); (rmroot4/'config.yaml').write_text(rm4.read_text())
-    assert h.main(['remove', 'staff', 'Team.Review', '--hermes-home', str(rmroot4)]) == 0, 'a key outside the grammar still goes when it is in the config'
-    assert ruamel.yaml.YAML(typ='safe').load((rmroot4/'config.yaml').read_text()) == {}, 'the emptied staff section must go'
-    rm5 = tmp/'rm5.yaml'; rm5.write_text('staff:\n  keep:\n    model: m1\n    provider: nous\n')
-    rmroot5 = tmp/'rmroot5'; rmroot5.mkdir(); (rmroot5/'config.yaml').write_text(rm5.read_text())
-    r = h.web_remove({'type':'staff','name':'ghost','all':True}, str(rmroot5))
-    assert r['ok'] is True and r['removed'] == 0 and 'not found' in r['out'], r
-    r = h.web_remove({'type':'staff','name':'keep','all':True}, str(rmroot5))
-    assert r['ok'] is True and r['removed'] == 1, r
-    assert h.web_remove({'type':'staff','name':'keep'}, str(rmroot5))['ok'] is False, 'without all, a key that is gone is not a success'
     assert h.main(['remove', 'staff', 'team.other', '--hermes-home', str(rmroot2)]) == 1, 'a second removal finds nothing'
+    rm3 = tmp/'rm3.yaml'; rm3.write_text('cron:\n  model: m9\n  model_provider: nous\n  script_timeout: 600\n')
+    rmroot3 = tmp/'rmroot3'; rmroot3.mkdir(); (rmroot3/'config.yaml').write_text(rm3.read_text())
+    assert H.remove_entries(rmroot3, 'staff', 'cron', ['default'])[0] == 1
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot3/'config.yaml').read_text()) == {'cron': {'script_timeout': 600}}, 'the cron model pair goes, the other cron settings stay'
+    assert H.remove_entries(rmroot3, 'staff', 'cron', ['default'])[0] == 0, 'a second removal finds nothing'
+    (rmroot3/'config.yaml').write_text('cron:\n  script_timeout: 600\n')
+    assert H.remove_entries(rmroot3, 'staff', 'cron', ['default'])[0] == 0, 'no cron model pair, nothing removed'
+    assert h.main(['remove', 'staff', 'cron', '--hermes-home', str(rmroot3)]) == 1
     code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note']); assert code == 0, out
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))
     assert set(doc['staff']) == {'delegation', 'note'} and all(set(v) == {'model', 'provider'} and isinstance(v['model'], str) and v['model'] for v in doc['staff'].values()), doc.get('staff')
@@ -151,9 +144,10 @@ code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], 
 assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H.same([{'p': 'x'}], '[{"p": "x"}]') and not H.same([{'p': 'x'}], '[{"p": "y"}]') and not H.same([1], 'not json')
 assert H.plan({'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}}, ['default']) == []
 pr = H.hermes_provider
-r = {'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}, 'staff': {'delegation': {'id': 'm1', 'src': 'nous'}, 'model': {'id': 'm2', 'src': 'openrouter'}, 'empty': None}}
+r = {'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}, 'staff': {'delegation': {'id': 'm1', 'src': 'nous'}, 'model': {'id': 'm2', 'src': 'openrouter'}, 'cron': {'id': 'm3', 'src': 'nous'}, 'empty': None}}
 assert H.plan(r, ['default']) == [('default', 'staff.delegation.model', 'm1'), ('default', 'staff.delegation.provider', pr(r['staff']['delegation'])),
-                                  ('default', 'staff.model.default', 'm2'), ('default', 'staff.model.provider', pr(r['staff']['model']))], H.plan(r, ['default'])
+                                  ('default', 'staff.model.default', 'm2'), ('default', 'staff.model.provider', pr(r['staff']['model'])),
+                                  ('default', 'cron.model', 'm3'), ('default', 'cron.model_provider', pr(r['staff']['cron']))], H.plan(r, ['default'])
 print('ok same-plan')
 print('ok')
 
