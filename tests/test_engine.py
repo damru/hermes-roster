@@ -87,4 +87,22 @@ def picked(r):
 assert not (picked(rfo) & paid), 'a paid openrouter model was picked under free_only'
 assert picked(rfo), 'nothing was picked under free_only'
 assert Engine(d2, []).M == Engine(d2).M, 'an empty free_only must not filter anything'
-print('ok engine')
+
+# staff: mother keys, 1 to 5 segments, elected like an auxiliary slot, no key extending another
+scfg = {**opencfg, 'staff': {'delegation': {}, 'model': {}, 'team.review': {'weights': [.4, .4, 0, 0, 0, 0, 0, .2], 'sat': 48}}}
+out = e4.run_selection(scfg)
+assert sorted(out['staff']) == ['delegation', 'model', 'team.review'], out['staff']
+assert all(out['staff'][k] and out['staff'][k]['id'] and out['staff'][k]['src'] for k in out['staff']), out['staff']
+c = e4.custom_to_config(e4.config_to_custom(scfg)[0], 3.5, [], [], ([], True), ['delegation', 'team.review'])
+assert c["staff"]["delegation"] == {"weights": [E.rd4(x) for x in e4.def_w("e", "delegation")[:8]], "sat": 40}, c["staff"]
+assert c['staff']['team.review'] == {'weights': [.4, .4, 0, 0, 0, 0, 0, .2], 'sat': 48}, c['staff']
+assert 'staff' not in e4.custom_to_config({}, 3.5, [], [], ([], True), []), 'an empty staff section must not be written'
+for bad in ('', 'a..b', '.a', 'a.', 'a b', 'A.b', 'a.b.c.d.e.f', 3, {'a.b': 1}):
+    try: E.check_staff_key(bad); raise AssertionError(bad)
+    except ValueError: pass
+for bad in ({'a.b': {}, 'a': {}}, {'a': {}, 'a.b.c': {}}, 'nope', [1], {'a': 3}, {'a': {'weights': [1, 2]}}, {'a': {'sat': 99}}):
+    try: e4.run_selection({**opencfg, 'staff': bad}); raise AssertionError(bad)
+    except ValueError: pass
+assert E.check_staff(None) == {} and E.STAFF_MAX == 5
+assert e4.def_w('e', 'x') == e4.def_w('e', 'y') and len(e4.def_w('e', 'x')) == 9 and e4.def_w('e', 'x')[8] == 40
+print('ok staff')

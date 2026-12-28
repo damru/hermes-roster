@@ -30,6 +30,7 @@
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
 - `select` and `update` take `--axis name=value` (repeatable) to set one weight for a run: use it instead of writing a weights file for a one-off experiment
+- `select` and `update` take `--set key` (repeatable) to elect one staff key for a run (`staff.<key>.model` and `.provider` in every profile, 1 to 5 dot-separated segments; the key `model` writes `staff.model.default`)
 - `update --apply` writes into Hermes: only on the user's explicit go-ahead, preview with `--dry-run` first (`.agents/rules/hermes-safety.md`)
 - `revert` restores weights only, not the Hermes config
 

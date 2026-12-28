@@ -12,7 +12,7 @@ Two save levels:
             A profile missing from the Hermes list gets the weights of the default profile.
   serve     starts the web app (server.py) on 127.0.0.1; `stop` stops a background one.
   revert    puts weights back to those of the last write to Hermes.
-  remove    removes an alias or an auxiliary slot from the Hermes configs.
+  remove    removes an alias, an auxiliary slot or a staff key from the Hermes configs.
 """
 import argparse, calendar, contextlib, io, json, os, re, shutil, signal, subprocess, sys, time, urllib.parse, urllib.request, zipfile
 from pathlib import Path
@@ -22,7 +22,7 @@ from . import hermes
 from . import llmstats
 from . import autopilot
 from . import store
-from .engine import Engine
+from .engine import Engine, check_staff_key
 
 
 def weights_file(a):
@@ -75,6 +75,16 @@ def apply_axes(cfg, ov, names, base):
     return cfg
 
 
+def staff_overrides(pairs):
+    """`--set team.review` -> ['team.review']: the staff keys to elect for this run. ValueError on a bad key (see `engine.check_staff_key`)."""
+    out = []
+    for p in pairs or []:
+        key = p.strip()
+        check_staff_key(key)
+        if key not in out: out.append(key)
+    return out
+
+
 def load(a, extra=(), aux=()):
     """(weights config, selection) for the CLI options `a`: providers, weights file, delta, `--axis` overrides, extra profiles and default slots."""
     path = weights_file(a)
@@ -90,10 +100,35 @@ def load(a, extra=(), aux=()):
         apply_axes(cfg, axis_overrides(getattr(a, 'axis', None)), named or list(cfg.get('profiles') or eng.PW), lambda n: eng.def_w('p', n)[:8])
     if aux and cfg.get('aux') is None:
         cfg['aux'] = {k: {'weights': eng.def_w('a', k)[:8], 'sat': eng.def_w('a', k)[8]} for k in aux}
+    pov = staff_overrides(getattr(a, 'set', None))
+    for k in pov: cfg.setdefault('staff', {}).setdefault(k, {})
     cfg.pop('provider', None)
     cfg['providers'] = providers
     cfg['free_only'] = free_only
     return cfg, eng.run_selection(cfg)
+
+
+def staff_fragment(staff):
+    """YAML lines of the `staff` section: one mother key per row, the elected model under `model` (under `default` for the key `model`) and its provider."""
+    tree = {}
+    for key in sorted(staff or {}):
+        r = staff[key]
+        if not r: continue
+        node = tree
+        segs = key.split('.')
+        for s in segs[:-1]: node = node.setdefault(s, {})
+        node[segs[-1]] = ('card', r, key)
+    lines = []
+    def rec(node, ind):
+        for k, v in node.items():
+            if isinstance(v, dict) and v: lines.append(f'{ind}{k}:'); rec(v, ind + '  ')
+            else:
+                r = v[1]
+                lines.append(f'{ind}{k}:')
+                lines.append(f"{ind}  {'default' if v[2] == 'model' else 'model'}: {r['id']}")
+                lines.append(f'{ind}  provider: {hermes.hermes_provider(r)}')
+    rec(tree, '  ')
+    return lines
 
 
 def fragment(res):
@@ -106,6 +141,8 @@ def fragment(res):
         out += ['', f'# profile {p}', 'model_aliases:']
         for tier in res['aliases']:
             if t.get(tier): out += [f'  {tier}:', f'    model: {t[tier]["id"]}', f'    provider: {hermes.hermes_provider(t[tier])}']
+    if res.get('staff') and any(res['staff'].values()):
+        out += ['', 'staff:'] + staff_fragment(res['staff'])
     return '\n'.join(out)
 
 
@@ -567,20 +604,25 @@ def cmd_remove(a):
 
 
 def cmd_revert(a):
-    """Puts the weights of the given profiles and slots, in the weights file, back to the values saved by the last write to Hermes (see `store.snapshot_path`). An entity missing from that snapshot returns to its default. With no --profile and no --slot, every profile and slot is reverted. Exit code 3 when nothing was ever saved."""
+    """Puts the weights of the given profiles and slots, and the given staff keys, in the weights file back to the values saved by the last write to Hermes (see `store.snapshot_path`). An entity missing from that snapshot returns to its default. With no --profile, no --slot and no --key, every profile, slot and key is reverted. Exit code 3 when nothing was ever saved."""
     w = weights_file(a); snap = store.snapshot_path(w)
     if not snap.is_file(): print(f'nothing saved yet ({snap.name} missing): write to Hermes first', file=sys.stderr); return 3
     cur = json.loads(w.read_text(encoding='utf-8')) if w.is_file() else {'version': 2}
     old = json.loads(snap.read_text(encoding='utf-8'))
-    everything = not (a.profile or a.slot)
+    everything = not (a.profile or a.slot or a.key)
     for sect, ids in (('profiles', a.profile or []), ('aux', a.slot or [])):
         if everything: ids = sorted(set(cur.get(sect, {})) | set(old.get(sect, {})))
         elif ids and sect not in cur and sect == 'aux': print('the weights file has no aux section: slots keep their defaults', file=sys.stderr); continue
         for i in ids:
             if i in old.get(sect, {}): cur.setdefault(sect, {})[i] = old[sect][i]
             else: cur.get(sect, {}).pop(i, None)
+    keys = a.key or []
+    if everything: keys = sorted(set(cur.get('staff', {})) | set(old.get('staff', {})))
+    for k in keys:
+        if k in old.get('staff', {}): cur.setdefault('staff', {})[k] = old['staff'][k]
+        elif cur.get('staff'): cur['staff'].pop(k, None)
     store.atomic_json(w, cur)
-    print(f'{w}: reverted {"everything" if everything else ", ".join((a.profile or []) + (a.slot or []))} to the weights of the last write to Hermes')
+    print(f'{w}: reverted {"everything" if everything else ", ".join((a.profile or []) + (a.slot or []) + (a.key or []))} to the weights of the last write to Hermes')
     return 0
 
 
@@ -595,6 +637,7 @@ def main(argv=None):
         s.add_argument('--free-only', type=provider_list, help='comma-separated providers reduced to their free models in the analysis (overrides the file value; default: none)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
         s.add_argument('--axis', action='append', metavar='NAME=VALUE', help='set one weight for this run, without touching any file (repeatable): reasoning, preference, coding, agents, vision, longctx, domains, economy')
+        s.add_argument('--set', action='append', metavar='KEY', help='elect one staff key for this run, without touching any file (repeatable): 1 to 5 dot-separated segments [a-z0-9][a-z0-9_-]*, written as staff.<key>.model and .provider')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
         else:
             s.add_argument('--live-file', default=str(store.data_dir()/'live.json'))
@@ -640,8 +683,9 @@ def main(argv=None):
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     rv.add_argument('--profile', action='append', help='profile to revert (repeatable)')
     rv.add_argument('--slot', action='append', help='auxiliary slot to revert (repeatable)')
-    rm = sub.add_parser('remove', help='remove an alias or an auxiliary slot from the Hermes configs (with backup)')
-    rm.add_argument('type', choices=['alias', 'aux'])
+    rv.add_argument('--key', action='append', help='staff key to revert (repeatable, e.g. team.review)')
+    rm = sub.add_parser('remove', help='remove an alias, an auxiliary slot or a staff key from the Hermes configs (with backup)')
+    rm.add_argument('type', choices=['alias', 'aux', 'staff'])
     rm.add_argument('name')
     rm.add_argument('--profile', action='append')
     rm.add_argument('--all', action='store_true')

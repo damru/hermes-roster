@@ -15,6 +15,28 @@ ECO, SAT = NQ, NQ+1
 import re
 PNAME = re.compile(r'^[a-z0-9][a-z0-9_-]{0,63}$')
 ANAME = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
+STAFF_MAX = 5
+
+
+def check_staff_key(key):
+    """A staff mother key: 1 to STAFF_MAX dot-separated segments, each a Hermes name (`PNAME`)."""
+    if not isinstance(key, str): raise ValueError('staff: key = string expected')
+    segs = key.split('.')
+    if not 1 <= len(segs) <= STAFF_MAX or any(not PNAME.match(s) for s in segs):
+        raise ValueError(f'staff: {key} = 1..{STAFF_MAX} dot-separated segments, each [a-z0-9][a-z0-9_-]*')
+
+
+def check_staff(s):
+    """The weights file's `staff` section: mother keys (`check_staff_key`), each an optional `{weights, sat}` entry like an auxiliary slot's (generic weights by default). A key may not extend another."""
+    if s is None: return {}
+    if not isinstance(s, dict): raise ValueError('staff: object expected')
+    for k, e in s.items():
+        check_staff_key(k)
+        if e is not None and not isinstance(e, dict): raise ValueError(f'staff: {k} = object expected')
+    ks = sorted(s)
+    for a, b in zip(ks, ks[1:]):
+        if b.startswith(a + '.'): raise ValueError(f'staff: {a} is extended by {b}')
+    return {k: (e or {}) for k, e in s.items()}
 DEFAULT_AUX = ['vision', 'compression', 'skills_hub', 'approval', 'review', 'mcp', 'title_generation', 'memory_query_rewrite', 'tts_audio_tags', 'triage_specifier',
                'kanban_decomposer', 'profile_describer', 'goal_judge', 'curator', 'monitor', 'background_review', 'moa_reference', 'moa_aggregator']
 GENERIC_AUX = [.2, .3, .2, .3, .75, 25, 40]
@@ -223,8 +245,9 @@ class Engine:
         ev = self.evaluate(pool, lambda m: self.qtask(m, qw), al, .75, a.get('sat'))
         return ev[0] if ev else None
 
-    def compute_aux(self, slot, w):
-        sp = self.spec_of(slot); r, fl, qw, al = sp[4], sp[5], w[:NQ], 1 - w[ECO]
+    def compute_aux(self, slot, w, spec=None):
+        """The model elected for an auxiliary slot, or for a staff mother key (`spec` = GENERIC_AUX): same weights/sat mechanics, a fallback from another publisher."""
+        sp = spec or self.spec_of(slot); r, fl, qw, al = sp[4], sp[5], w[:NQ], 1 - w[ECO]
 
         def ok(m):
             if m['score'] < fl: return False
@@ -266,12 +289,13 @@ class Engine:
         return [x/m for x in w[:NQ]] + list(w[NQ:]) if m > 0 else list(w)
 
     def def_w(self, k, id):
+        """Default weights of a profile ('p'), an auxiliary slot ('a') or a staff key ('e': always the generic auxiliary spec)."""
         if k == 'p':
             if id == 'default': return list(PRESETS['default']['weights'])
             s, p, a, al = self.PW[id]; q = s+p+a
             return self._rescale(legacy_w([s/q, p/q, a/q, 1-al], False))
-        sp = self.spec_of(id)
-        return self._rescale(legacy_w(sp, id == 'vision')) + [sp[6]]
+        sp = GENERIC_AUX if k == 'e' else self.spec_of(id)
+        return self._rescale(legacy_w(sp, k == 'a' and id == 'vision')) + [sp[6]]
 
     def config_to_custom(self, cfg):
         if not isinstance(cfg, dict): raise ValueError('config: JSON object expected')
@@ -328,10 +352,22 @@ class Engine:
                     a[key] = float(v)
                 if a.get('min_cost') is not None and a.get('max_cost') is not None and a['min_cost'] > a['max_cost']: raise ValueError(f'{id}: min_cost above max_cost')
                 alias_list.append(a)
-        return custom, delta, aux_list, alias_list, has_free
+        staff = check_staff(cfg.get('staff'))
+        for id, e in staff.items():
+            w = e.get('weights')
+            if w is not None:
+                if not (isinstance(w, list) and not any(isinstance(x, bool) or not isinstance(x, (int, float)) or not x >= 0 for x in w)) or len(w) != NQ+1 or any(x > 1 for x in w): raise ValueError(f'staff.{id}: weights = {NQ+1} numbers in 0..1')
+                if sum(w[:NQ]) <= 0: raise ValueError(f'staff.{id}: quality weights sum to zero')
+                if w[ECO] > 0.95: raise ValueError(f'staff.{id}: economy weight out of range 0..0.95')
+            sat = e.get('sat')
+            if sat is not None and (isinstance(sat, bool) or not isinstance(sat, (int, float)) or not 25 <= sat <= 60): raise ValueError(f'staff.{id}: sat out of range 25..60')
+            d = self.def_w('e', id)
+            n = (list(w) if w is not None else list(d[:NQ+1])) + [float(sat) if sat is not None else d[SAT]]
+            if any(abs(x-y) > 0.0005 for x, y in zip(n, d)): custom[f'e:{id}'] = n
+        return custom, delta, aux_list, alias_list, has_free, list(staff)
 
-    def custom_to_config(self, custom, delta, hp, aux_list, aliases):
-        """Canonical weights file (version 2) built from the custom weights; the full list of slots and aliases is written out."""
+    def custom_to_config(self, custom, delta, hp, aux_list, aliases, staff=None):
+        """Canonical weights file (version 2) built from the custom weights; the full list of slots and aliases is written out, plus the staff keys (a mother key: weights and sat, like an auxiliary slot)."""
         alias_list, has_free = aliases
         c = dict(version=CFG_VERSION, delta=float(delta), aliases={}, profiles={}, aux={})
         if has_free: c['aliases']['free'] = {}
@@ -348,6 +384,10 @@ class Engine:
         for id in aux_list:
             w = custom.get('a:'+id) or self.def_w('a', id)
             c['aux'][id] = {'weights': [rd4(x) for x in w[:NQ+1]], 'sat': round(w[SAT])}
+        for id in staff or []:
+            w = custom.get('e:'+id) or self.def_w('e', id)
+            if not isinstance(w, list) or len(w) <= SAT: raise ValueError(f'staff.{id}: weights = {NQ+1} numbers in 0..1')
+            c.setdefault('staff', {})[id] = {'weights': [rd4(x) for x in w[:NQ+1]], 'sat': round(w[SAT])}
         return c
 
     def best_free(self, w):
@@ -359,11 +399,11 @@ class Engine:
         return dict(id=best[0]['id'], src=best[0].get('src'), name=best[0]['name'], free=True, q=rd4(best[1]), cost=rd4(self.ceff(best[0], .75))) if best else None
 
     def run_selection(self, cfg):
-        custom, delta, aux_list, alias_list, has_free = self.config_to_custom(cfg or {'version': CFG_VERSION})
+        custom, delta, aux_list, alias_list, has_free, staff = self.config_to_custom(cfg or {'version': CFG_VERSION})
         self.set_aliases(alias_list)
         W = lambda k, id: custom.get(f'{k}:{id}') or self.def_w(k, id)
         card = lambda e: dict(id=e['m']['id'], src=e['m'].get('src'), name=e['m']['name'], free=bool(e['m']['free']), q=rd4(e['q']), cost=rd4(e['co']))
-        out = dict(delta=delta, aliases=(['free'] if has_free else []) + list(TORD), profiles={}, auxiliary={}, customized=list(custom))
+        out = dict(delta=delta, aliases=(['free'] if has_free else []) + list(TORD), profiles={}, auxiliary={}, customized=list(custom), staff={})
         for id in self.PW:
             r = self.compute_profile(W('p', id), delta)
             out['profiles'][id] = {t: (dict(card(r[t]), moved=r[t]['moved']) if r[t] else None) for t in ORDER}
@@ -372,4 +412,7 @@ class Engine:
             r = self.compute_aux(id, W('a', id))
             out['auxiliary'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src'],
                 chain=[dict(id=t['id'], src=t.get('src'), name=t['name']) for t in r['twins']] + ([dict(id=r['fb_id'], src=r['fb_src'], name=r['fb'])] if r['fb_id'] else [])) if r else None
+        for id in staff:
+            r = self.compute_aux(id, W('e', id), GENERIC_AUX)
+            out['staff'][id] = dict(id=r['m']['id'], src=r['m'].get('src'), name=r['m']['name'], free=bool(r['m']['free']), q=rd4(r['q']), cost=rd4(r['co']), fallback=r['fb'], fallback_id=r['fb_id'], fallback_src=r['fb_src']) if r else None
         return out

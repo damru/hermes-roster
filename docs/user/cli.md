@@ -54,7 +54,7 @@
 | `select` | computes the selection and prints it (JSON or Hermes format) | nothing |
 | `update` | computes it and writes `live.json`; with `--apply`, also writes into Hermes | a file, or `config.yaml` |
 | `revert` | puts the weights back to those of the last write to Hermes | the weights file |
-| `remove` | deletes an alias or an auxiliary slot from the Hermes configs | `config.yaml` |
+| `remove` | deletes an alias, an auxiliary slot or a staff key from the Hermes configs | `config.yaml` |
 | `profiles` | lists the detected Hermes profiles and their description | the file given with `--out` |
 | `refresh-scores` | rewrites the scores file from the LLM Stats API | `data/llmstats.json` |
 | `refresh` | rebuilds the model data from the catalogs and the scores | `data/data-<provider>.json` |
@@ -79,6 +79,7 @@ uv run roster select --format hermes    # config.yaml-style snippet
 | `--free-only A,B,C` | Providers reduced to their free models in the analysis (their paid models are excluded). Overrides the file's `free_only`; default: none. |
 | `--delta N` | Minimum quality gap between neighbouring aliases (overrides the file). |
 | `--axis NAME=VALUE` | Sets one weight for this run, on top of the file's weights (`reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`). Repeatable, writes nothing. |
+| `--set KEY` | Elects one staff key for this run, on top of the file's `staff` (see below). Repeatable, writes nothing. |
 | `--format` | `json` or `hermes`. |
 
 ## update
@@ -99,6 +100,7 @@ Without `--apply` it only writes `live.json` (weights and selection) and never t
 | `--profile NAME` | Target profile, repeatable (default: `default`). |
 | `--all` | All detected profiles. |
 | `--axis NAME=VALUE` | One weight for this run only, for the targeted profiles: `--apply --profile work --axis economy=0.3`. Repeatable, writes no weights file. |
+| `--set KEY` | One staff key for this run only, written with the rest into the targeted profiles: `--set delegation`. Repeatable, writes no weights file. |
 | `--live-file FILE` | Where to write the live file. |
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
@@ -111,6 +113,7 @@ What gets written, per profile:
 
 - `model_aliases.<alias>.model` and `.provider`
 - `auxiliary.<slot>.model`, `.provider` and `.fallback_chain` (the same model at the other enabled providers when they ask the very same prices, then one fallback model from another vendor, with its provider; free incumbent: paid fallback, paid incumbent: free fallback when one is eligible)
+- `staff.<key>.model` and `.provider`, one pair per staff mother key of the weights file's `staff` section: the model elected for that key's weights, like an auxiliary slot. The key `model` alone writes `staff.model.default` and `staff.model.provider`: the default model of every new session
 
 `update` never deletes: an alias removed from the plan stays in Hermes until `remove` deletes it. A profile the weights file has no weights for starts from the default profile's.
 
@@ -119,18 +122,20 @@ What gets written, per profile:
 ```bash
 uv run roster revert                              # everything
 uv run roster revert --profile work --slot vision  # only these
+uv run roster revert --key team.review               # one staff key
 ```
 
-Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `roster-weights.saved.json`, next to the weights file. `revert` puts the weights back to those values in the weights file: all profiles and slots when no option is given, otherwise only the given profiles (`--profile`, repeatable) and auxiliary slots (`--slot`, repeatable). An entity that was not customized at that time returns to its default. Only weights are touched, never aliases or the slot list. Exit code 3 if nothing was ever written. In the page: **Revert to saved**, for the selected entity.
+Every write to Hermes (`update --apply`, or **Write to Hermes** in the page) records the weights it used in `roster-weights.saved.json`, next to the weights file. `revert` puts the weights back to those values in the weights file: all profiles, slots and staff keys when no option is given, otherwise only the given profiles (`--profile`, repeatable), auxiliary slots (`--slot`, repeatable) and staff keys (`--key`, repeatable). An entity that was not customized at that time returns to its default. Only weights and staff keys are touched, never aliases or the slot list. Exit code 3 if nothing was ever written. In the page: **Revert to saved**, for the selected entity.
 
 ## remove
 
 ```bash
 uv run roster remove alias tiny --all
 uv run roster remove aux monitor --profile work
+uv run roster remove staff team.review --all
 ```
 
-Deletes `model_aliases.<name>` (`alias`) or `auxiliary.<name>` (`aux`) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias or a slot and confirm.
+Deletes `model_aliases.<name>` (`alias`), `auxiliary.<name>` (`aux`) or `staff.<name>` (`staff`, a dotted mother key: the subtree goes, then every parent it leaves empty, then the section itself) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias, a slot or a staff key and confirm.
 
 ## profiles
 
@@ -235,7 +240,8 @@ The mode is a separate process, not a thread in `serve`: it runs headless, with 
 { "version": 2, "delta": 3.5, "providers": ["nous", "openrouter"],
   "aliases": { "free": {}, "small": {"floor": 25} },
   "profiles": { "default": {"weights": [0.2, 0.3, 0, 0.1, 0, 0, 0, 0.4]} },
-  "aux": { "vision": {"weights": [0, 0.3, 0, 0, 0.3, 0, 0, 0.4], "sat": 48} } }
+  "aux": { "vision": {"weights": [0, 0.3, 0, 0, 0.3, 0, 0, 0.4], "sat": 48} },
+  "staff": { "delegation": {"weights": [0.2, 0.3, 0, 0.1, 0, 0, 0, 0.4], "sat": 40} } }
 ```
 
 **Create one.** Three equivalent ways: *Save* in the page (default path `<hermes root>/.roster/roster-weights.json`, else `data/roster-weights.json`); a copy of the shipped example (`cp data/weights.example.json my-weights.json`) then `--weights my-weights.json`; or by hand — the JSON above is the whole format. Resolution order: `--weights FILE` when given, else `.roster/roster-weights.json` in the Hermes root, else `data/roster-weights.json`; with none of them the run uses the built-in weights and writes nothing.
@@ -246,9 +252,10 @@ The mode is a separate process, not a thread in `serve`: it runs headless, with 
 uv run roster select --axis coding=1 --axis economy=0        # the best coder, whatever the price
 uv run roster select --axis economy=1 --axis reasoning=0     # the cheapest, on every alias
 uv run roster update --apply --profile work --axis longctx=0.8
+uv run roster update --apply --set delegation                  # one staff key for this run
 ```
 
-Names: `reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`. Without `--profile`, the override applies to every profile of the run. `data/weights.example.json` is a minimal file that works as it is.
+Names: `reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`. Without `--profile`, the override applies to every profile of the run. `--set KEY` does the same for a staff key: it is elected with generic weights and written with the rest. `data/weights.example.json` is a minimal file that works as it is.
 
 **Fields.**
 
@@ -256,6 +263,7 @@ Names: `reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `doma
 - `aliases`: default `free` plus small 25, medium 40, deep 50, frontier 58 and `balanced` (floor 0, the profile's own weights: the best model of the whole catalog for that profile, outside the minimum gap). Add and remove freely (`{"free": {}, "tiny": {"floor": 30}}`). A floor above 0 makes a band of the minimum gap; a floor of 0 makes an open rule over the whole catalog, and it can carry its own weights: `{"value": {"floor": 0, "weights": [0,0,0,0,0,0,0,1]}}` is the cheapest model, `{"maxdom": {"floor": 0, "weights": [0,0,0,0,0,0,1,0]}}` the best on domains ([Method](method.md#quality-seven-axes)).
 - Alias bounds, applied before the score: `sat` (a quality cap — beyond it, quality stops counting and the cheaper model wins), `min_cost` and `max_cost` (effective cost in $ per million tokens: a hard filter, 0..60; above the ceiling it is the same as no bound). `{"budget": {"floor": 0, "max_cost": 2}}` never pays more than 2 $/M; `{"capped": {"floor": 0, "sat": 54}}` stops rewarding quality past 54.
 - `aux`: the slots to manage; one key = one `auxiliary.<key>` entry (`^[a-z][a-z0-9_]{0,63}$`). Missing: a default list of 18 slots. `{}`: none. An unknown slot gets generic weights, floor 25, sufficient quality 40, input share 0.75.
+- `staff`: mother keys written under `staff.<key>` in every profile, next to the aliases and the slots. A key is 1 to 5 dot-separated segments (`[a-z0-9][a-z0-9_-]*` each, e.g. `team.review`); each entry is `{weights, sat}` like an auxiliary slot's, generic weights by default. Hermes receives `staff.<key>.model` and `.provider`, the model elected for that key's weights; the key `model` alone receives `staff.model.default` instead, the default model of every new session. A key may not extend another (one key, one position). Missing or `{}`: nothing is written under `staff`.
 - `sat`: the quality beyond which a better model gains nothing for that slot.
 - `providers`: the candidates (old `"provider"` still read). Missing entries use defaults.
 - Version 1 files (four weights) are still read.

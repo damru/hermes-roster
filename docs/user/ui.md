@@ -44,7 +44,7 @@ No page wanted? [Command line](cli.md) is the same engine.
 
   ![The weights panel: preset pills, the radar, the sliders, and the incumbent per alias](img/weights.png)
 
-- **Tables**: *Incumbents by profile and alias* (one row per profile), *Aliases*, *Auxiliary slots*, then *Method and data*, folded, which holds the formulas and the funnel of the catalog.
+- **Tables**: *Incumbents by profile and alias* (one row per profile), *Aliases*, *Auxiliary slots*, *Personnel keys*, then *Method and data*, folded, which holds the formulas and the funnel of the catalog.
 - **Footer**: the providers in use, the data date, the *Refresh catalog* and *Refresh scores* buttons, the LLM Stats attribution, the app version.
 
 ## Tuning the weights
@@ -69,6 +69,12 @@ An auxiliary slot is a background task of Hermes (`auxiliary.<name>`) with its o
 ![The auxiliary slots: one row per slot, with its incumbent, its fallback and its weights](img/aux.png)
 
 Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config.
+
+## Staff keys
+
+The **Staff keys** table holds the elected settings: keys written under `staff.<key>` in `config.yaml`, next to the aliases and the slots. A key is a mother key of 1 to 5 dot-separated segments (`team.review`): Hermes receives `staff.<key>.model` and `staff.<key>.provider`, the model elected for that key's weights — the same mechanics as an auxiliary slot, with generic weights by default (click a row to adjust them and its sufficient quality). The key `model` alone receives `staff.model.default` instead: the default model of every new session, flagged with a warning in the table and in the editor. A key may not extend another (one key, one position).
+
+Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config, parents included.
 
 ## Saving and writing to Hermes
 

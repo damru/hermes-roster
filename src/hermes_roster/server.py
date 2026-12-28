@@ -198,9 +198,9 @@ class Api:
         free_only = self.pick_free(self.pick(providers), doc.get('free_only') or (cfg or {}).get('free_only') or [])
         hp = self.clean_profiles((cfg or {}).get('hermes_profiles'))
         eng = self.engine_for(providers, hp, free_only)
-        custom, delta, aux_list, alias_list, has_free = eng.config_to_custom(cfg)
+        custom, delta, aux_list, alias_list, has_free, staff = eng.config_to_custom(cfg)
         return {'custom': custom, 'delta': delta, 'hermes_profiles': hp, 'aux': aux_list, 'providers': self.pick(providers), 'free_only': free_only,
-                'aliases': {'list': alias_list, 'free': has_free}}
+                'aliases': {'list': alias_list, 'free': has_free}, 'staff': staff}
 
     def save(self, doc):
         cfg = doc.get('config')
@@ -248,7 +248,7 @@ class Api:
         return out
 
     def bundle(self, st):
-        """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
+        """Everything the page displays for a given state (custom weights, aliases, staff keys, providers, edited entity, highlighted profile)."""
         providers, hp = st.get('providers') or ['nous'], self.clean_profiles(st.get('hermes_profiles'))
         free_only = self.pick_free(self.pick(providers), st.get('free_only') or [])
         al = st.get('aliases') or {}
@@ -256,8 +256,10 @@ class Api:
         alias_pairs = [(a['id'], a['floor'], a.get('weights')) for a in alias_list]
         eng = self.engine_for(providers, hp, free_only)
         aux_ids = list(st.get('aux') if st.get('aux') is not None else DEFAULT_AUX)
-        cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_list, bool(al.get('free', True))))
-        custom, delta, aux_ids, alias_list, has_free = eng.config_to_custom(cfg)
+        staff = st.get('staff') or []
+        if not isinstance(staff, list) or any(not isinstance(k, str) for k in staff): raise ValueError('staff: list of keys expected')
+        cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_list, bool(al.get('free', True))), staff)
+        custom, delta, aux_ids, alias_list, has_free, staff = eng.config_to_custom(cfg)
         cfg['providers'] = self.pick(providers)
         cfg['free_only'] = free_only
         eng.set_aliases(alias_list)
@@ -273,14 +275,15 @@ class Api:
         data = self.merged(self.pick(providers))
         edit = st.get('edit') or {'k': 'p', 'id': 'default'}
         ek, eid = edit['k'], edit['id']
-        if ek == 'p' and eid not in eng.PW or ek == 'a' and eid not in aux_ids: raise ValueError('unknown edited entity: ' + str(eid))
+        if ek == 'p' and eid not in eng.PW or ek == 'a' and eid not in aux_ids or ek == 'e' and eid not in staff: raise ValueError('unknown edited entity: ' + str(eid))
         out = {
             'config': cfg, 'delta': delta, 'order': [a['id'] for a in sorted(alias_list, key=lambda x: x['floor'])],
-            'defw': {'p': {i: eng.def_w('p', i) for i in eng.PW}, 'a': {i: eng.def_w('a', i) for i in aux_ids}},
+            'defw': {'p': {i: eng.def_w('p', i) for i in eng.PW}, 'a': {i: eng.def_w('a', i) for i in aux_ids}, 'e': {i: eng.def_w('e', i) for i in staff}},
             'profiles': {i: prof(eng.compute_profile(W('p', i), delta)) for i in eng.PW},
             'aux': {i: aux(eng.compute_aux(i, W('a', i))) for i in aux_ids},
-            'lam': {'p': {i: eng.lam_of(1 - W('p', i)[ECO]) for i in eng.PW}, 'a': {i: eng.lam_of(1 - W('a', i)[ECO]) for i in aux_ids}},
-            'edit': {'default': prof(eng.compute_profile(eng.def_w('p', eid), delta)) if ek == 'p' else aux(eng.compute_aux(eid, eng.def_w('a', eid))),
+            'staff': {i: aux(eng.compute_aux(i, W('e', i), GENERIC_AUX)) for i in staff},
+            'lam': {'p': {i: eng.lam_of(1 - W('p', i)[ECO]) for i in eng.PW}, 'a': {i: eng.lam_of(1 - W('a', i)[ECO]) for i in aux_ids}, 'e': {i: eng.lam_of(1 - W('e', i)[ECO]) for i in staff}},
+            'edit': {'default': prof(eng.compute_profile(eng.def_w('p', eid), delta)) if ek == 'p' else aux(eng.compute_aux(eid, eng.def_w(ek, eid), GENERIC_AUX if ek == 'e' else None)),
                      'lam_default': eng.lam_of(1 - eng.def_w(ek, eid)[ECO])},
             'auxspec': {i: eng.AUX.get(i) for i in aux_ids}, 'calibrated': list(PROFILE_SPECS),
         }

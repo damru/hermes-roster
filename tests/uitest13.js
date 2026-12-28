@@ -13,10 +13,11 @@ const ctx={document:doc,window:{},fetch:fetchStub,getComputedStyle:()=>({getProp
 ctx.window=ctx; vm.createContext(ctx);
 vm.runInContext(src+`
 ;globalThis.T={idle:async()=>{for(let i=0;i<200;i++){ if(!inflight&&!dirty&&SNAP) return; await new Promise(r=>setTimeout(r,50)); }},
- snap:()=>SNAP, st:()=>({PR,EDIT,SEPV,AUXL,ALIASL,HASFREE,PROVS,CUSTOM,order:ORDER.join()}),
+ snap:()=>SNAP, st:()=>({PR,EDIT,SEPV,AUXL,ALIASL,HASFREE,PROVS,CUSTOM,PERSL,order:ORDER.join()}),
  slide:(i,v)=>applyW(setAxis(getW(EDIT.k,EDIT.id),i,v),i), imp:t=>importText(t), msg:()=>$('#cfgmsg').textContent,
  addAlias:(n,f)=>{$('#alname').value=n;$('#alfloor').value=f;$('#aladd').onsubmit({preventDefault(){}});return $('#almsg').textContent},
- addAux:n=>{$('#auxname').value=n;$('#auxadd').onsubmit({preventDefault(){}});return $('#auxmsg').textContent}, setEdit:(k,id)=>{EDIT={k,id};renderAll()}};`,ctx);
+ addAux:n=>{$('#auxname').value=n;$('#auxadd').onsubmit({preventDefault(){}});return $('#auxmsg').textContent},
+ addPer:k=>{$('#pernew').value=k;$('#peraddbtn').onclick();return $('#permsg').textContent}, setEdit:(k,id)=>{EDIT={k,id};renderAll()}};`,ctx);
 const T=ctx.T;
 (async()=>{
   await T.idle(); let s=T.snap(); console.log('msg after init:',JSON.stringify(T.msg()));
@@ -31,5 +32,8 @@ const T=ctx.T;
   await T.imp(JSON.stringify({version:2,aliases:{a:{floor:20},b:{floor:20}}})); console.log('dup import:',T.msg());
   await T.imp(JSON.stringify({version:2,providers:['nous','openrouter']})); await T.idle(); console.log('providers:',T.st().PROVS.join(),'models',T.snap().models.length,'n',T.snap().meta.n_scored);
   T.setEdit('a','vision'); await T.idle(); console.log('edit aux vision default:',JSON.stringify(T.snap().edit.default&&T.snap().models[T.snap().edit.default.mi].name),'lam',T.snap().edit.lam_default.toFixed(2));
+  console.log('per add:',JSON.stringify(T.addPer('team.review')),'|'); await T.idle(); console.log('per',JSON.stringify(T.st().PERSL),'cfg',JSON.stringify(T.snap().config.staff),'elected',JSON.stringify(T.snap().staff['team.review']&&T.snap().models[T.snap().staff['team.review'].mi].name),'edit',JSON.stringify(T.st().EDIT));
+  console.log('per bad:',T.addPer('a..b'),'| per conflict:',T.addPer('team'),'| per model warn:',T.addPer('model'));
+  await T.idle(); console.log('per final',JSON.stringify(T.st().PERSL));
   console.log('api calls',calls);
 })().catch(e=>{console.log('ERR',e);process.exit(1)});
