@@ -1082,9 +1082,8 @@ function renderAux(){
   tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
     const r = await askRemove('the auxiliary slot ' + id);
     if(r === 'cancel') return;
-    if(r === 'yes'){ const ok = await removeFromConfig('aux', id);
-      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
-    AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
+    if(r === 'yes') await removePlanEntry('aux', id, () => { AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
+  });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
 }
 
@@ -1113,9 +1112,8 @@ function renderStaff(){
   tb.querySelectorAll('.perdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const key = b.dataset.d;
     const r = await askRemove('the staff key ' + key);
     if(r === 'cancel') return;
-    if(r === 'yes'){ const ok = await removeFromConfig('staff', key);
-      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
-    PERSL = PERSL.filter(x => x !== key); delete CUSTOM['e:'+key]; fillSelects(); renderAll(); });
+    if(r === 'yes') await removePlanEntry('staff', key, () => { PERSL = PERSL.filter(x => x !== key); delete CUSTOM['e:'+key]; fillSelects(); renderAll(); });
+  });
 }
 
 
@@ -1127,7 +1125,16 @@ function bindModalX(modal, onClose){
   if(modal.tagName !== 'DIALOG'){ const h = e => { if(e.key === 'Escape'){ document.removeEventListener('keydown', h); onClose(); } }; document.addEventListener('keydown', h); }
 }
 function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); bindModalX(m, () => done('cancel')); }); }
-async function removeFromConfig(kind, id){ const r = await api('POST', '/api/remove', {type: kind, name: id, all: true}); return r.ok; }
+async function removeFromConfig(kind, id){ return await api('POST', '/api/remove', {type: kind, name: id, all: true}); }
+async function removePlanEntry(kind, id, afterPlan){
+  let res;
+  try { res = await removeFromConfig(kind, id); }
+  catch(e){ toast(e.message, true); return false; }
+  if(!res.ok){ toast('Could not remove from the Hermes configs (kept in the plan).', true); return false; }
+  afterPlan();
+  toast(res.removed > 0 ? 'Removed from the plan and from the Hermes configs.' : 'Removed from the plan (not present in the Hermes configs).');
+  return true;
+}
 function renderAlias(){
   const bound = a => m => (a.min_cost == null || m.ceff >= a.min_cost) && (a.max_cost == null || m.ceff <= a.max_cost);
   const cnt = t => { const a = ALIASL.find(x => x.id === t) || {}, ok = bound(a); return M.filter(m => m.tier === t && ok(m)).length; };
@@ -1167,10 +1174,8 @@ function renderAlias(){
   tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
     const r = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
     if(r === 'cancel') return;
-    if(r === 'yes'){ const ok = await removeFromConfig('alias', id);
-      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
-    if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id);
-    $('#almsg').textContent = ''; aliasChanged(); });
+    if(r === 'yes') await removePlanEntry('alias', id, () => { if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id); $('#almsg').textContent = ''; aliasChanged(); });
+  });
   tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
     if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; renderAlias(); return; }
     if(v > 0 && ALIASL.some(a => a.id !== id && a.floor === v)){ msg.textContent = 'Another alias already has this floor.'; renderAlias(); return; }

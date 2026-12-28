@@ -281,9 +281,29 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
     return {'hermes': exe, 'rows': rows, 'changed': len(todo), 'applied': not dry_run, 'files': files}
 
 
+def _staff_key_exists(root, profile, name):
+    """True when `name` is in that profile's staff section, nested or stored flat under its full dotted name."""
+    path = config_file(root, profile)
+    if not path.is_file(): return False
+    try:
+        y = yaml_rt(); data = y.load(path.read_text(encoding='utf-8')) or {}
+    except Exception: return False
+    sec = data.get('staff') if isinstance(data, dict) else None
+    if not isinstance(sec, dict): return False
+    node = sec
+    for seg in name.split('.'):
+        if not isinstance(node, dict) or seg not in node: return name in sec
+        node = node[seg]
+    return True
+
+
 def remove_entries(root, kind, name, profiles=None):
-    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `staff.<name>` (kind 'staff', a dotted mother key: the subtree goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
-    if kind == 'staff': check_staff_key(name)
+    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `staff.<name>` (kind 'staff', a dotted mother key: the subtree goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. A staff key kept flat under its full dotted name is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
+    if kind == 'staff':
+        try: check_staff_key(name)
+        except ValueError:
+            targets = profiles or [x['name'] for x in discover_profiles(root)]
+            if not any(_staff_key_exists(root, p, name) for p in targets): raise
     section = 'model_aliases' if kind == 'alias' else 'auxiliary' if kind == 'aux' else 'staff'
     try: yaml_rt()
     except ImportError: raise ApplyError('removing an entry needs ruamel.yaml (pip install ruamel.yaml)', 6)
@@ -294,12 +314,23 @@ def remove_entries(root, kind, name, profiles=None):
         y = yaml_rt()
         data = y.load(path.read_text(encoding='utf-8')) or {}
         if kind == 'staff':
+            sec = data.get(section)
+            if not isinstance(sec, dict): sec = {}
             segs = name.split('.')
-            node, trail, found = data.get(section) or {}, [], True
+            node, trail, found = sec, [], True
             for seg in segs:
                 if not isinstance(node, dict) or seg not in node: found = False; break
                 trail.append((node, seg)); node = node[seg]
-            if not found: lines.append(f'  [{p}] {section}.{name} not found'); continue
+            if not found and isinstance(data.get(section), dict) and name in data[section]:
+                # a key kept flat under its full dotted name (custom or hand-written)
+                backup(path)
+                del data[section][name]
+                if not data.get(section): data.pop(section, None)
+                write_yaml(path, y, data)
+                done += 1; lines.append(f'  [{p}] removed {section}.{name}')
+                continue
+            if not found:
+                lines.append(f'  [{p}] {section}.{name} not found'); continue
             backup(path)
             del trail[-1][0][trail[-1][1]]
             for parent, seg in reversed(trail[:-1]):

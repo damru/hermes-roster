@@ -135,7 +135,7 @@ uv run roster remove aux monitor --profile work
 uv run roster remove staff team.review --all
 ```
 
-Deletes `model_aliases.<name>` (`alias`), `auxiliary.<name>` (`aux`) or `staff.<name>` (`staff`, a dotted mother key: the subtree goes, then every parent it leaves empty, then the section itself) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias, a slot or a staff key and confirm.
+Deletes `model_aliases.<name>` (`alias`), `auxiliary.<name>` (`aux`) or `staff.<name>` (`staff`, a dotted mother key: the subtree goes, then every parent it leaves empty, then the section itself) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. A staff key stored flat under its full dotted name, or outside the key grammar, is removed as well when it is in the config. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias, a slot or a staff key and confirm.
 
 ## profiles
 

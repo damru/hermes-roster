@@ -68,13 +68,13 @@ An auxiliary slot is a background task of Hermes (`auxiliary.<name>`) with its o
 
 ![The auxiliary slots: one row per slot, with its incumbent, its fallback and its weights](img/aux.png)
 
-Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config.
+Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config. A key that is not in the configs is removed from the plan only and the page says so; a real config failure keeps it in the plan.
 
 ## Staff keys
 
 The **Staff keys** table holds the elected settings: keys written under `staff.<key>` in `config.yaml`, next to the aliases and the slots. A key is a mother key of 1 to 5 dot-separated segments (`team.review`): Hermes receives `staff.<key>.model` and `staff.<key>.provider`, the model elected for that key's weights — the same mechanics as an auxiliary slot, with generic weights by default (click a row to adjust them and its sufficient quality). The key `model` alone receives `staff.model.default` instead: the default model of every new session, flagged with a warning in the table and in the editor. A key may not extend another (one key, one position).
 
-Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config, parents included.
+Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config, parents included. A key that is not in the configs is removed from the plan only and the page says so; a real config failure keeps it in the plan.
 
 ## Saving and writing to Hermes
 

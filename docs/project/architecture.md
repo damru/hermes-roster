@@ -77,7 +77,7 @@ The page is served by `server.py` and talks to these endpoints. Every call is lo
 | `POST /api/scores-key` | `{"key": "..."}` → written to `.env`, mode 600, never echoed | the onboarding banner |
 | `POST /api/autopilot` | `enabled`, `minutes` (15..1440), `profiles` | the Auto dialog |
 
-Only an explicit `"dry_run": false` writes; anything else is a preview. The bundle carries `models` (the scored offers, what the selection ranks) and `unscored` (the catalog entries LLM Stats does not rate: name, publisher, prices, capabilities — shown in the model table, never candidates).
+Only an explicit `"dry_run": false` writes; anything else is a preview. The remove route answers `{ok, removed, out}`: with `all: true`, ok is true once the operation completed and removed counts the profiles where the key was deleted (0 when it was not in the configs); without it, ok means something was removed. The bundle carries `models` (the scored offers, what the selection ranks) and `unscored` (the catalog entries LLM Stats does not rate: name, publisher, prices, capabilities — shown in the model table, never candidates).
 
 Two constraints on any new route: it takes the engine lock unless it is added to the long-running set (`/api/refresh`, `/api/refresh-scores`), which are serialised by a separate non-blocking lock and answer `409` while one runs; and it must never make one client wait for another, so the server stays threaded.
 
