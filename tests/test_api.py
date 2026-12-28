@@ -29,13 +29,17 @@ st, b2 = call('POST', '/api/bundle', {**BASE, 'have': b['models_key']}); assert 
 st, b3 = call('POST', '/api/bundle', {**BASE, 'custom': {'p:ada': [.1, .1, 0, .1, 0, 0, 0, .7]}}); assert st == 200 and b3['config']['profiles']['ada']['weights'][-1] == .7
 assert call('POST', '/api/bundle', {**BASE, 'providers': ['zz']})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'custom': {'p:ada': [1, 2]}})[0] == 400
-st, bp = call('POST', '/api/bundle', {**BASE, 'personnel': {'team.max': 3, 'note': 'x', 'flag': True, 'none': None}})
-assert st == 200 and bp['config']['personnel'] == {'team.max': 3, 'note': 'x', 'flag': True, 'none': None}, bp.get('error')
-assert call('POST', '/api/bundle', {**BASE, 'personnel': {'a.b': 1, 'a': 2}})[0] == 400, 'a key cannot be both a value and a parent'
-assert call('POST', '/api/bundle', {**BASE, 'personnel': {'a.b.c.d.e.f': 1}})[0] == 400, 'five segments at most'
-assert call('POST', '/api/bundle', {**BASE, 'personnel': 'nope'})[0] == 400
-st, rp = call('POST', '/api/config', {'config': {**b['config'], 'personnel': {'team.max': 3}}})
-assert st == 200 and rp['personnel'] == {'team.max': 3}, rp.get('error')
+st, bp = call('POST', '/api/bundle', {**BASE, 'staff': ['delegation']})
+assert st == 200 and set(bp['config']['staff']['delegation']) == {'weights', 'sat'} and bp['config']['staff']['delegation']['sat'] == 40 and len(bp['config']['staff']['delegation']['weights']) == 8, bp.get('error')
+assert bp['staff']['delegation'] and bp['staff']['delegation']['mi'] is not None, bp.get('error')
+assert call('POST', '/api/bundle', {**BASE, 'staff': ['a.b', 'a']})[0] == 400, 'a key cannot extend another'
+assert call('POST', '/api/bundle', {**BASE, 'staff': ['a.b.c.d.e.f']})[0] == 400, 'five segments at most'
+assert call('POST', '/api/bundle', {**BASE, 'staff': 'nope'})[0] == 400
+assert call('POST', '/api/bundle', {**BASE, 'staff': ['a'], 'custom': {'e:a': [1, 2]}})[0] == 400
+st, rp = call('POST', '/api/config', {'config': {**b['config'], 'staff': {'team.max': {}}}})
+assert st == 200 and rp['staff'] == ['team.max'], rp.get('error')
+assert call('POST', '/api/bundle', {**BASE, 'staff': ['delegation'], 'edit': {'k': 'e', 'id': 'delegation'}})[0] == 200
+assert call('POST', '/api/bundle', {**BASE, 'staff': ['delegation'], 'edit': {'k': 'e', 'id': 'absent'}})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'edit': {'k': 'a', 'id': 'absent'}})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'hermes_profiles': [{'name': 'Bad Name'}]})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'aliases': {'list': [{'id': 'a', 'floor': 20}, {'id': 'b', 'floor': 20}], 'free': True}})[0] == 400

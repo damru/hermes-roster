@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import catalog
-from .engine import check_personnel_key
+from .engine import check_staff_key
 
 SKIP_SLOTS = {'web_extract'}
 
@@ -113,7 +113,7 @@ def chain(r):
 
 
 def plan(res, profiles):
-    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots + free personnel keys. Aliases removed from the config are not deleted from Hermes."""
+    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots + staff mother keys. A staff key X writes `staff.X.model` (the key `model` alone writes `staff.model.default`) and `staff.X.provider`. Aliases removed from the config are not deleted from Hermes."""
     out = []
     for p in profiles:
         if p not in res['profiles']: raise ValueError(f'unknown profile: {p}')
@@ -124,20 +124,16 @@ def plan(res, profiles):
             if r and slot not in SKIP_SLOTS:
                 out += [(p, f'auxiliary.{slot}.model', r['id']), (p, f'auxiliary.{slot}.provider', hermes_provider(r))]
                 if r.get('chain'): out.append((p, f'auxiliary.{slot}.fallback_chain', chain(r)))
-        for key, value in (res.get('personnel') or {}).items():
-            out.append((p, f'personnel.{key}', value))
+        for key, r in (res.get('staff') or {}).items():
+            if r: out += [(p, f"staff.{key}.{'default' if key == 'model' else 'model'}", r['id']), (p, f'staff.{key}.provider', hermes_provider(r))]
     return out
 
 
 def same(old, value):
-    """True when the current value `old` (a string, or a list/mapping read from YAML) equals the planned `value`: a string (JSON for lists) or a typed personnel value."""
+    """True when the current value `old` equals the planned `value` (a string: JSON for lists)."""
     if old is None: return False
-    if isinstance(value, str):
-        if isinstance(old, str): return old == value
-        try: return old == json.loads(value)
-        except ValueError: return False
-    if isinstance(old, bool) != isinstance(value, bool): return False
-    try: return old == value
+    if isinstance(old, str): return old == value
+    try: return old == json.loads(value)
     except ValueError: return False
 
 
@@ -286,9 +282,9 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
 
 
 def remove_entries(root, kind, name, profiles=None):
-    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `personnel.<name>` (kind 'personnel', a dotted key: the leaf goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
-    if kind == 'personnel': check_personnel_key(name)
-    section = 'model_aliases' if kind == 'alias' else 'auxiliary' if kind == 'aux' else 'personnel'
+    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `staff.<name>` (kind 'staff', a dotted mother key: the subtree goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
+    if kind == 'staff': check_staff_key(name)
+    section = 'model_aliases' if kind == 'alias' else 'auxiliary' if kind == 'aux' else 'staff'
     try: yaml_rt()
     except ImportError: raise ApplyError('removing an entry needs ruamel.yaml (pip install ruamel.yaml)', 6)
     done, lines = 0, []
@@ -297,7 +293,7 @@ def remove_entries(root, kind, name, profiles=None):
         if not path.is_file(): lines.append(f'  [{p}] no config'); continue
         y = yaml_rt()
         data = y.load(path.read_text(encoding='utf-8')) or {}
-        if kind == 'personnel':
+        if kind == 'staff':
             segs = name.split('.')
             node, trail, found = data.get(section) or {}, [], True
             for seg in segs:

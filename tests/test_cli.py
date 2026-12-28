@@ -92,21 +92,21 @@ if HAVE_RUAMEL:
     assert H.remove_entries(rmroot, 'alias', 'x', ['default'])[0] == 1 and H.remove_entries(rmroot, 'alias', 'x', ['default'])[0] == 0
     left = ruamel.yaml.YAML(typ='safe').load((rmroot/'config.yaml').read_text()); assert left == {'model_aliases': {'y': {'model': 'n'}}, 'auxiliary': {'z': {'model': 'o'}}}, left
     assert list(rmroot.glob('config.yaml.roster.bak-*')) and h.main(['remove', 'aux', 'z', '--hermes-home', str(rmroot)]) == 0
-    rm2 = tmp/'rm2.yaml'; rm2.write_text('personnel:\n  team:\n    review:\n      max: 3\n      min: 1\n  solo: x\n')
+    rm2 = tmp/'rm2.yaml'; rm2.write_text('staff:\n  team:\n    review:\n      model: m1\n      provider: nous\n    other:\n      model: m2\n      provider: nous\n  solo:\n    model: m3\n    provider: nous\n')
     rmroot2 = tmp/'rmroot2'; rmroot2.mkdir(); (rmroot2/'config.yaml').write_text(rm2.read_text())
-    assert H.remove_entries(rmroot2, 'personnel', 'team.review.max', ['default'])[0] == 1
+    assert H.remove_entries(rmroot2, 'staff', 'team.review', ['default'])[0] == 1
     left2 = ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text())
-    assert left2 == {'personnel': {'team': {'review': {'min': 1}}, 'solo': 'x'}}, left2
-    assert H.remove_entries(rmroot2, 'personnel', 'solo', ['default'])[0] == 1
-    assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {'personnel': {'team': {'review': {'min': 1}}}}
-    assert H.remove_entries(rmroot2, 'personnel', 'team.review.min', ['default'])[0] == 1
-    assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {}, 'the emptied personnel section must go'
-    assert h.main(['remove', 'personnel', 'team.review.min', '--hermes-home', str(rmroot2)]) == 1, 'a second removal finds nothing'
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'team.list=[1,2]', '--set', 'name=roster']); assert code == 0, out
+    assert left2 == {'staff': {'team': {'other': {'model': 'm2', 'provider': 'nous'}}, 'solo': {'model': 'm3', 'provider': 'nous'}}}, left2
+    assert H.remove_entries(rmroot2, 'staff', 'solo', ['default'])[0] == 1
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {'staff': {'team': {'other': {'model': 'm2', 'provider': 'nous'}}}}
+    assert H.remove_entries(rmroot2, 'staff', 'team.other', ['default'])[0] == 1
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {}, 'the emptied staff section must go'
+    assert h.main(['remove', 'staff', 'team.other', '--hermes-home', str(rmroot2)]) == 1, 'a second removal finds nothing'
+    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note']); assert code == 0, out
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))
-    assert doc['personnel'] == {'team': {'list': [1, 2]}, 'name': 'roster'}, doc.get('personnel')
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'team.list=[1,2]', '--set', 'name=roster'])
-    assert code == 0 and 'personnel.team.list: [1, 2] (unchanged)' in out, out
+    assert set(doc['staff']) == {'delegation', 'note'} and all(set(v) == {'model', 'provider'} and isinstance(v['model'], str) and v['model'] for v in doc['staff'].values()), doc.get('staff')
+    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note'])
+    assert code == 0 and 'staff.delegation.model: ' in out and '(unchanged)' in out, out
     cfgp.write_text(CFG0)
 else: print('skipped: direct write tests (pip install ruamel.yaml)')
 H.yaml_rt = no_ruamel
@@ -114,12 +114,12 @@ assert H.read_current({'default': (cfgp, ['model'])}) == {} and H.remove_entries
 try: H.remove_entries(tmp, 'alias', 'x')
 except H.ApplyError as e: assert e.code == 6
 else: raise AssertionError('remove without ruamel must fail')
-try: H.remove_entries(tmp, 'personnel', 'a.b', ['default'])
+try: H.remove_entries(tmp, 'staff', 'a.b', ['default'])
 except H.ApplyError as e: assert e.code == 6
-else: raise AssertionError('remove personnel without ruamel must fail')
+else: raise AssertionError('remove staff without ruamel must fail')
 buf = io.StringIO()
-with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): rc = h.main(['remove', 'personnel', 'a..b', '--hermes-home', str(tmp)])
-assert rc == 1 and 'personnel: a..b' in buf.getvalue(), buf.getvalue()
+with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): rc = h.main(['remove', 'staff', 'a..b', '--hermes-home', str(tmp)])
+assert rc == 1 and 'staff: a..b' in buf.getvalue(), buf.getvalue()
 H.yaml_rt = real_yaml_rt
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--all'] + Hh); assert code == 0 and 'profiles: default, ada, newbie' in out and 'model_aliases.deep.model' in out, out
 _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, providers=None))
@@ -134,9 +134,11 @@ store.default_weights().unlink(missing_ok=True)
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
 code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=lambda cmd, **kw: R('', 1)); assert code == 4, out
 assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H.same([{'p': 'x'}], '[{"p": "x"}]') and not H.same([{'p': 'x'}], '[{"p": "y"}]') and not H.same([1], 'not json')
-assert H.same(3, 3) and H.same([1, 2], [1, 2]) and H.same({'a': 1}, {'a': 1}) and not H.same(3, 'x') and not H.same(3, True) and not H.same(True, 1) and not H.same(None, 3), 'typed personnel values must compare without JSON'
 assert H.plan({'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}}, ['default']) == []
-assert H.plan({'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}, 'personnel': {'a.b.c': 1, 'x': 'y'}}, ['default']) == [('default', 'personnel.a.b.c', 1), ('default', 'personnel.x', 'y')]
+pr = H.hermes_provider
+r = {'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}, 'staff': {'delegation': {'id': 'm1', 'src': 'nous'}, 'model': {'id': 'm2', 'src': 'openrouter'}, 'empty': None}}
+assert H.plan(r, ['default']) == [('default', 'staff.delegation.model', 'm1'), ('default', 'staff.delegation.provider', pr(r['staff']['delegation'])),
+                                  ('default', 'staff.model.default', 'm2'), ('default', 'staff.model.provider', pr(r['staff']['model']))], H.plan(r, ['default'])
 print('ok same-plan')
 print('ok')
 
@@ -266,20 +268,20 @@ assert rc == 0 and coder['profiles']['ada']['frontier']['name'] != cheap['profil
 assert coder['profiles']['default'] != cheap['profiles']['default'], 'coding=1 must change the default selection somewhere'
 print('ok axis')
 
-# --set: one free personnel key for a run, no file, typed when the value parses as JSON
-assert h.personnel_overrides(['team.review.max=3', 'note=plain text']) == {'team.review.max': 3, 'note': 'plain text'}
-assert h.personnel_overrides(['f.on=true', 'f.off=null', 'l=[1,2]']) == {'f.on': True, 'f.off': None, 'l': [1, 2]}
-for bad in ('nokey', 'a..b=1', 'a.b.c.d.e.f=1'):
-    try: h.personnel_overrides([bad]); raise AssertionError('accepted ' + bad)
+# --set: one staff key to elect for this run, no file written
+assert h.staff_overrides(['team.review', 'note']) == ['team.review', 'note']
+assert h.staff_overrides(['a', 'a']) == ['a'], 'a repeated key counts once'
+for bad in ('a..b', 'a.b.c.d.e.f', '.a', 'a.', 'A.b'):
+    try: h.staff_overrides([bad]); raise AssertionError('accepted ' + bad)
     except ValueError: pass
-rc, spers = sel('--set', 'team.review.max=3', '--set', 'note=hello world')
-assert rc == 0 and spers['personnel'] == {'team.review.max': 3, 'note': 'hello world'}, spers.get('personnel')
+rc, spers = sel('--set', 'delegation', '--set', 'note')
+assert rc == 0 and sorted(spers['staff']) == ['delegation', 'note'] and all(spers['staff'][k] and spers['staff'][k]['id'] for k in spers['staff']), spers.get('staff')
 buf = io.StringIO()
-with contextlib.redirect_stdout(buf): rc = h.main(['select', '--weights', str(wax), '--format', 'hermes', '--set', 'team.review.max=3', '--set', 'team.x=y'])
+with contextlib.redirect_stdout(buf): rc = h.main(['select', '--weights', str(wax), '--format', 'hermes', '--set', 'delegation', '--set', 'team.x'])
 frag = buf.getvalue()
-assert rc == 0 and 'personnel:' in frag and '  team:' in frag and '    review:' in frag and '      max: 3' in frag and '    x: y' in frag, frag
-calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'default', '--set', 'team.review.max=3'] + Hh)
-assert code == 0 and 'personnel.team.review.max: (missing) -> 3' in out, out
+assert rc == 0 and 'staff:' in frag and '  delegation:' in frag and '    model: ' in frag and '    provider: ' in frag and '  team:' in frag and '    x:' in frag, frag
+calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'default', '--set', 'delegation'] + Hh)
+assert code == 0 and 'staff.delegation.model: (missing) -> ' in out, out
 print('ok set')
 
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
@@ -292,12 +294,12 @@ cur = json.loads(wf.read_text())
 assert cur['profiles'] == {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}} and cur['aux'] == {}, cur
 wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
 assert rv() == 0 and json.loads(wf.read_text()) == {'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}
-wf.write_text(json.dumps({'version': 2, 'personnel': {'team.max': 9, 'other': 1}}))
-snap.write_text(json.dumps({'version': 2, 'personnel': {'team.max': 3}}))
+wf.write_text(json.dumps({'version': 2, 'staff': {'team.max': {'weights': [1, 0, 0, 0, 0, 0, 0, 0], 'sat': 40}, 'other': {'weights': [0, 1, 0, 0, 0, 0, 0, 0], 'sat': 40}}}))
+snap.write_text(json.dumps({'version': 2, 'staff': {'team.max': {'weights': [0, 0, 1, 0, 0, 0, 0, 0], 'sat': 48}}}))
 assert rv('--key', 'team.max', '--key', 'other') == 0
-assert json.loads(wf.read_text())['personnel'] == {'team.max': 3}, 'a key of the snapshot is restored, a key it lacks is removed'
-wf.write_text(json.dumps({'version': 2, 'personnel': {'team.max': 9, 'other': 1}}))
-assert rv() == 0 and json.loads(wf.read_text())['personnel'] == {'team.max': 3}, 'everything reverts the keys too'
+assert json.loads(wf.read_text())['staff'] == {'team.max': {'weights': [0, 0, 1, 0, 0, 0, 0, 0], 'sat': 48}}, 'a key of the snapshot is restored, a key it lacks is removed'
+wf.write_text(json.dumps({'version': 2, 'staff': {'team.max': {'weights': [1, 0, 0, 0, 0, 0, 0, 0], 'sat': 40}, 'other': {'weights': [0, 1, 0, 0, 0, 0, 0, 0], 'sat': 40}}}))
+assert rv() == 0 and json.loads(wf.read_text())['staff'] == {'team.max': {'weights': [0, 0, 1, 0, 0, 0, 0, 0], 'sat': 48}}, 'everything reverts the keys too'
 print('ok revert')
 
 from hermes_roster import llmstats

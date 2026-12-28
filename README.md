@@ -11,7 +11,7 @@ Hermes lets you name models (`model_aliases`) and give each background task its 
 - **One incumbent per position**, chosen from the provider catalogs by quality score and price.
 - **You set the weights** — reasoning, coding, agents, vision, context, domains — and one *Economy* weight slides from "best whatever the price" to "cheapest who is good enough".
 - **Real prices on screen**: input and output per million tokens, never a blended figure.
-- **Free personnel keys**: any value you want Hermes to hold under `personnel.<key>` (up to 5 dot-separated segments), created or updated with the rest.
+- **Staff keys, elected positions**: a mother key under `staff.<key>` (up to 5 dot-separated segments) receives `staff.<key>.model` and `.provider`, the model elected for its weights like an auxiliary slot; the key `model` sets `staff.model.default`, the default model of every new session.
 - **Writes into Hermes safely**: a preview setting by setting, a backup of each `config.yaml`, only the differences written.
 - **Keeps itself current**: a background pass recomputes the plan and updates Hermes at the period you pick. No cron entry.
 - **Two front ends, one engine**: a local page to explore, a command line to script.

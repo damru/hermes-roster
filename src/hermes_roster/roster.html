@@ -152,6 +152,7 @@ tr.clickable{cursor:pointer}
 .chip.good{background:var(--good-soft);color:var(--good)}
 .chip.src{background:var(--accent-soft);color:var(--head-ink)}
 .chip.perso{background:var(--accent);color:var(--accent-ink)}
+.chip.warn{background:var(--free-soft);color:var(--warn);font-weight:700}
 .cell small{display:block;color:var(--muted);font-family:var(--mono);font-size:11.5px}
 .cell b{font-weight:500}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
@@ -478,9 +479,9 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="scroll"><table id="auxt"></table></div>
   </section>
 
-  <section class="panel" id="p-personnel">
-    <div class="ph"><h2>Personnel keys</h2><span class="help" tabindex="0" data-tip="Free keys written under personnel in config.yaml, next to model_aliases and auxiliary: any value you want Hermes to hold, written or updated at each Write to Hermes. A key is 1 to 5 dot-separated segments (letters, digits, - and _); parents are created as needed. The value is JSON when it parses, the raw text otherwise.">?</span></div>
-    <p class="lead">One row per <span class="mono">personnel.&lt;key&gt;</span> written into each profile: a key of up to 5 dot-separated segments, any JSON value. A key that exists in <span class="mono">config.yaml</span> is updated, a new one is created with its parents.</p>
+  <section class="panel" id="p-staff">
+    <div class="ph"><h2>Staff keys</h2><span class="help" tabindex="0" data-tip="Elected keys written under staff in config.yaml, next to model_aliases and auxiliary. A key is a mother key: Hermes receives staff.<key>.model and staff.<key>.provider, the model elected for that position with the key's weights (generic by default, click a row to adjust them). The key model alone writes staff.model.default: the default model of every new session.">?</span></div>
+    <p class="lead">One row per <span class="mono">staff.&lt;key&gt;</span> written into each profile: a mother key of up to 5 dot-separated segments, filled with the model elected for its weights, like an auxiliary slot. The key <span class="mono">model</span> sets the default model of all new sessions.</p>
     <div class="scroll"><table id="pert"></table></div>
   </section>
 
@@ -647,7 +648,7 @@ document.addEventListener('keydown', e => { if(e.key !== 'Escape') return; const
 let DEFAULT_AUX = [], DEFAULT_ALIASES = [], GENERIC_AUX = [.2,.3,.2,.3,.75,25,40];
 const TORD = [], ORDER = [], FLOORS = {};
 let PROVS = ['nous'], FREEONLY = [], ALLPROV = ['nous'], SNAP = null, M = [], MUS = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
-let PERS = {};
+let PERSL = [];
 const specOf = id => AUX[id] || GENERIC_AUX;
 const sid = m => m.src+'|'+m.id;
 let PINFO = {};
@@ -717,6 +718,8 @@ const profRes = id => (SNAP && SNAP.profiles[id]) || {};
 const auxRes = id => (SNAP && SNAP.aux[id]) || null;
 const lamP = id => (SNAP && SNAP.lam.p[id]) || 0;
 const lamA = id => (SNAP && SNAP.lam.a[id]) || 0;
+const perRes = id => (SNAP && SNAP.staff[id]) || null;
+const lamE = id => (SNAP && SNAP.lam.e[id]) || 0;
 
 function fillSelects(){
   if(!profs().length) return;
@@ -726,6 +729,7 @@ function fillSelects(){
   const sel = $('#psel');
   sel.replaceChildren(...profs().map(p => opt(p, p)));
   if(EDIT.k === 'a' && !AUXL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
+  if(EDIT.k === 'e' && !PERSL.includes(EDIT.id)) EDIT = {k:'p', id:PR};
   renderTargets();
   sel.value = PR;
 }
@@ -797,11 +801,11 @@ $('#pref').onclick = async () => {
     cfgMsg('Profiles refreshed from disk (' + profs().length + ').');
   } catch(e) { cfgMsg('Refresh refused: ' + e.message, true); }
 };
-    $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; PERS = {}; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
+    $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; PERSL = []; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
     $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
   }
   sel.value = PR;
-  $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault() && !Object.keys(PERS).length;
+  $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault() && !PERSL.length;
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
 function renderProfile(){
@@ -850,18 +854,18 @@ function renderEditor(light){
       if(['ArrowUp','ArrowRight'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]+st)); e.preventDefault(); }
       if(['ArrowDown','ArrowLeft'].includes(e.key)){ applyW(setAxis(getW(k,id), i, getW(k,id)[i]-st)); e.preventDefault(); } });
   });
-  const satHtml = k === 'a' ? `<div class="sl"><label for="slsat">Sufficient quality level</label><span class="mono" id="slsatv">${fx(w[SAT],0)}</span><input id="slsat" type="range" min="25" max="60" step="1" value="${Math.round(w[SAT])}"><p>LLM-Stats quality from which the task is well done. Beyond it, a better model gains nothing: the cheaper one wins. 40 ≈ small, 48 ≈ middle of medium.</p></div>` : '';
+  const satHtml = k !== 'p' ? `<div class="sl"><label for="slsat">Sufficient quality level</label><span class="mono" id="slsatv">${fx(w[SAT],0)}</span><input id="slsat" type="range" min="25" max="60" step="1" value="${Math.round(w[SAT])}"><p>LLM-Stats quality from which the task is well done. Beyond it, a better model gains nothing: the cheaper one wins. 40 ≈ small, 48 ≈ middle of medium.</p></div>` : '';
   const sbox = $('#sliders'), skey = k+':'+id;
   if(light && sbox.dataset.key === skey && $('#sl0')){
     w.slice(0,ECO+1).forEach((v,i) => { const el = $('#sl'+i); if(el !== document.activeElement) el.value = Math.round(v*100); $('#slv'+i).textContent = fx(v,2); });
-    if(k === 'a'){ const el = $('#slsat'); if(el !== document.activeElement) el.value = Math.round(w[SAT]); $('#slsatv').textContent = fx(w[SAT],0); }
+    if(k !== 'p'){ const el = $('#slsat'); if(el !== document.activeElement) el.value = Math.round(w[SAT]); $('#slsatv').textContent = fx(w[SAT],0); }
   } else {
   $('#sliders').innerHTML = AXF.map((n,i) => `<div class="sl"><label for="sl${i}">${n}</label><span class="mono" id="slv${i}">${fx(w[i],2)}</span><input id="sl${i}" type="range" min="0" max="${i === ECO ? 95 : 100}" step="1" value="${Math.round(w[i]*100)}"><p>${AXD[i]}</p></div>`).join('') + satHtml;
-    if(k === 'a') $('#slsat').oninput = e => { const x = getW(k,id).slice(); x[SAT] = +e.target.value; applyW(x, SAT); };
+    if(k !== 'p') $('#slsat').oninput = e => { const x = getW(k,id).slice(); x[SAT] = +e.target.value; applyW(x, SAT); };
     AXF.forEach((n,i) => { $('#sl'+i).oninput = e => applyW(setAxis(getW(k,id), i, +e.target.value/100), i); });
     sbox.dataset.key = skey;
   }
-  const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : lamA(id));
+  const ald = 1-w[ECO], lam = (k === 'p' ? lamP(id) : k === 'a' ? lamA(id) : lamE(id));
   $('#wkv').innerHTML = `<span>quality share α: <b>${fx(ald,2)}</b></span><span>price share: <b>${fx(1-ald,2)}</b></span><span>λ: <b>${fx(lam,1)}</b> pts per price doubling</span>${isCustom(k,id) ? '<span class="chip perso">custom</span>' : '<span class="chip">default</span>'}`;
   let h = '';
   if(k === 'p'){
@@ -872,6 +876,12 @@ function renderEditor(light){
       return `<tr class="${chg ? 'chg' : ''}"><td><b>${esc(lab(t))}</b></td><td>${c(x)}</td><td>${c(y)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`; }).join('');
     $('#wsub').textContent = pdesc(id) || '';
   $('#wnote').textContent = 'Profile '+id+'. '+(CALIBRATED.includes(id) ? 'Default weights scaled to the table\'s quality share α; the dashed outline shows them.' : 'Uncalibrated profile: it starts from the default profile\'s weights.');
+  } else if(k === 'e'){
+    const a = SNAP.edit.default, b = perRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
+    const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
+    h = `<tr><th>Key</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b>${id === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}</td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
+    $('#wsub').textContent = '';
+    $('#wnote').textContent = 'Staff key staff.'+id+': a mother key — Hermes receives staff.'+id+(id === 'model' ? '.default' : '.model')+' and staff.'+id+'.provider, the model elected for this position with the key\'s weights, like an auxiliary slot. Generic weights, quality floor 25, sufficient quality '+fx(w[SAT],0)+'.'+(id === 'model' ? ' '+MODEL_WARN : '');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
     const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
@@ -880,7 +890,7 @@ function renderEditor(light){
     $('#wnote').textContent = 'Auxiliary slot auxiliary.'+id+(id in AUX ? '' : ' (not in catalog: generic weights)')+'. Quality floor '+specOf(id)[5]+', sufficient quality '+fx(w[SAT],0)+', input price share '+fx(specOf(id)[4],2)+'.';
   }
   $('#wres').innerHTML = h;
-  $('#wtitle').innerHTML = `<small>${k === 'p' ? 'Profile' : 'Auxiliary slot'}</small> ${esc(id)}`;
+  $('#wtitle').innerHTML = `<small>${k === 'p' ? 'Profile' : k === 'a' ? 'Auxiliary slot' : 'Staff key'}</small> ${esc(id)}`;
 }
 function applyW(w, fromSlider){
   setCustom(EDIT.k, EDIT.id, w);
@@ -1083,29 +1093,33 @@ function renderAux(){
 }
 
 
-function renderPersonnel(){
-  const val = v => typeof v === 'string' ? v : JSON.stringify(v);
-  let h = '<tr><th>Key</th><th>Value</th><th></th></tr>';
-  Object.keys(PERS).sort().forEach(k => {
-    h += `<tr><td class="mono">${esc(k)}</td><td class="mono">${esc(val(PERS[k]))}</td><td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
+const MODEL_WARN = 'Default model: this key writes staff.model.default, the model every new session starts with. Changing it changes the default for all new sessions of every written profile.';
+function renderStaff(){
+  const mx = 20;
+  let h = '<tr><th>Key</th><th title="λ: quality points accepted in exchange for a doubling of the price, derived from the economy weight. The higher it is, the more the task tolerates a worse but cheaper model." style="cursor:help">λ</th><th>Incumbent</th><th>Q</th><th>Costs in/out</th><th></th></tr>';
+  PERSL.slice().sort((a,b) => a.localeCompare(b)).forEach(k => {
+    const t = perRes(k), w = getW('e',k), lam = lamE(k);
+    h += `<tr class="clickable ${EDIT.k==='e' && EDIT.id===k ? 'sel' : ''}" data-e="${esc(k)}"><td><b>${esc(k)}</b>${isCustom('e',k) ? ' <span class="chip perso">custom</span>' : ''}${k === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}<div class="muted mono" style="font-size:11px">${w.slice(0,ECO+1).map((v,i) => v > 0.004 ? AXS[i]+' '+fx(v,2) : '').filter(Boolean).join(' · ')} · Sufficient Q ${fx(w[SAT],0)}</div></td>
+      <td style="min-width:110px"><div class="barrow"><div class="bar cred" style="width:${Math.min(lam,mx)/mx*70}px"></div><span class="bl">${fx(lam,1)}</span></div></td>
+      <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td>
+      <td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
-  if(!Object.keys(PERS).length) h += '<tr><td colspan="3" class="muted">No key: nothing will be written under personnel.</td></tr>';
-  h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. team.review.max" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"></td>'
-    + '<td><input id="perval" placeholder="value (JSON or text)" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"></td>'
-    + '<td><button class="btn" id="peraddbtn" type="button">Add</button> <span id="permsg" class="muted" style="font-size:12.5px"></span></td></tr>';
+  if(!PERSL.length) h += '<tr><td colspan="6" class="muted">No key: nothing will be written under staff.</td></tr>';
+  h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. delegation" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"><div id="permsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="peraddbtn" type="button">Add</button></td></tr>';
   const tb = $('#pert'); tb.innerHTML = h;
-  $('#peraddbtn').onclick = () => { const key = $('#pernew').value.trim().toLowerCase(), raw = $('#perval').value, msg = $('#permsg');
+  $('#peraddbtn').onclick = () => { const key = $('#pernew').value.trim().toLowerCase(), msg = $('#permsg');
     const segs = key.split('.');
     if(!key || segs.length > 5 || segs.some(s => !PKEY.test(s))){ msg.textContent = 'Invalid key: 1 to 5 dot-separated segments, each starting with a letter or a digit (- and _ allowed).'; return; }
-    if(Object.keys(PERS).some(k => k === key || k.startsWith(key + '.') || key.startsWith(k + '.'))){ msg.textContent = 'This key conflicts with another one: a value cannot also be a parent.'; return; }
-    let v; try{ v = JSON.parse(raw); }catch(e){ v = raw; }
-    PERS[key] = v; $('#pernew').value = ''; $('#perval').value = ''; msg.textContent = ''; renderAll(); };
+    if(PERSL.some(k => k === key || k.startsWith(key + '.') || key.startsWith(k + '.'))){ msg.textContent = 'This key conflicts with another one: a key cannot extend another.'; return; }
+    PERSL = PERSL.concat(key); $('#pernew').value = ''; msg.textContent = key === 'model' ? MODEL_WARN : '';
+    EDIT = {k:'e', id:key}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
+  tb.querySelectorAll('tr[data-e]').forEach(r => r.onclick = () => { EDIT = {k:'e', id:r.dataset.e}; renderAll(); if(narrow()) wOpen(true); });
   tb.querySelectorAll('.perdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const key = b.dataset.d;
-    const r = await askRemove('the personnel key ' + key);
+    const r = await askRemove('the staff key ' + key);
     if(r === 'cancel') return;
-    if(r === 'yes'){ const ok = await removeFromConfig('personnel', key);
+    if(r === 'yes'){ const ok = await removeFromConfig('staff', key);
       toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
-    delete PERS[key]; renderAll(); });
+    PERSL = PERSL.filter(x => x !== key); delete CUSTOM['e:'+key]; fillSelects(); renderAll(); });
 }
 
 
@@ -1216,7 +1230,7 @@ async function applyConfig(cfg){
   const r = await api('POST', '/api/config', {config: cfg});
   setProviders(r.providers);
   FREEONLY = (r.free_only || []).filter(k => PROVS.includes(k));
-  Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; PERS = r.personnel || {}; syncLadder(); staticDone = false;
+  Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; PERSL = r.staff || []; syncLadder(); staticDone = false;
   if(cfg.hermes_profiles != null) HP = r.hermes_profiles;
   fillSelects();
   return Object.keys(r.custom).length;
@@ -1264,10 +1278,10 @@ const shown = v => { if(v == null) return null; try{ const l = JSON.parse(v); if
 function diffHtml(rows){
   if(!rows.length) return '<p class="muted" style="margin:0">Nothing to change.</p>';
   const by = {};
-  rows.forEach(r => { const parts = r.key.split('.'), per = parts[0] === 'personnel', g = per ? r.key : parts[0] + '.' + parts[1]; ((by[r.profile] ||= {})[g] ||= []).push([per ? 'value' : parts.slice(2).join('.'), r]); });
+  rows.forEach(r => { const parts = r.key.split('.'); ((by[r.profile] ||= {})[parts.slice(0, -1).join('.')] ||= []).push([parts[parts.length - 1], r]); });
   return Object.entries(by).map(([prof, groups]) => '<section><h3>Profile <b>' + esc(prof) + '</b></h3>' + Object.entries(groups).map(([g, fields]) => {
     const i = g.indexOf('.'), sec = g.slice(0, i), name = g.slice(i + 1);
-    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : sec === 'personnel' ? 'key' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
+    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : sec === 'staff' ? 'key' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
       fields.map(([f, r]) => '<div class="dr"><span class="df">' + esc(f.replace('fallback_chain', 'fallback')) + '</span>' + badge(shown(r.old), 'old') + '<span class="ar" aria-label="becomes">→</span>' + badge(shown(r.value), 'new') + '</div>').join('') + '</div>';
   }).join('') + '</section>').join('');
 }
@@ -1315,15 +1329,15 @@ $('#wrevert').onclick = () => {
 let CPT = new Set();
 function renderCopyTargets(){
   const src = EDIT.k + ':' + EDIT.id;
-  const profList = profs().map(p => 'p:' + p).filter(k => k !== src), auxList = AUXL.map(a => 'a:' + a).filter(k => k !== src), all = profList.concat(auxList);
+  const profList = profs().map(p => 'p:' + p).filter(k => k !== src), auxList = AUXL.map(a => 'a:' + a).filter(k => k !== src), perList = PERSL.map(e => 'e:' + e).filter(k => k !== src), all = profList.concat(auxList, perList);
   CPT = new Set([...CPT].filter(k => all.includes(k)));
   const row = k => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = k; c.checked = CPT.has(k); c.onchange = () => c.checked ? CPT.add(k) : CPT.delete(k); l.append(c, ' ' + k.slice(2)); return l; };
   const divider = t => { const d = document.createElement('div'); d.className = 'cpdiv'; d.textContent = t; return d; };
-  const rows = [...(profList.length ? [divider('Profiles'), ...profList.map(row)] : []), ...(auxList.length ? [divider('Auxiliary'), ...auxList.map(row)] : [])];
+  const rows = [...(profList.length ? [divider('Profiles'), ...profList.map(row)] : []), ...(auxList.length ? [divider('Auxiliary'), ...auxList.map(row)] : []), ...(perList.length ? [divider('Staff'), ...perList.map(row)] : [])];
   const go = document.createElement('button'); go.className = 'btn primary'; go.type = 'button'; go.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy weights here';
   go.onclick = () => {
     const w = getW(EDIT.k, EDIT.id).slice(0, ECO + 1), n = CPT.size;
-    CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'a' ? w.concat(getW('a', id)[SAT]) : w.slice()); });
+    CPT.forEach(k => { const [kk, id] = k.split(':'); setCustom(kk, id, kk === 'p' ? w.slice() : w.concat(getW(kk, id)[SAT])); });
     CPT = new Set(); $('#cpsel').open = false; cfgMsg('Weights of ' + EDIT.id + ' copied to ' + n + ' entity(ies).'); renderAll();
   };
   const h = document.createElement('div'); h.className = 'muted'; h.style.cssText = 'font-size:12px;padding:4px 10px'; h.textContent = 'Copy ' + EDIT.id + ' weights to';
@@ -1360,11 +1374,11 @@ function renderAll(light){
 async function refresh(){
   inflight = true; const light = pendingLight; pendingLight = undefined;
   try{
-    const b = await api('POST', '/api/bundle', {providers:PROVS, free_only:FREEONLY, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, personnel:PERS, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
+    const b = await api('POST', '/api/bundle', {providers:PROVS, free_only:FREEONLY, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, staff:PERSL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
     if(b.models) staticDone = false; else b.models = SNAP.models;
     SNAP = b; M = b.models; MUS = b.unscored || []; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
     const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
-    Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd);
+    Object.values(b.profiles).forEach(p => Object.values(p).forEach(hyd)); Object.values(b.aux).forEach(hyd); Object.values(b.staff || {}).forEach(hyd);
     if(b.edit.default && b.edit.default.mi !== undefined) hyd(b.edit.default); else Object.values(b.edit.default || {}).forEach(hyd);
     paint(light);
   }catch(e){ cfgMsg('Calculation refused: '+e.message, true); }
@@ -1380,7 +1394,7 @@ function paint(light){
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
-  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux(); renderPersonnel();
+  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux(); renderStaff();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
 let COSTK = {cost_floor: 0.10, cost_ceil: 60};

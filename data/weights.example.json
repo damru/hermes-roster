@@ -1,1 +1,1 @@
-{"version":2,"delta":3.5,"profiles":{"default":{"weights":[0.1,0.05,0.15,0.1,0,0,0,0.6]}},"aux":{"mcp":{"weights":[0,0.2,0,0.6,0,0,0,0.2],"sat":30}},"personnel":{"team.review.max":3}}
+{"version":2,"delta":3.5,"profiles":{"default":{"weights":[0.1,0.05,0.15,0.1,0,0,0,0.6]}},"aux":{"mcp":{"weights":[0,0.2,0,0.6,0,0,0,0.2],"sat":30}},"staff":{"delegation":{"weights":[0.2,0.3,0,0.1,0,0,0,0.4],"sat":40}}}
