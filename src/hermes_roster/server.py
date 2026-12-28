@@ -198,9 +198,9 @@ class Api:
         free_only = self.pick_free(self.pick(providers), doc.get('free_only') or (cfg or {}).get('free_only') or [])
         hp = self.clean_profiles((cfg or {}).get('hermes_profiles'))
         eng = self.engine_for(providers, hp, free_only)
-        custom, delta, aux_list, alias_list, has_free = eng.config_to_custom(cfg)
+        custom, delta, aux_list, alias_list, has_free, personnel = eng.config_to_custom(cfg)
         return {'custom': custom, 'delta': delta, 'hermes_profiles': hp, 'aux': aux_list, 'providers': self.pick(providers), 'free_only': free_only,
-                'aliases': {'list': alias_list, 'free': has_free}}
+                'aliases': {'list': alias_list, 'free': has_free}, 'personnel': personnel}
 
     def save(self, doc):
         cfg = doc.get('config')
@@ -248,7 +248,7 @@ class Api:
         return out
 
     def bundle(self, st):
-        """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
+        """Everything the page displays for a given state (custom weights, aliases, personnel keys, providers, edited entity, highlighted profile)."""
         providers, hp = st.get('providers') or ['nous'], self.clean_profiles(st.get('hermes_profiles'))
         free_only = self.pick_free(self.pick(providers), st.get('free_only') or [])
         al = st.get('aliases') or {}
@@ -256,8 +256,8 @@ class Api:
         alias_pairs = [(a['id'], a['floor'], a.get('weights')) for a in alias_list]
         eng = self.engine_for(providers, hp, free_only)
         aux_ids = list(st.get('aux') if st.get('aux') is not None else DEFAULT_AUX)
-        cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_list, bool(al.get('free', True))))
-        custom, delta, aux_ids, alias_list, has_free = eng.config_to_custom(cfg)
+        cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_list, bool(al.get('free', True))), st.get('personnel') or {})
+        custom, delta, aux_ids, alias_list, has_free, personnel = eng.config_to_custom(cfg)
         cfg['providers'] = self.pick(providers)
         cfg['free_only'] = free_only
         eng.set_aliases(alias_list)

@@ -478,6 +478,12 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <div class="scroll"><table id="auxt"></table></div>
   </section>
 
+  <section class="panel" id="p-personnel">
+    <div class="ph"><h2>Personnel keys</h2><span class="help" tabindex="0" data-tip="Free keys written under personnel in config.yaml, next to model_aliases and auxiliary: any value you want Hermes to hold, written or updated at each Write to Hermes. A key is 1 to 5 dot-separated segments (letters, digits, - and _); parents are created as needed. The value is JSON when it parses, the raw text otherwise.">?</span></div>
+    <p class="lead">One row per <span class="mono">personnel.&lt;key&gt;</span> written into each profile: a key of up to 5 dot-separated segments, any JSON value. A key that exists in <span class="mono">config.yaml</span> is updated, a new one is created with its parents.</p>
+    <div class="scroll"><table id="pert"></table></div>
+  </section>
+
   <section class="panel" id="p-method">
     <details id="methbox"><summary><h2 style="display:inline;margin:0">Method and data</h2> <span class="muted">· to check a figure or redo the calculation</span></summary>
     <div class="body">
@@ -635,11 +641,13 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
 <script>
 const NQ = 7, ECO = 7, SAT = 8;
 const ANAME = /^[a-z][a-z0-9_]{0,63}$/;
+const PKEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 document.addEventListener('click', e => { document.querySelectorAll('details.msel[open]').forEach(d => { if(!d.contains(e.target)) d.open = false; }); });
 document.addEventListener('keydown', e => { if(e.key !== 'Escape') return; const d = document.querySelector('details.msel[open]'); if(d){ d.open = false; d.querySelector('summary').focus(); } });
 let DEFAULT_AUX = [], DEFAULT_ALIASES = [], GENERIC_AUX = [.2,.3,.2,.3,.75,25,40];
 const TORD = [], ORDER = [], FLOORS = {};
 let PROVS = ['nous'], FREEONLY = [], ALLPROV = ['nous'], SNAP = null, M = [], MUS = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
+let PERS = {};
 const specOf = id => AUX[id] || GENERIC_AUX;
 const sid = m => m.src+'|'+m.id;
 let PINFO = {};
@@ -789,11 +797,11 @@ $('#pref').onclick = async () => {
     cfgMsg('Profiles refreshed from disk (' + profs().length + ').');
   } catch(e) { cfgMsg('Refresh refused: ' + e.message, true); }
 };
-    $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
+    $('#resetall').onclick = () => { Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); AUXL = DEFAULT_AUX.slice(); ALIASL = DEFAULT_ALIASES.map(a => Object.assign({}, a)); HASFREE = true; PERS = {}; syncLadder(); staticDone = false; fillSelects(); renderAll(); };
     $('#wreset').onclick = () => { delete CUSTOM[EDIT.k+':'+EDIT.id]; renderAll(); };
   }
   sel.value = PR;
-  $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault();
+  $('#resetall').disabled = !Object.keys(CUSTOM).length && AUXL.join() === DEFAULT_AUX.join() && aliasDefault() && !Object.keys(PERS).length;
 $('#resetsaved').onclick = async () => { const r = await api('GET', '/api/snapshot'); if(!r.ok || !r.cfg){ toast(r.out || 'No saved snapshot yet.', true); return; } await applyConfig(r.cfg); renderAll(); toast('Reset to saved.'); };
 }
 function renderProfile(){
@@ -1075,6 +1083,32 @@ function renderAux(){
 }
 
 
+function renderPersonnel(){
+  const val = v => typeof v === 'string' ? v : JSON.stringify(v);
+  let h = '<tr><th>Key</th><th>Value</th><th></th></tr>';
+  Object.keys(PERS).sort().forEach(k => {
+    h += `<tr><td class="mono">${esc(k)}</td><td class="mono">${esc(val(PERS[k]))}</td><td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
+  });
+  if(!Object.keys(PERS).length) h += '<tr><td colspan="3" class="muted">No key: nothing will be written under personnel.</td></tr>';
+  h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. team.review.max" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"></td>'
+    + '<td><input id="perval" placeholder="value (JSON or text)" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"></td>'
+    + '<td><button class="btn" id="peraddbtn" type="button">Add</button> <span id="permsg" class="muted" style="font-size:12.5px"></span></td></tr>';
+  const tb = $('#pert'); tb.innerHTML = h;
+  $('#peraddbtn').onclick = () => { const key = $('#pernew').value.trim().toLowerCase(), raw = $('#perval').value, msg = $('#permsg');
+    const segs = key.split('.');
+    if(!key || segs.length > 5 || segs.some(s => !PKEY.test(s))){ msg.textContent = 'Invalid key: 1 to 5 dot-separated segments, each starting with a letter or a digit (- and _ allowed).'; return; }
+    if(Object.keys(PERS).some(k => k === key || k.startsWith(key + '.') || key.startsWith(k + '.'))){ msg.textContent = 'This key conflicts with another one: a value cannot also be a parent.'; return; }
+    let v; try{ v = JSON.parse(raw); }catch(e){ v = raw; }
+    PERS[key] = v; $('#pernew').value = ''; $('#perval').value = ''; msg.textContent = ''; renderAll(); };
+  tb.querySelectorAll('.perdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const key = b.dataset.d;
+    const r = await askRemove('the personnel key ' + key);
+    if(r === 'cancel') return;
+    if(r === 'yes'){ const ok = await removeFromConfig('personnel', key);
+      toast(ok ? 'Removed from the Hermes configs too.' : 'Could not remove from the Hermes configs (kept in the plan).', !ok); }
+    delete PERS[key]; renderAll(); });
+}
+
+
 function bindModalX(modal, onClose){
   let x = modal.querySelector('.modal-x');
   if(!x){ x = document.createElement('button'); x.className = 'btn wclose delx modal-x'; x.type = 'button'; x.setAttribute('aria-label','Close'); x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>'; (modal.querySelector('.modal-card')||modal).appendChild(x); }
@@ -1182,7 +1216,7 @@ async function applyConfig(cfg){
   const r = await api('POST', '/api/config', {config: cfg});
   setProviders(r.providers);
   FREEONLY = (r.free_only || []).filter(k => PROVS.includes(k));
-  Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; syncLadder(); staticDone = false;
+  Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; PERS = r.personnel || {}; syncLadder(); staticDone = false;
   if(cfg.hermes_profiles != null) HP = r.hermes_profiles;
   fillSelects();
   return Object.keys(r.custom).length;
@@ -1225,15 +1259,15 @@ const toast = (html, bad) => {
   t.onkeydown = e => { if(['Escape','Enter',' '].includes(e.key)){ e.preventDefault(); close(); } };
   $('#toasts').appendChild(t);
 };
-const badge = (v, cls) => '<span class="bd ' + cls + (v == null ? ' unset' : '') + '">' + (v == null ? 'unset' : esc(v)) + '</span>';
+const badge = (v, cls) => '<span class="bd ' + cls + (v == null ? ' unset' : '') + '">' + (v == null ? 'unset' : esc(typeof v === 'string' ? v : JSON.stringify(v))) + '</span>';
 const shown = v => { if(v == null) return null; try{ const l = JSON.parse(v); if(Array.isArray(l)) return l.map(x => x.provider + '/' + x.model).join(', '); }catch(e){} return v; };
 function diffHtml(rows){
   if(!rows.length) return '<p class="muted" style="margin:0">Nothing to change.</p>';
   const by = {};
-  rows.forEach(r => { const [sec, name, ...f] = r.key.split('.'); ((by[r.profile] ||= {})[sec + '.' + name] ||= []).push([f.join('.'), r]); });
+  rows.forEach(r => { const parts = r.key.split('.'), per = parts[0] === 'personnel', g = per ? r.key : parts[0] + '.' + parts[1]; ((by[r.profile] ||= {})[g] ||= []).push([per ? 'value' : parts.slice(2).join('.'), r]); });
   return Object.entries(by).map(([prof, groups]) => '<section><h3>Profile <b>' + esc(prof) + '</b></h3>' + Object.entries(groups).map(([g, fields]) => {
-    const [sec, name] = g.split('.');
-    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
+    const i = g.indexOf('.'), sec = g.slice(0, i), name = g.slice(i + 1);
+    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : sec === 'personnel' ? 'key' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
       fields.map(([f, r]) => '<div class="dr"><span class="df">' + esc(f.replace('fallback_chain', 'fallback')) + '</span>' + badge(shown(r.old), 'old') + '<span class="ar" aria-label="becomes">→</span>' + badge(shown(r.value), 'new') + '</div>').join('') + '</div>';
   }).join('') + '</section>').join('');
 }
@@ -1326,7 +1360,7 @@ function renderAll(light){
 async function refresh(){
   inflight = true; const light = pendingLight; pendingLight = undefined;
   try{
-    const b = await api('POST', '/api/bundle', {providers:PROVS, free_only:FREEONLY, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
+    const b = await api('POST', '/api/bundle', {providers:PROVS, free_only:FREEONLY, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, personnel:PERS, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
     if(b.models) staticDone = false; else b.models = SNAP.models;
     SNAP = b; M = b.models; MUS = b.unscored || []; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
     const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };
@@ -1346,7 +1380,7 @@ function paint(light){
   $('#hpinfo').textContent = HP.length ? '· ' + HP.length + ' detected: ' + HP.map(p => p.name).join(', ') : '· default list (7 calibrated profiles)';
   $('#herosub').replaceChildren(...[['tag', 'HR for your AI agents: we hire the best model for every role, at a fair salary.'], ['stats', SNAP.meta.n_scored + ' scored models · ' + provLabel() + ' · data of ' + snapDate()]].map(([c, t]) => { const e = document.createElement('span'); e.className = c; e.textContent = t; return e; }));
   document.querySelectorAll('.snapdate').forEach(e => e.textContent = snapDate());
-  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux();
+  renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux(); renderPersonnel();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
 let COSTK = {cost_floor: 0.10, cost_ceil: 60};

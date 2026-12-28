@@ -87,4 +87,19 @@ def picked(r):
 assert not (picked(rfo) & paid), 'a paid openrouter model was picked under free_only'
 assert picked(rfo), 'nothing was picked under free_only'
 assert Engine(d2, []).M == Engine(d2).M, 'an empty free_only must not filter anything'
-print('ok engine')
+
+# personnel: free keys, 1 to 5 segments, any JSON value, no key both a value and a parent
+pers = {'team.review.max': 3, 'hiring.budget': 'tight', 'flags.verbose': True, 'nulls.x': None, 'a.b.c.d.e': 'five deep'}
+out = e4.run_selection({**opencfg, 'personnel': pers})
+assert out['personnel'] == pers, out['personnel']
+c = e4.custom_to_config({}, 3.5, [], [], ([], True), pers)
+assert c['personnel'] == pers, c['personnel']
+assert 'personnel' not in e4.custom_to_config({}, 3.5, [], [], ([], True), {}), 'an empty personnel section must not be written'
+for bad in ('', 'a..b', '.a', 'a.', 'a b', 'A.b', 'a.b.c.d.e.f', 3, {'a.b': 1}):
+    try: E.check_personnel_key(bad); raise AssertionError(bad)
+    except ValueError: pass
+for bad in ({'a.b': 1, 'a': 2}, {'a': 2, 'a.b.c': 1}, 'nope', [1]):
+    try: e4.run_selection({**opencfg, 'personnel': bad}); raise AssertionError(bad)
+    except ValueError: pass
+assert E.check_personnel(None) == {} and E.PERSONNEL_MAX == 5
+print('ok personnel')

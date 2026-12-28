@@ -6,7 +6,7 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 
 | Module | Job | Never does |
 |---|---|---|
-| `src/hermes_roster/engine.py` | the selection maths: bands, the minimum gap, open rules, auxiliary slots, `λ`, the presets — no I/O | read a file |
+| `src/hermes_roster/engine.py` | the selection maths: bands, the minimum gap, open rules, auxiliary slots, `λ`, the presets, the personnel-key validation — no I/O | read a file |
 | `src/hermes_roster/providers.py` | one adapter per provider, a common interface; fetches a catalog and normalises its entries | decide the selection |
 | `src/hermes_roster/llmstats.py` | the LLM Stats API client, which rewrites the scores file | know about profiles |
 | `src/hermes_roster/catalog.py` | builds `data/data-<provider>.json` from the adapters' entries and the scores file | call the network |
@@ -45,7 +45,7 @@ Nothing under `data/` is versioned except `weights.example.json`. The scores fil
 
 When a path cannot be written that way — it crosses a non-mapping, or `ruamel.yaml` is absent — the setting falls back to one `hermes config set` per key. The fallback is slow (about a second per setting) and counts every setting as changed, so the log always says *why* it fell back; read that line before optimising anything.
 
-Settings written, per profile: `model_aliases.<alias>.model` and `.provider`; `auxiliary.<slot>.model`, `.provider` and `.fallback_chain`.
+Settings written, per profile: `model_aliases.<alias>.model` and `.provider`; `auxiliary.<slot>.model`, `.provider` and `.fallback_chain`; `personnel.<key>`, the free keys of the weights file's `personnel` section — a typed value (number, boolean, null, list, object) is written as such, a string only becomes a container when it parses as JSON, and the parents of a new key are created as needed.
 
 ## The autopilot
 
@@ -71,7 +71,7 @@ The page is served by `server.py` and talks to these endpoints. Every call is lo
 | `POST /api/save` | the weights file content | Save |
 | `POST /api/apply` | `dry_run` plus the target profiles → preview or write | Write to Hermes |
 | `GET /api/job/<id>` | progress of a write (done, total, result) | the dialog's counter |
-| `POST /api/remove` | an alias or slot to delete from the configs | row removal |
+| `POST /api/remove` | an alias, slot or personnel key to delete from the configs | row removal |
 | `POST /api/refresh` | providers → download and rebuild | *Refresh catalog* |
 | `POST /api/refresh-scores` | — | *Refresh scores* (needs the key in `.env`) |
 | `POST /api/scores-key` | `{"key": "..."}` → written to `.env`, mode 600, never echoed | the onboarding banner |

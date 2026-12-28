@@ -29,6 +29,13 @@ st, b2 = call('POST', '/api/bundle', {**BASE, 'have': b['models_key']}); assert 
 st, b3 = call('POST', '/api/bundle', {**BASE, 'custom': {'p:ada': [.1, .1, 0, .1, 0, 0, 0, .7]}}); assert st == 200 and b3['config']['profiles']['ada']['weights'][-1] == .7
 assert call('POST', '/api/bundle', {**BASE, 'providers': ['zz']})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'custom': {'p:ada': [1, 2]}})[0] == 400
+st, bp = call('POST', '/api/bundle', {**BASE, 'personnel': {'team.max': 3, 'note': 'x', 'flag': True, 'none': None}})
+assert st == 200 and bp['config']['personnel'] == {'team.max': 3, 'note': 'x', 'flag': True, 'none': None}, bp.get('error')
+assert call('POST', '/api/bundle', {**BASE, 'personnel': {'a.b': 1, 'a': 2}})[0] == 400, 'a key cannot be both a value and a parent'
+assert call('POST', '/api/bundle', {**BASE, 'personnel': {'a.b.c.d.e.f': 1}})[0] == 400, 'five segments at most'
+assert call('POST', '/api/bundle', {**BASE, 'personnel': 'nope'})[0] == 400
+st, rp = call('POST', '/api/config', {'config': {**b['config'], 'personnel': {'team.max': 3}}})
+assert st == 200 and rp['personnel'] == {'team.max': 3}, rp.get('error')
 assert call('POST', '/api/bundle', {**BASE, 'edit': {'k': 'a', 'id': 'absent'}})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'hermes_profiles': [{'name': 'Bad Name'}]})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'aliases': {'list': [{'id': 'a', 'floor': 20}, {'id': 'b', 'floor': 20}], 'free': True}})[0] == 400

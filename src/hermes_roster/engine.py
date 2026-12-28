@@ -15,6 +15,26 @@ ECO, SAT = NQ, NQ+1
 import re
 PNAME = re.compile(r'^[a-z0-9][a-z0-9_-]{0,63}$')
 ANAME = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
+PERSONNEL_MAX = 5
+
+
+def check_personnel_key(key):
+    """A free personnel key: 1 to PERSONNEL_MAX dot-separated segments, each a Hermes name (`PNAME`)."""
+    if not isinstance(key, str): raise ValueError('personnel: key = string expected')
+    segs = key.split('.')
+    if not 1 <= len(segs) <= PERSONNEL_MAX or any(not PNAME.match(s) for s in segs):
+        raise ValueError(f'personnel: {key} = 1..{PERSONNEL_MAX} dot-separated segments, each [a-z0-9][a-z0-9_-]*')
+
+
+def check_personnel(p):
+    """The weights file's `personnel` section: free keys (`check_personnel_key`), each any JSON value. A key may not extend another: a value cannot also be a parent."""
+    if p is None: return {}
+    if not isinstance(p, dict): raise ValueError('personnel: object expected')
+    for k in p: check_personnel_key(k)
+    ks = sorted(p)
+    for a, b in zip(ks, ks[1:]):
+        if b.startswith(a + '.'): raise ValueError(f'personnel: {a} is both a value and a parent')
+    return dict(p)
 DEFAULT_AUX = ['vision', 'compression', 'skills_hub', 'approval', 'review', 'mcp', 'title_generation', 'memory_query_rewrite', 'tts_audio_tags', 'triage_specifier',
                'kanban_decomposer', 'profile_describer', 'goal_judge', 'curator', 'monitor', 'background_review', 'moa_reference', 'moa_aggregator']
 GENERIC_AUX = [.2, .3, .2, .3, .75, 25, 40]
@@ -328,10 +348,10 @@ class Engine:
                     a[key] = float(v)
                 if a.get('min_cost') is not None and a.get('max_cost') is not None and a['min_cost'] > a['max_cost']: raise ValueError(f'{id}: min_cost above max_cost')
                 alias_list.append(a)
-        return custom, delta, aux_list, alias_list, has_free
+        return custom, delta, aux_list, alias_list, has_free, check_personnel(cfg.get('personnel'))
 
-    def custom_to_config(self, custom, delta, hp, aux_list, aliases):
-        """Canonical weights file (version 2) built from the custom weights; the full list of slots and aliases is written out."""
+    def custom_to_config(self, custom, delta, hp, aux_list, aliases, personnel=None):
+        """Canonical weights file (version 2) built from the custom weights; the full list of slots and aliases is written out, plus the free personnel keys."""
         alias_list, has_free = aliases
         c = dict(version=CFG_VERSION, delta=float(delta), aliases={}, profiles={}, aux={})
         if has_free: c['aliases']['free'] = {}
@@ -348,6 +368,7 @@ class Engine:
         for id in aux_list:
             w = custom.get('a:'+id) or self.def_w('a', id)
             c['aux'][id] = {'weights': [rd4(x) for x in w[:NQ+1]], 'sat': round(w[SAT])}
+        if personnel: c['personnel'] = dict(personnel)
         return c
 
     def best_free(self, w):
@@ -359,11 +380,11 @@ class Engine:
         return dict(id=best[0]['id'], src=best[0].get('src'), name=best[0]['name'], free=True, q=rd4(best[1]), cost=rd4(self.ceff(best[0], .75))) if best else None
 
     def run_selection(self, cfg):
-        custom, delta, aux_list, alias_list, has_free = self.config_to_custom(cfg or {'version': CFG_VERSION})
+        custom, delta, aux_list, alias_list, has_free, personnel = self.config_to_custom(cfg or {'version': CFG_VERSION})
         self.set_aliases(alias_list)
         W = lambda k, id: custom.get(f'{k}:{id}') or self.def_w(k, id)
         card = lambda e: dict(id=e['m']['id'], src=e['m'].get('src'), name=e['m']['name'], free=bool(e['m']['free']), q=rd4(e['q']), cost=rd4(e['co']))
-        out = dict(delta=delta, aliases=(['free'] if has_free else []) + list(TORD), profiles={}, auxiliary={}, customized=list(custom))
+        out = dict(delta=delta, aliases=(['free'] if has_free else []) + list(TORD), profiles={}, auxiliary={}, customized=list(custom), personnel=personnel)
         for id in self.PW:
             r = self.compute_profile(W('p', id), delta)
             out['profiles'][id] = {t: (dict(card(r[t]), moved=r[t]['moved']) if r[t] else None) for t in ORDER}

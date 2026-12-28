@@ -44,7 +44,7 @@ No page wanted? [Command line](cli.md) is the same engine.
 
   ![The weights panel: preset pills, the radar, the sliders, and the incumbent per alias](img/weights.png)
 
-- **Tables**: *Incumbents by profile and alias* (one row per profile), *Aliases*, *Auxiliary slots*, then *Method and data*, folded, which holds the formulas and the funnel of the catalog.
+- **Tables**: *Incumbents by profile and alias* (one row per profile), *Aliases*, *Auxiliary slots*, *Personnel keys*, then *Method and data*, folded, which holds the formulas and the funnel of the catalog.
 - **Footer**: the providers in use, the data date, the *Refresh catalog* and *Refresh scores* buttons, the LLM Stats attribution, the app version.
 
 ## Tuning the weights
@@ -69,6 +69,12 @@ An auxiliary slot is a background task of Hermes (`auxiliary.<name>`) with its o
 ![The auxiliary slots: one row per slot, with its incumbent, its fallback and its weights](img/aux.png)
 
 Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config.
+
+## Personnel keys
+
+The **Personnel keys** table holds the free settings: any value you want Hermes to keep under `personnel.<key>` in `config.yaml`, next to the aliases and the slots. A key is 1 to 5 dot-separated segments (`team.review.max`), its value any JSON — a string, a number, a boolean, `null`, a list or an object; text that does not parse is written as the raw string. At each **Write to Hermes** a key that exists is updated, a new one is created with its parents, and a key may not extend another (a value cannot also be a parent).
+
+Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config, parents included.
 
 ## Saving and writing to Hermes
 
