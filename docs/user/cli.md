@@ -76,6 +76,7 @@ uv run roster select --format hermes    # config.yaml-style snippet
 | `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), else `data/roster-weights.json`, else the built-in weights (nothing is written). |
 | `--data FILE` | Data file (default: `data/data-<provider>.json`). |
 | `--providers A,B,C` | `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go`, or `all` (those whose data file exists). Default: the providers of the weights file, else those of the Hermes config that have a data file, else `nous`. |
+| `--free-only A,B,C` | Providers reduced to their free models in the analysis (their paid models are excluded). Overrides the file's `free_only`; default: none. |
 | `--delta N` | Minimum quality gap between neighbouring aliases (overrides the file). |
 | `--axis NAME=VALUE` | Sets one weight for this run, on top of the file's weights (`reasoning`, `preference`, `coding`, `agents`, `vision`, `longctx`, `domains`, `economy`). Repeatable, writes nothing. |
 | `--format` | `json` or `hermes`. |

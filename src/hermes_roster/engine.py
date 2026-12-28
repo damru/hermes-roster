@@ -68,8 +68,10 @@ def rd4(x): return math.floor(x*1e4 + 0.5)/1e4
 
 
 class Engine:
-    def __init__(self, data):
-        self.PW, self.AUX, self.M = {k: list(v) for k, v in PROFILE_SPECS.items()}, AUX_SPECS, [dict(m) for m in data['models']]
+    def __init__(self, data, free_only=()):
+        """`free_only`: provider names (`src`) whose paid models stay out of the analysis — a free-only provider contributes its free models alone."""
+        fo = set(free_only or ())
+        self.PW, self.AUX, self.M = {k: list(v) for k, v in PROFILE_SPECS.items()}, AUX_SPECS, [dict(m) for m in data['models'] if m['free'] or m.get('src') not in fo]
         self.by_offer = defaultdict(list)
         for m in self.M: self.by_offer[(m['name'], m['free'])].append(m)
         self.set_aliases(DEFAULT_ALIASES)

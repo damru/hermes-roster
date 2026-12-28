@@ -67,4 +67,24 @@ rb = Engine(d).run_selection(bndcfg)['profiles']['default']
 assert rb['budget']['cost'] <= 2, rb['budget']
 assert rb['capped']['q'] <= 54, rb['capped']
 assert ro['small']['name'] and ro['frontier']['name'], 'a band disappeared when an open alias was added'
+
+# free_only: a provider marked free-only keeps its free models alone, its paid ones never incumbents
+d2 = store.merged_data(['nous', 'openrouter'])
+efo = Engine(d2, ['openrouter'])
+assert all(m['free'] or m['src'] != 'openrouter' for m in efo.M), 'a paid openrouter model survived free_only'
+assert any(m['src'] == 'openrouter' and m['free'] for m in efo.M), 'the free openrouter models disappeared'
+rfo = efo.run_selection(opencfg)
+paid = {(m['id'], m['src']) for m in d2['models'] if m['src'] == 'openrouter' and not m['free']}
+def picked(r):
+    out = set()
+    for x in r['profiles'].values():
+        for e in (x or {}).values():
+            if e: out.add((e['id'], e['src']))
+    for e in (r['auxiliary'] or {}).values():
+        if e:
+            out.add((e['id'], e['src'])); out.update((c['id'], c['src']) for c in (e.get('chain') or []))
+    return out
+assert not (picked(rfo) & paid), 'a paid openrouter model was picked under free_only'
+assert picked(rfo), 'nothing was picked under free_only'
+assert Engine(d2, []).M == Engine(d2).M, 'an empty free_only must not filter anything'
 print('ok engine')

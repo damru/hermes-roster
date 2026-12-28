@@ -58,6 +58,12 @@ select{font:inherit;font-size:13.5px;font-weight:500;padding:8px 12px;border:1px
 .msel .menu{position:absolute;z-index:8;left:0;top:calc(100% + 4px);min-width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px}
 .msel .menu label{display:flex;gap:8px;align-items:center;padding:8px 10px;font-size:13.5px;letter-spacing:0;text-transform:none;color:var(--ink);margin:0;cursor:pointer}
 .msel .menu label:hover{background:var(--soft)}
+.msel .menu label .fo{margin-left:auto;font:600 9px/1 var(--font);letter-spacing:.09em;text-transform:uppercase;color:var(--free);border:1px solid var(--free);border-radius:2px;padding:3px 6px;background:transparent;cursor:pointer;opacity:.3;transition:opacity .15s}
+.msel .menu label:hover .fo,.msel .menu label .fo:hover,.msel .menu label .fo[aria-pressed="true"]{opacity:1}
+.msel .menu label .fo[aria-pressed="true"]{background:var(--free-soft)}
+.msel .menu label .fo::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--free);margin-right:4px;vertical-align:1px;opacity:.55}
+.msel .menu label .fo[aria-pressed="true"]::before{opacity:1}
+#provsum .fdot{color:var(--free);font-weight:600}
 .cpdiv{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px 2px;cursor:default}
 .cpdiv::before,.cpdiv::after{content:'';flex:1;border-top:1px solid var(--line)}
 .controls .btn:hover{background:var(--on-bg-soft)}
@@ -633,12 +639,12 @@ document.addEventListener('click', e => { document.querySelectorAll('details.mse
 document.addEventListener('keydown', e => { if(e.key !== 'Escape') return; const d = document.querySelector('details.msel[open]'); if(d){ d.open = false; d.querySelector('summary').focus(); } });
 let DEFAULT_AUX = [], DEFAULT_ALIASES = [], GENERIC_AUX = [.2,.3,.2,.3,.75,25,40];
 const TORD = [], ORDER = [], FLOORS = {};
-let PROVS = ['nous'], ALLPROV = ['nous'], SNAP = null, M = [], MUS = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
+let PROVS = ['nous'], FREEONLY = [], ALLPROV = ['nous'], SNAP = null, M = [], MUS = [], AUX = {}, CALIBRATED = [], SERVED_FILE = 'roster-weights.json';
 const specOf = id => AUX[id] || GENERIC_AUX;
 const sid = m => m.src+'|'+m.id;
 let PINFO = {};
 const PROVN = new Proxy({}, {get: (_, k) => (PINFO[k] || {}).label || k});
-const provLabel = () => PROVS.map(k => PROVN[k] || k).join(' + ');
+const provLabel = () => PROVS.map(k => (PROVN[k] || k) + (FREEONLY.includes(k) ? ' (free)' : '')).join(' + ');
 const provSrc = k => { const i = PINFO[k] || {}; return esc(i.source || '') + ' (<a href="' + esc(i.url || '#') + '" target="_blank" rel="noopener">' + esc(i.url || '') + '</a>)'; };
 const TIERS = ORDER;
 const api = async (method, path, body) => {
@@ -736,15 +742,19 @@ $('#tgtmenu').onchange = e => {
 function setProviders(list){
   const ks = ALLPROV.filter(k => list.includes(k));
   if(!ks.length || ks.join() === PROVS.join()) return;
-  PROVS = ks; staticDone = false; fillSelects();
+  PROVS = ks; FREEONLY = FREEONLY.filter(k => ks.includes(k)); staticDone = false; fillSelects();
 }
 function renderProviders(){
   const all = ALLPROV, menu = $('#provmenu');
   if(!renderProviders.bound){
     renderProviders.bound = true;
-    const row = (v, t) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = v; l.append(c, ' ' + t); menu.appendChild(l); return c; };
+    const row = (v, t) => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = v; l.append(c, ' ' + t); if(v !== '*'){ const b = document.createElement('button'); b.type = 'button'; b.className = 'fo'; b.dataset.p = v; b.title = 'Free only: keep this provider\u2019s free models alone, its paid ones out of the analysis'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'free'; l.append(b); } menu.appendChild(l); return c; };
     row('*', 'All');
     all.forEach(k => row(k, PROVN[k] || k));
+    menu.onclick = e => { const b = e.target.closest('button.fo'); if(!b) return; e.preventDefault(); e.stopPropagation();
+      const v = b.dataset.p, on = b.getAttribute('aria-pressed') !== 'true';
+      FREEONLY = on ? FREEONLY.concat(v) : FREEONLY.filter(k => k !== v);
+      renderProviders(); renderAll(); };
     menu.onchange = async e => {
       const v = e.target.value, on = e.target.checked;
       if(on && v !== '*' && (PINFO[v] || {}).ready === false){
@@ -756,7 +766,10 @@ function renderProviders(){
     };
   }
   menu.querySelectorAll('input').forEach(c => { const ready = c.value === '*' || (PINFO[c.value] || {}).ready !== false; c.checked = c.value === '*' ? PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length : PROVS.includes(c.value); c.disabled = c.value !== '*' && PROVS.length === 1 && c.checked; c.parentElement.title = ready ? '' : 'No data yet: checking it downloads its catalog'; c.parentElement.style.opacity = ready ? '' : '.6'; });
-  $('#provsum').textContent = PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length ? 'All (' + provLabel() + ')' : provLabel();
+  menu.querySelectorAll('button.fo').forEach(b => b.setAttribute('aria-pressed', FREEONLY.includes(b.dataset.p) ? 'true' : 'false'));
+  const dot = k => FREEONLY.includes(k) ? ' <span class="fdot" title="free only">\u2022</span>' : '';
+  const lbl = () => PROVS.map(k => esc(PROVN[k] || k) + dot(k)).join(' + ');
+  $('#provsum').innerHTML = PROVS.length === all.filter(k => (PINFO[k] || {}).ready !== false).length ? 'All (' + lbl() + ')' : lbl();
 }
 function renderControls(){
   renderProviders();
@@ -1168,6 +1181,7 @@ function renderStore(){ $('#savest').textContent = 'Weights saved automatically 
 async function applyConfig(cfg){
   const r = await api('POST', '/api/config', {config: cfg});
   setProviders(r.providers);
+  FREEONLY = (r.free_only || []).filter(k => PROVS.includes(k));
   Object.keys(CUSTOM).forEach(k => delete CUSTOM[k]); Object.assign(CUSTOM, r.custom); SEPV = String(r.delta); AUXL = r.aux; ALIASL = r.aliases.list; HASFREE = r.aliases.free; syncLadder(); staticDone = false;
   if(cfg.hermes_profiles != null) HP = r.hermes_profiles;
   fillSelects();
@@ -1312,7 +1326,7 @@ function renderAll(light){
 async function refresh(){
   inflight = true; const light = pendingLight; pendingLight = undefined;
   try{
-    const b = await api('POST', '/api/bundle', {providers:PROVS, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
+    const b = await api('POST', '/api/bundle', {providers:PROVS, free_only:FREEONLY, delta:+SEPV, aliases:{list:ALIASL, free:HASFREE}, custom:CUSTOM, hermes_profiles:HP, aux:AUXL, edit:EDIT, pr:PR, have:SNAP && SNAP.models_key});
     if(b.models) staticDone = false; else b.models = SNAP.models;
     SNAP = b; M = b.models; MUS = b.unscored || []; AUX = b.auxspec; CALIBRATED = b.calibrated; syncLadder();
     const hyd = x => { if(x){ x.m = M[x.mi]; if(x.tw) x.twins = x.tw.map(i => M[i]); } };

@@ -81,8 +81,9 @@ def load(a, extra=(), aux=()):
     cfg = json.loads(path.read_text(encoding='utf-8')) if a.weights or path.is_file() else {'version': 1}
     providers = store.pick_providers(a.providers or cfg.get('providers') or cfg.get('provider') or [k for k in hermes_providers(a) if store.data_path(k).is_file()] or ['nous'])
     data = store.merged_data(providers, a.data if len(providers) == 1 else None)
+    free_only = [k for k in store.pick_providers(getattr(a, 'free_only', None) or cfg.get('free_only') or []) if k in providers] if (getattr(a, 'free_only', None) or cfg.get('free_only')) else []
     if a.delta is not None: cfg['delta'] = a.delta
-    eng = Engine(data)
+    eng = Engine(data, free_only)
     eng.add_profiles(extra)
     if getattr(a, 'axis', None):
         named = [p for p in (getattr(a, 'profile', None) or []) if p]
@@ -91,6 +92,7 @@ def load(a, extra=(), aux=()):
         cfg['aux'] = {k: {'weights': eng.def_w('a', k)[:8], 'sat': eng.def_w('a', k)[8]} for k in aux}
     cfg.pop('provider', None)
     cfg['providers'] = providers
+    cfg['free_only'] = free_only
     return cfg, eng.run_selection(cfg)
 
 
@@ -173,7 +175,7 @@ def autopilot_ops(a):
     """(refresh, select, apply, scores) for an autopilot pass: the same steps as `refresh`, `update --apply`, and the slow scores refresh."""
     root = hermes.hermes_root(a.hermes_home)
     def select(cfg, names):
-        eng = Engine(store.merged_data(names))
+        eng = Engine(store.merged_data(names), [k for k in (cfg.get('free_only') or []) if k in names])
         eng.add_profiles([p['name'] for p in ((cfg.get('hermes_profiles') or hermes.discover_profiles(root)))])
         return eng.run_selection({**cfg, 'providers': names})
     return (lambda names: web_refresh(a, names)), select, (lambda res, profiles: hermes.apply_selection(res, profiles, a.hermes_home, None, False)), scores_op(a)
@@ -590,6 +592,7 @@ def main(argv=None):
         s.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root if it exists, else the default weights)')
         s.add_argument('--data', help='data file (default: data/data-<provider>.json)')
         s.add_argument('--providers', type=provider_list, help='comma-separated models providers, or "all" (those with a data file): all given providers are candidates (default: providers of the weights file, else those of the Hermes config that have data, else nous)')
+        s.add_argument('--free-only', type=provider_list, help='comma-separated providers reduced to their free models in the analysis (overrides the file value; default: none)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
         s.add_argument('--axis', action='append', metavar='NAME=VALUE', help='set one weight for this run, without touching any file (repeatable): reasoning, preference, coding, agents, vision, longctx, domains, economy')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')

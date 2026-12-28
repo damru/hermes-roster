@@ -180,18 +180,26 @@ class Api:
         if not all(isinstance(p, dict) and isinstance(p.get('name'), str) and PNAME.match(p['name']) for p in hp): raise ValueError('hermes_profiles: invalid name')
         return [{'name': p['name'], 'description': str(p.get('description') or '')[:300]} for p in hp]
 
-    def engine_for(self, providers, hp):
-        eng = Engine(self.merged(self.pick(providers or ['nous'])))
+    def pick_free(self, providers, free_only):
+        """`free_only` (see the weights config): the given names kept among the active providers — those providers' paid models stay out of the analysis. Unknown names are refused."""
+        if not free_only: return []
+        ks = self.pick(free_only)
+        return [k for k in ks if k in providers]
+
+    def engine_for(self, providers, hp, free_only=()):
+        names = self.pick(providers or ['nous'])
+        eng = Engine(self.merged(names), free_only=self.pick_free(names, free_only))
         eng.add_profiles([p['name'] for p in hp])
         return eng
 
     def parse_config(self, doc):
         cfg = doc.get('config')
         providers = doc.get('providers') or (cfg or {}).get('providers') or (cfg or {}).get('provider') or ['nous']
+        free_only = self.pick_free(self.pick(providers), doc.get('free_only') or (cfg or {}).get('free_only') or [])
         hp = self.clean_profiles((cfg or {}).get('hermes_profiles'))
-        eng = self.engine_for(providers, hp)
+        eng = self.engine_for(providers, hp, free_only)
         custom, delta, aux_list, alias_list, has_free = eng.config_to_custom(cfg)
-        return {'custom': custom, 'delta': delta, 'hermes_profiles': hp, 'aux': aux_list, 'providers': self.pick(providers),
+        return {'custom': custom, 'delta': delta, 'hermes_profiles': hp, 'aux': aux_list, 'providers': self.pick(providers), 'free_only': free_only,
                 'aliases': {'list': alias_list, 'free': has_free}}
 
     def save(self, doc):
@@ -205,10 +213,11 @@ class Api:
         if not self.apply_fn: raise ApiError(404, 'applying to Hermes is not available')
         cfg = doc.get('config')
         providers = self.pick(doc.get('providers') or (cfg or {}).get('providers') or ['nous'])
+        free_only = self.pick_free(providers, doc.get('free_only') or (cfg or {}).get('free_only') or [])
         hp = self.clean_profiles((cfg or {}).get('hermes_profiles'))
         profiles = doc.get('profiles') or [p['name'] for p in self.hermes_info()['profiles']] or ['default']
         if not (isinstance(profiles, list) and all(isinstance(p, str) and PNAME.match(p) for p in profiles)): raise ValueError('profiles: invalid name')
-        res = self.engine_for(providers, hp).run_selection({**cfg, 'providers': providers})
+        res = self.engine_for(providers, hp, free_only).run_selection({**cfg, 'providers': providers, 'free_only': free_only})
         if doc.get('dry_run') is not False: return self.apply_fn(res, profiles, True)
         return self.start_job(res, profiles, cfg)
 
@@ -241,14 +250,16 @@ class Api:
     def bundle(self, st):
         """Everything the page displays for a given state (custom weights, aliases, providers, edited entity, highlighted profile)."""
         providers, hp = st.get('providers') or ['nous'], self.clean_profiles(st.get('hermes_profiles'))
+        free_only = self.pick_free(self.pick(providers), st.get('free_only') or [])
         al = st.get('aliases') or {}
         alias_list = al.get('list', [])
         alias_pairs = [(a['id'], a['floor'], a.get('weights')) for a in alias_list]
-        eng = self.engine_for(providers, hp)
+        eng = self.engine_for(providers, hp, free_only)
         aux_ids = list(st.get('aux') if st.get('aux') is not None else DEFAULT_AUX)
         cfg = eng.custom_to_config(st.get('custom') or {}, st.get('delta', 3.5), hp, aux_ids, (alias_list, bool(al.get('free', True))))
         custom, delta, aux_ids, alias_list, has_free = eng.config_to_custom(cfg)
         cfg['providers'] = self.pick(providers)
+        cfg['free_only'] = free_only
         eng.set_aliases(alias_list)
         pos = {id(m): i for i, m in enumerate(eng.M)}
         W = lambda k, id: custom.get(f'{k}:{id}') or eng.def_w(k, id)
@@ -275,7 +286,7 @@ class Api:
         }
         pr = st.get('pr') or 'default'
         out['qpr'] = [eng.qtask(m, W('p', pr)[:NQ]) for m in eng.M]
-        key = json.dumps([self.pick(providers), alias_pairs, self.data_stamp(self.pick(providers))])
+        key = json.dumps([self.pick(providers), free_only, alias_pairs, self.data_stamp(self.pick(providers))])
         out['models_key'] = key
         if st.get('have') != key:
             keep = ('id', 'name', 'prov', 'tier', 'score', 'pin', 'pout', 'ceff', 'free', 'promo', 'tools', 'vision', 'ctx', 'src')

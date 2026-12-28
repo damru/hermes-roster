@@ -33,7 +33,7 @@ No page wanted? [Command line](cli.md) is the same engine.
 ## The screen
 
 - **Header**: the model count and data date, and — only while something is missing — the onboarding banner.
-- **Control bar**: *Min. gap*, the gap required between two neighbouring aliases; *Providers*, which decide the candidates; then the more-actions menu (import, export, revert all, reset all), **Auto**, and **Save**.
+- **Control bar**: *Min. gap*, the gap required between two neighbouring aliases; *Providers*, which decide the candidates; then the more-actions menu (import, export, revert all, reset all), **Auto**, and **Save**. In the *Providers* menu, each provider carries a small coral **free** pill: click it to reduce that provider to its free models (its paid ones leave the analysis); the pill lights up and the provider's name in the summary gets a coral dot. The choice is saved with the weights (`free_only`).
 - **Profile** card: the profile selector, its description (`description:` in `profile.yaml`, else the built-in short label), the incumbent per alias as cards, and the chart of the whole catalog behind them.
 
   ![The chart: every model by effective cost and score, the aliases as bands, the incumbents circled](img/scatter.png)
