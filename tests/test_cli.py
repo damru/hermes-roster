@@ -101,6 +101,21 @@ if HAVE_RUAMEL:
     assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {'staff': {'team': {'other': {'model': 'm2', 'provider': 'nous'}}}}
     assert H.remove_entries(rmroot2, 'staff', 'team.other', ['default'])[0] == 1
     assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {}, 'the emptied staff section must go'
+    rm3 = tmp/'rm3.yaml'; rm3.write_text('staff:\n  custom.key:\n    model: m1\n    provider: nous\n  note:\n    model: m2\n    provider: nous\n')
+    rmroot3 = tmp/'rmroot3'; rmroot3.mkdir(); (rmroot3/'config.yaml').write_text(rm3.read_text())
+    assert H.remove_entries(rmroot3, 'staff', 'custom.key', ['default'])[0] == 1, 'a flat dotted key must go'
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot3/'config.yaml').read_text()) == {'staff': {'note': {'model': 'm2', 'provider': 'nous'}}}
+    rm4 = tmp/'rm4.yaml'; rm4.write_text('staff:\n  Team.Review:\n    model: m1\n    provider: nous\n')
+    rmroot4 = tmp/'rmroot4'; rmroot4.mkdir(); (rmroot4/'config.yaml').write_text(rm4.read_text())
+    assert h.main(['remove', 'staff', 'Team.Review', '--hermes-home', str(rmroot4)]) == 0, 'a key outside the grammar still goes when it is in the config'
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot4/'config.yaml').read_text()) == {}, 'the emptied staff section must go'
+    rm5 = tmp/'rm5.yaml'; rm5.write_text('staff:\n  keep:\n    model: m1\n    provider: nous\n')
+    rmroot5 = tmp/'rmroot5'; rmroot5.mkdir(); (rmroot5/'config.yaml').write_text(rm5.read_text())
+    r = h.web_remove({'type':'staff','name':'ghost','all':True}, str(rmroot5))
+    assert r['ok'] is True and r['removed'] == 0 and 'not found' in r['out'], r
+    r = h.web_remove({'type':'staff','name':'keep','all':True}, str(rmroot5))
+    assert r['ok'] is True and r['removed'] == 1, r
+    assert h.web_remove({'type':'staff','name':'keep'}, str(rmroot5))['ok'] is False, 'without all, a key that is gone is not a success'
     assert h.main(['remove', 'staff', 'team.other', '--hermes-home', str(rmroot2)]) == 1, 'a second removal finds nothing'
     code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note']); assert code == 0, out
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))

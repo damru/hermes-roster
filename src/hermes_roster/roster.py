@@ -377,11 +377,11 @@ def cmd_autopilot(a):
 
 
 def web_remove(doc, hermes_home):
-    """Handler of the web app's remove route: {type, name, profiles?, all?} -> {ok, out}."""
+    """Handler of the web app's remove route: {type, name, profiles?, all?} -> {ok, removed, out}. With all:true, ok is true once the operation completed, even when the key was not in any config (removed 0); otherwise ok means something was removed."""
     root = hermes.hermes_root(hermes_home)
     if not root: raise ValueError('no Hermes root found (--hermes-home?)')
     done, lines = hermes.remove_entries(root, doc.get('type', 'alias'), str(doc.get('name', '')), None if doc.get('all') else (doc.get('profiles') or ['default']))
-    return {'ok': done > 0, 'out': '\n'.join(lines)}
+    return {'ok': done > 0 or bool(doc.get('all')), 'removed': done, 'out': '\n'.join(lines)}
 
 
 def web_refresh(a, names):
