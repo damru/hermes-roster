@@ -33,6 +33,12 @@ assert call('POST', '/api/bundle', {**BASE, 'edit': {'k': 'a', 'id': 'absent'}})
 assert call('POST', '/api/bundle', {**BASE, 'hermes_profiles': [{'name': 'Bad Name'}]})[0] == 400
 assert call('POST', '/api/bundle', {**BASE, 'aliases': {'list': [{'id': 'a', 'floor': 20}, {'id': 'b', 'floor': 20}], 'free': True}})[0] == 400
 assert api.handle('POST', '/api/bundle', b'[1]')[0] == 400
+st, bf = call('POST', '/api/bundle', {**BASE, 'providers': ['nous', 'openrouter'], 'free_only': ['openrouter']})
+assert st == 200 and bf['config']['free_only'] == ['openrouter'] and all(m['free'] or m['src'] != 'openrouter' for m in bf['models']), bf.get('error')
+assert bf['models_key'] != b['models_key'] and call('POST', '/api/bundle', {**BASE, 'providers': ['nous', 'openrouter'], 'free_only': ['zz']})[0] == 400
+assert call('POST', '/api/bundle', {**BASE, 'providers': ['nous'], 'free_only': ['openrouter']})[1]['config']['free_only'] == [], 'a free_only outside the active providers is dropped'
+st, rf = call('POST', '/api/config', {'config': {**b['config'], 'providers': ['nous', 'openrouter'], 'free_only': ['openrouter']}})
+assert st == 200 and rf['free_only'] == ['openrouter'], rf.get('error')
 st, r = call('POST', '/api/config', {'config': {'version': 1, 'profiles': {'ada': {'weights': [.5, .2, .1, .2]}}}}); assert st == 200 and r['custom']['p:ada'][3] == .1 and r['aliases']['free']
 assert call('POST', '/api/config', {'config': {'version': 9}})[0] == 400
 assert call('POST', '/api/save', {'config': b['config']})[0] == 200 and json.loads((tmp/'w.json').read_text(encoding='utf-8')) == b['config']
