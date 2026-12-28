@@ -68,6 +68,8 @@ An alias is a named rule that picks one model: a **floor** on the LLM-Stats scor
 
 `free` is neither: the best free model of the profile.
 
+A provider can be marked **free only** (`free_only` in the weights file, the coral pill in the page's *Providers* menu, `--free-only` on the command line): its paid models leave the analysis entirely — not the aliases, not the slots, not the fallback chains — while its free models stay candidates, and the other providers are untouched.
+
 Either kind can carry bounds, applied before the score: a quality cap `sat` (beyond it, quality stops counting and the cheaper model wins, as for an auxiliary slot) and effective-cost bounds `min_cost` / `max_cost`, a hard filter — a weight trades quality against price, a bound refuses the model outright.
 
 ## Auxiliary slots
