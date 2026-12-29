@@ -68,13 +68,13 @@ An auxiliary slot is a background task of Hermes (`auxiliary.<name>`) with its o
 
 ![The auxiliary slots: one row per slot, with its incumbent, its fallback and its weights](img/aux.png)
 
-Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config. A key that is not in the configs is removed from the plan only and the page says so; a real config failure keeps it in the plan.
+Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config: **Remove from config too** deletes it from both, **Keep in config** removes it from the plan only. A key that is not in the configs is removed from the plan only and the page says so; a real config failure keeps it in the plan.
 
 ## Staff keys
 
 The **Staff keys** table holds the elected settings: mother keys of 1 to 5 dot-separated segments (`team.review`) written at the root of `config.yaml` as `<key>.model` and `<key>.provider`, next to the aliases and the slots. Hermes receives the model elected for that key's weights — the same mechanics as an auxiliary slot, with the `default` preset by default (click a row to adjust them and its sufficient quality). The key `model` alone receives `model.default` instead: the default model of every new session, flagged with a warning in the table and in the editor. The key `cron` receives the top-level `cron.model` and `cron.model_provider` instead: the model every unpinned scheduled job runs on, independent of the chat model, flagged the same way. A key may not extend another (one key, one position).
 
-Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config, parents included. The row leaves the plan at once and a pending toast follows the config deletion in the background: the row comes back and the page says so when the deletion fails, and the toast confirms once it is done. A key that is not in the configs is removed from the plan only and the page says so.
+Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config, parents included; **Keep in config** removes the key from the plan only, and the key `model` is never deleted from the config: its button stays disabled and `model.default` remains. The row leaves the plan at once and a pending toast follows the config deletion in the background: the row comes back and the page says so when the deletion fails, and the toast confirms once it is done. A key that is not in the configs is removed from the plan only and the page says so.
 
 ## Saving and writing to Hermes
 
