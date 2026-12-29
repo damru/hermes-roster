@@ -102,6 +102,16 @@ if HAVE_RUAMEL:
     assert H.remove_entries(rmroot2, 'staff', 'team.other', ['default'])[0] == 1
     assert ruamel.yaml.YAML(typ='safe').load((rmroot2/'config.yaml').read_text()) == {}, 'the emptied staff section must go'
     assert h.main(['remove', 'staff', 'team.other', '--hermes-home', str(rmroot2)]) == 1, 'a second removal finds nothing'
+    rm4 = tmp/'rm4.yaml'; rm4.write_text('team:\n  review:\n    model: m1\n    provider: nous\n  other:\n    model: m2\n    provider: nous\nsolo:\n  model: m3\n  provider: nous\n')
+    rmroot4 = tmp/'rmroot4'; rmroot4.mkdir(); (rmroot4/'config.yaml').write_text(rm4.read_text())
+    assert H.remove_entries(rmroot4, 'staff', 'team.review', ['default'])[0] == 1
+    left4 = ruamel.yaml.YAML(typ='safe').load((rmroot4/'config.yaml').read_text())
+    assert left4 == {'team': {'other': {'model': 'm2', 'provider': 'nous'}}, 'solo': {'model': 'm3', 'provider': 'nous'}}, left4
+    assert H.remove_entries(rmroot4, 'staff', 'team.other', ['default'])[0] == 1
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot4/'config.yaml').read_text()) == {'solo': {'model': 'm3', 'provider': 'nous'}}, 'the emptied parent goes'
+    (rmroot4/'config.yaml').write_text('model:\n  default: m1\n  provider: nous\n  temperature: 0.2\n')
+    assert H.remove_entries(rmroot4, 'staff', 'model', ['default'])[0] == 1
+    assert ruamel.yaml.YAML(typ='safe').load((rmroot4/'config.yaml').read_text()) == {'model': {'temperature': 0.2}}, 'the model key removes model.default and model.provider only'
     rm3 = tmp/'rm3.yaml'; rm3.write_text('cron:\n  model: m9\n  model_provider: nous\n  script_timeout: 600\n')
     rmroot3 = tmp/'rmroot3'; rmroot3.mkdir(); (rmroot3/'config.yaml').write_text(rm3.read_text())
     assert H.remove_entries(rmroot3, 'staff', 'cron', ['default'])[0] == 1
@@ -112,9 +122,9 @@ if HAVE_RUAMEL:
     assert h.main(['remove', 'staff', 'cron', '--hermes-home', str(rmroot3)]) == 1
     code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note']); assert code == 0, out
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))
-    assert set(doc['staff']) == {'delegation', 'note'} and all(set(v) == {'model', 'provider'} and isinstance(v['model'], str) and v['model'] for v in doc['staff'].values()), doc.get('staff')
+    assert all(set(doc[k]) == {'model', 'provider'} and isinstance(doc[k]['model'], str) and doc[k]['model'] for k in ('delegation', 'note')), {k: doc.get(k) for k in ('delegation', 'note')}
     code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note'])
-    assert code == 0 and 'staff.delegation.model: ' in out and '(unchanged)' in out, out
+    assert code == 0 and 'delegation.model: ' in out and '(unchanged)' in out, out
     cfgp.write_text(CFG0)
 else: print('skipped: direct write tests (pip install ruamel.yaml)')
 H.yaml_rt = no_ruamel
@@ -145,8 +155,8 @@ assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H
 assert H.plan({'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}}, ['default']) == []
 pr = H.hermes_provider
 r = {'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}, 'staff': {'delegation': {'id': 'm1', 'src': 'nous'}, 'model': {'id': 'm2', 'src': 'openrouter'}, 'cron': {'id': 'm3', 'src': 'nous'}, 'empty': None}}
-assert H.plan(r, ['default']) == [('default', 'staff.delegation.model', 'm1'), ('default', 'staff.delegation.provider', pr(r['staff']['delegation'])),
-                                  ('default', 'staff.model.default', 'm2'), ('default', 'staff.model.provider', pr(r['staff']['model'])),
+assert H.plan(r, ['default']) == [('default', 'delegation.model', 'm1'), ('default', 'delegation.provider', pr(r['staff']['delegation'])),
+                                  ('default', 'model.default', 'm2'), ('default', 'model.provider', pr(r['staff']['model'])),
                                   ('default', 'cron.model', 'm3'), ('default', 'cron.model_provider', pr(r['staff']['cron']))], H.plan(r, ['default'])
 print('ok same-plan')
 print('ok')
@@ -288,9 +298,9 @@ assert rc == 0 and sorted(spers['staff']) == ['delegation', 'note'] and all(sper
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf): rc = h.main(['select', '--weights', str(wax), '--format', 'hermes', '--set', 'delegation', '--set', 'team.x'])
 frag = buf.getvalue()
-assert rc == 0 and 'staff:' in frag and '  delegation:' in frag and '    model: ' in frag and '    provider: ' in frag and '  team:' in frag and '    x:' in frag, frag
+assert rc == 0 and 'delegation:' in frag and '  model: ' in frag and '  provider: ' in frag and 'team:' in frag and '  x:' in frag, frag
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'default', '--set', 'delegation'] + Hh)
-assert code == 0 and 'staff.delegation.model: (missing) -> ' in out, out
+assert code == 0 and 'delegation.model: (missing) -> ' in out, out
 print('ok set')
 
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'

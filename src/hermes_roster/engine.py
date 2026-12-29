@@ -27,7 +27,7 @@ def check_staff_key(key):
 
 
 def check_staff(s):
-    """The weights file's `staff` section: mother keys (`check_staff_key`), each an optional `{weights, sat}` entry like an auxiliary slot's (generic weights by default). A key may not extend another."""
+    """The weights file's `staff` section: mother keys (`check_staff_key`), each an optional `{weights, sat}` entry like an auxiliary slot's (the `default` preset by default). A key may not extend another."""
     if s is None: return {}
     if not isinstance(s, dict): raise ValueError('staff: object expected')
     for k, e in s.items():
@@ -289,12 +289,13 @@ class Engine:
         return [x/m for x in w[:NQ]] + list(w[NQ:]) if m > 0 else list(w)
 
     def def_w(self, k, id):
-        """Default weights of a profile ('p'), an auxiliary slot ('a') or a staff key ('e': always the generic auxiliary spec)."""
+        """Default weights of a profile ('p'), an auxiliary slot ('a') or a staff key ('e': the `default` preset)."""
         if k == 'p':
             if id == 'default': return list(PRESETS['default']['weights'])
             s, p, a, al = self.PW[id]; q = s+p+a
             return self._rescale(legacy_w([s/q, p/q, a/q, 1-al], False))
-        sp = GENERIC_AUX if k == 'e' else self.spec_of(id)
+        if k == 'e': return list(PRESETS['default']['weights']) + [GENERIC_AUX[6]]
+        sp = self.spec_of(id)
         return self._rescale(legacy_w(sp, k == 'a' and id == 'vision')) + [sp[6]]
 
     def config_to_custom(self, cfg):

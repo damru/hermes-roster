@@ -45,7 +45,7 @@ Nothing under `data/` is versioned except `weights.example.json`. The scores fil
 
 When a path cannot be written that way — it crosses a non-mapping, or `ruamel.yaml` is absent — the setting falls back to one `hermes config set` per key. The fallback is slow (about a second per setting) and counts every setting as changed, so the log always says *why* it fell back; read that line before optimising anything.
 
-Settings written, per profile: `model_aliases.<alias>.model` and `.provider`; `auxiliary.<slot>.model`, `.provider` and `.fallback_chain`; `staff.<key>.model` and `.provider`, one pair per staff mother key of the weights file's `staff` section — the model elected for that key's weights, like an auxiliary slot; the key `model` alone writes `staff.model.default` instead, the default model of every new session; the key `cron` writes the top-level `cron.model` and `cron.model_provider` instead, the model of every unpinned scheduled job.
+Settings written, per profile: `model_aliases.<alias>.model` and `.provider`; `auxiliary.<slot>.model`, `.provider` and `.fallback_chain`; `<key>.model` and `.provider` at the root of `config.yaml`, one pair per staff mother key of the weights file's `staff` section — the model elected for that key's weights, like an auxiliary slot; the key `model` alone writes `model.default` instead, the default model of every new session; the key `cron` writes the top-level `cron.model` and `cron.model_provider` instead, the model of every unpinned scheduled job.
 
 ## The autopilot
 

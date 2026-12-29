@@ -481,8 +481,8 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   </section>
 
   <section class="panel" id="p-staff">
-    <div class="ph"><h2>Staff keys</h2><span class="help" tabindex="0" data-tip="Elected keys written under staff in config.yaml, next to model_aliases and auxiliary. A key is a mother key: Hermes receives staff.<key>.model and staff.<key>.provider, the model elected for that position with the key's weights (generic by default, click a row to adjust them). The key model alone writes staff.model.default: the default model of every new session. The key cron writes cron.model and cron.model_provider: the model of every unpinned scheduled job, independent of the chat model.">?</span></div>
-    <p class="lead">One row per <span class="mono">staff.&lt;key&gt;</span> written into each profile: a mother key of up to 5 dot-separated segments, filled with the model elected for its weights, like an auxiliary slot. The key <span class="mono">model</span> sets the default model of all new sessions; the key <span class="mono">cron</span> sets the model of the scheduled jobs. Deleting a row removes it from the plan at once and from the Hermes configs in the background: it comes back if the removal fails.</p>
+    <div class="ph"><h2>Staff keys</h2><span class="help" tabindex="0" data-tip="Elected keys written straight into config.yaml as dotted keys, next to model_aliases and auxiliary (no staff section: the dotted key itself is what Hermes receives). A key is a mother key: Hermes receives <key>.model and <key>.provider, the model elected for that position with the key's weights (the default preset by default, click a row to adjust them). The key model alone writes model.default: the default model of every new session. The key cron writes cron.model and cron.model_provider: the model of every unpinned scheduled job, independent of the chat model.">?</span></div>
+    <p class="lead">One row per <span class="mono">&lt;key&gt;</span> written into each profile: a mother key of up to 5 dot-separated segments, filled with the model elected for its weights, like an auxiliary slot. The key <span class="mono">model</span> sets the default model of all new sessions; the key <span class="mono">cron</span> sets the model of the scheduled jobs. Deleting a row removes it from the plan at once and from the Hermes configs in the background: it comes back if the removal fails.</p>
     <div class="scroll"><table id="pert"></table></div>
   </section>
 
@@ -881,7 +881,7 @@ function renderEditor(light){
     const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
     h = `<tr><th>Key</th><th>Default</th><th>With these weights</th></tr><tr class="${chg ? 'chg' : ''}"><td><b>${esc(id)}</b>${id === 'model' ? ` <span class="chip warn" data-tip="${esc(MODEL_WARN)}" title="${esc(MODEL_WARN)}">default model</span>` : ''}${id === 'cron' ? ` <span class="chip warn" data-tip="${esc(CRON_WARN)}" title="${esc(CRON_WARN)}">cron fleet</span>` : ''}</td><td>${c(a)}</td><td>${c(b)}${chg ? ' <span class="chip good">modified</span>' : ''}</td></tr>`;
     $('#wsub').textContent = '';
-    $('#wnote').textContent = 'Staff key '+(id === 'cron' ? 'cron' : 'staff.'+id)+': a mother key — Hermes receives '+(id === 'model' ? 'staff.model.default and staff.model.provider' : id === 'cron' ? 'cron.model and cron.model_provider' : 'staff.'+id+'.model and staff.'+id+'.provider')+', the model elected for this position with the key\'s weights, like an auxiliary slot. Generic weights, quality floor 25, sufficient quality '+fx(w[SAT],0)+'.'+(id === 'model' ? ' '+MODEL_WARN : id === 'cron' ? ' '+CRON_WARN : '');
+    $('#wnote').textContent = 'Staff key '+id+': a mother key — Hermes receives '+(id === 'model' ? 'model.default and model.provider' : id === 'cron' ? 'cron.model and cron.model_provider' : id+'.model and '+id+'.provider')+', the model elected for this position with the key\'s weights, like an auxiliary slot. Default preset weights, quality floor 25, sufficient quality '+fx(w[SAT],0)+'.'+(id === 'model' ? ' '+MODEL_WARN : id === 'cron' ? ' '+CRON_WARN : '');
   } else {
     const a = SNAP.edit.default, b = auxRes(id); const chg = a && b && sid(a.m) !== sid(b.m);
     const c = z => modelCell(z, {fb: (z && (z.fb || (z.twins || []).length)) ? ml('warn', 'fallback ' + fbText(z)) : ''});
@@ -1092,7 +1092,7 @@ function renderAux(){
 }
 
 
-const MODEL_WARN = 'Default model: this key writes staff.model.default, the model every new session starts with. Changing it changes the default for all new sessions of every written profile.';
+const MODEL_WARN = 'Default model: this key writes model.default, the model every new session starts with. Changing it changes the default for all new sessions of every written profile.';
 const CRON_WARN = 'Cron fleet: this key writes cron.model and cron.model_provider, the model every unpinned scheduled job runs on, independent of the chat model.';
 function renderStaff(){
   const mx = 20;
@@ -1104,7 +1104,7 @@ function renderStaff(){
       <td>${t ? '<b>'+esc(t.m.name)+'</b>'+chips(t.m) : '–'}</td><td class="mono">${t ? fx(t.q,1) : '–'}</td><td class="mono">${t ? costPair(t.m.pin, t.m.pout) : '–'}</td>
       <td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
-  if(!PERSL.length) h += '<tr><td colspan="6" class="muted">No key: nothing will be written under staff.</td></tr>';
+  if(!PERSL.length) h += '<tr><td colspan="6" class="muted">No key: nothing will be written.</td></tr>';
   h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. delegation" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%;min-width:160px;box-sizing:border-box"><div id="permsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="peraddbtn" type="button">Add</button></td></tr>';
   const tb = $('#pert'); tb.innerHTML = h;
   $('#peraddbtn').onclick = () => { const key = $('#pernew').value.trim().toLowerCase(), msg = $('#permsg');
@@ -1293,8 +1293,8 @@ function diffHtml(rows){
   const by = {};
   rows.forEach(r => { const parts = r.key.split('.'); ((by[r.profile] ||= {})[parts.slice(0, -1).join('.')] ||= []).push([parts[parts.length - 1], r]); });
   return Object.entries(by).map(([prof, groups]) => '<section><h3>Profile <b>' + esc(prof) + '</b></h3>' + Object.entries(groups).map(([g, fields]) => {
-    const i = g.indexOf('.'), sec = g.slice(0, i), name = g.slice(i + 1);
-    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : sec === 'staff' ? 'key' : 'slot') + '</span> <b>' + esc(name) + '</b></div>' +
+    const i = g.indexOf('.'), sec = g.slice(0, i), name = (sec === 'model_aliases' || sec === 'auxiliary') ? g.slice(i + 1) : g;
+    return '<div class="dg"><div class="dh"><span class="kind">' + (sec === 'model_aliases' ? 'alias' : sec === 'auxiliary' ? 'slot' : 'key') + '</span> <b>' + esc(name) + '</b></div>' +
       fields.map(([f, r]) => '<div class="dr"><span class="df">' + esc(f.replace('fallback_chain', 'fallback')) + '</span>' + badge(shown(r.old), 'old') + '<span class="ar" aria-label="becomes">→</span>' + badge(shown(r.value), 'new') + '</div>').join('') + '</div>';
   }).join('') + '</section>').join('');
 }
