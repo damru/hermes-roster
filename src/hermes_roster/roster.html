@@ -1086,7 +1086,7 @@ function renderAux(){
   tb.querySelectorAll('.auxdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const id = b.dataset.d;
     const r = await askRemove('the auxiliary slot ' + id);
     if(r === 'cancel') return;
-    if(r === 'yes') await removePlanEntry('aux', id, () => { AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); });
+    await removePlanEntry('aux', id, () => { AUXL = AUXL.filter(x => x !== id); delete CUSTOM['a:'+id]; fillSelects(); renderAll(); }, r === 'yes');
   });
   $('#auxpre').replaceChildren(...Object.keys(AUX).filter(k => !AUXL.includes(k)).map(k => { const o = document.createElement('option'); o.value = k; return o; }));
 }
@@ -1115,9 +1115,9 @@ function renderStaff(){
     EDIT = {k:'e', id:key}; fillSelects(); renderAll(); if(narrow()) wOpen(true); };
   tb.querySelectorAll('tr[data-e]').forEach(r => r.onclick = () => { EDIT = {k:'e', id:r.dataset.e}; renderAll(); if(narrow()) wOpen(true); });
   tb.querySelectorAll('.perdel').forEach(b => b.onclick = async e => { e.stopPropagation(); const key = b.dataset.d;
-    const r = await askRemove('the staff key ' + key);
+    const r = await askRemove('the staff key ' + key, key === 'model');
     if(r === 'cancel') return;
-    if(r === 'yes') await removePlanEntry('staff', key, () => { PERSL = PERSL.filter(x => x !== key); delete CUSTOM['e:'+key]; fillSelects(); renderAll(); });
+    await removePlanEntry('staff', key, () => { PERSL = PERSL.filter(x => x !== key); delete CUSTOM['e:'+key]; fillSelects(); renderAll(); }, r === 'yes');
   });
 }
 
@@ -1129,13 +1129,14 @@ function bindModalX(modal, onClose){
   modal.addEventListener('click', e => { if(e.target === modal) onClose(); });
   if(modal.tagName !== 'DIALOG'){ const h = e => { if(e.key === 'Escape'){ document.removeEventListener('keydown', h); onClose(); } }; document.addEventListener('keydown', h); }
 }
-function askRemove(label){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = 'Remove ' + label + ' from the plan and from the Hermes config too?'; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); bindModalX(m, () => done('cancel')); }); }
+function askRemove(label, keepConfig){ return new Promise(res => { const m = $('#delmodal'); $('#delq').textContent = keepConfig ? 'Remove ' + label + ' from the plan (kept in the Hermes config)?' : 'Remove ' + label + ' from the plan and from the Hermes config too?'; $('#delyes').disabled = !!keepConfig; m.classList.add('show'); const done = v => { m.classList.remove('show'); res(v); }; $('#delyes').onclick = () => done('yes'); $('#delno').onclick = () => done('no'); bindModalX(m, () => done('cancel')); }); }
 async function removeFromConfig(kind, id){ return await api('POST', '/api/remove', {type: kind, name: id, all: true}); }
 const planSnap = () => JSON.stringify({a: AUXL, e: PERSL, l: ALIASL, f: HASFREE, c: CUSTOM, ed: EDIT});
 const planRestore = snap => { const o = JSON.parse(snap); AUXL = o.a; PERSL = o.e; ALIASL = o.l; HASFREE = o.f; CUSTOM = o.c; EDIT = o.ed; aliasChanged(); };
-async function removePlanEntry(kind, id, afterPlan){
+async function removePlanEntry(kind, id, afterPlan, alsoConfig = true){
   const snap = planSnap();
   afterPlan();
+  if(!alsoConfig){ toast('Removed from the plan (kept in the Hermes configs).'); return true; }
   const t = document.createElement('div'); t.className = 'toast busy'; t.setAttribute('role', 'status');
   t.textContent = 'Removing ' + id + ' from the Hermes configs…';
   $('#toasts').appendChild(t);
@@ -1186,7 +1187,7 @@ function renderAlias(){
   tb.querySelectorAll('.aldel').forEach(b => b.onclick = async () => { const id = b.dataset.d;
     const r = await askRemove(id === 'free' ? 'the free alias' : 'the alias ' + id);
     if(r === 'cancel') return;
-    if(r === 'yes') await removePlanEntry('alias', id, () => { if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id); $('#almsg').textContent = ''; aliasChanged(); });
+    await removePlanEntry('alias', id, () => { if(id === 'free') HASFREE = false; else ALIASL = ALIASL.filter(a => a.id !== id); $('#almsg').textContent = ''; aliasChanged(); }, r === 'yes');
   });
   tb.querySelectorAll('.alfl').forEach(i => i.onchange = () => { const v = i.value === '' ? NaN : +i.value, id = i.dataset.a, msg = $('#almsg');
     if(!(v >= 0 && v <= 100)){ msg.textContent = 'Floor: number between 0 and 100.'; renderAlias(); return; }
