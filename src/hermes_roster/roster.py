@@ -109,7 +109,7 @@ def load(a, extra=(), aux=()):
 
 
 def staff_fragment(staff):
-    """YAML lines of the `staff` section: one mother key per row, the elected model under `model` (under `default` for the key `model`) and its provider."""
+    """YAML lines of the elected staff keys, written at the root of config.yaml: one mother key per branch, the elected model under `model` (under `default` for the key `model`; the key `cron` writes `model` and `model_provider`) and its provider."""
     tree = {}
     for key in sorted(staff or {}):
         r = staff[key]
@@ -126,8 +126,8 @@ def staff_fragment(staff):
                 r = v[1]
                 lines.append(f'{ind}{k}:')
                 lines.append(f"{ind}  {'default' if v[2] == 'model' else 'model'}: {r['id']}")
-                lines.append(f'{ind}  provider: {hermes.hermes_provider(r)}')
-    rec(tree, '  ')
+                lines.append(f"{ind}  {'model_provider' if v[2] == 'cron' else 'provider'}: {hermes.hermes_provider(r)}")
+    rec(tree, '')
     return lines
 
 
@@ -142,7 +142,7 @@ def fragment(res):
         for tier in res['aliases']:
             if t.get(tier): out += [f'  {tier}:', f'    model: {t[tier]["id"]}', f'    provider: {hermes.hermes_provider(t[tier])}']
     if res.get('staff') and any(res['staff'].values()):
-        out += ['', 'staff:'] + staff_fragment(res['staff'])
+        out += [''] + staff_fragment(res['staff'])
     return '\n'.join(out)
 
 
@@ -637,7 +637,7 @@ def main(argv=None):
         s.add_argument('--free-only', type=provider_list, help='comma-separated providers reduced to their free models in the analysis (overrides the file value; default: none)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
         s.add_argument('--axis', action='append', metavar='NAME=VALUE', help='set one weight for this run, without touching any file (repeatable): reasoning, preference, coding, agents, vision, longctx, domains, economy')
-        s.add_argument('--set', action='append', metavar='KEY', help='elect one staff key for this run, without touching any file (repeatable): 1 to 5 dot-separated segments [a-z0-9][a-z0-9_-]*, written as staff.<key>.model and .provider')
+        s.add_argument('--set', action='append', metavar='KEY', help='elect one staff key for this run, without touching any file (repeatable): 1 to 5 dot-separated segments [a-z0-9][a-z0-9_-]*, written as <key>.model and .provider at the root of config.yaml (the key model writes model.default, the key cron writes cron.model and cron.model_provider)')
         if name == 'select': s.add_argument('--format', choices=('json', 'hermes'), default='json')
         else:
             s.add_argument('--live-file', default=str(store.data_dir()/'live.json'))

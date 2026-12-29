@@ -113,7 +113,7 @@ def chain(r):
 
 
 def plan(res, profiles):
-    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots + staff mother keys. A staff key X writes `staff.X.model` (the key `model` alone writes `staff.model.default`) and `staff.X.provider`; the key `cron` writes the top-level `cron.model` and `cron.model_provider` instead. Aliases removed from the config are not deleted from Hermes."""
+    """[(profile, key, value)]: the profile's model_aliases (res['aliases'], in config order) + auxiliary slots + staff mother keys. A staff key X writes `X.model` (the key `model` alone writes `model.default`) and `X.provider`; the key `cron` writes the top-level `cron.model` and `cron.model_provider` instead. Aliases removed from the config are not deleted from Hermes."""
     out = []
     for p in profiles:
         if p not in res['profiles']: raise ValueError(f'unknown profile: {p}')
@@ -127,7 +127,7 @@ def plan(res, profiles):
         for key, r in (res.get('staff') or {}).items():
             if r:
                 if key == 'cron': out += [(p, 'cron.model', r['id']), (p, 'cron.model_provider', hermes_provider(r))]
-                else: out += [(p, f"staff.{key}.{'default' if key == 'model' else 'model'}", r['id']), (p, f'staff.{key}.provider', hermes_provider(r))]
+                else: out += [(p, f"{key}.{'default' if key == 'model' else 'model'}", r['id']), (p, f'{key}.provider', hermes_provider(r))]
     return out
 
 
@@ -284,23 +284,25 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
 
 
 def _staff_key_exists(root, profile, name):
-    """True when `name` is in that profile's staff section, nested or stored flat under its full dotted name."""
+    """True when `name` is in that profile's config.yaml: nested at the root, flat under its full dotted name, or still in a legacy `staff` section."""
     path = config_file(root, profile)
     if not path.is_file(): return False
     try:
         y = yaml_rt(); data = y.load(path.read_text(encoding='utf-8')) or {}
     except Exception: return False
-    sec = data.get('staff') if isinstance(data, dict) else None
-    if not isinstance(sec, dict): return False
-    node = sec
-    for seg in name.split('.'):
-        if not isinstance(node, dict) or seg not in node: return name in sec
-        node = node[seg]
-    return True
+    if not isinstance(data, dict): return False
+    for base in (data, data.get('staff')):
+        if not isinstance(base, dict): continue
+        node, ok = base, True
+        for seg in name.split('.'):
+            if not isinstance(node, dict) or seg not in node: ok = False; break
+            node = node[seg]
+        if ok or name in base: return True
+    return False
 
 
 def remove_entries(root, kind, name, profiles=None):
-    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or `staff.<name>` (kind 'staff', a dotted mother key: the subtree goes, then every parent left empty, then the section itself) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A staff key kept flat under its full dotted name is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
+    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or the dotted key `<name>` (kind 'staff', a mother key at the root of config.yaml: the subtree goes, then every parent left empty; the key `model` removes `model.default` and `model.provider` only) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A key kept flat under its full dotted name, or still nested in a legacy `staff` section, is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
     if kind == 'staff':
         try: check_staff_key(name)
         except ValueError:
@@ -325,32 +327,67 @@ def remove_entries(root, kind, name, profiles=None):
             write_yaml(path, y, data)
             done += 1; lines.append(f'  [{p}] removed cron.model')
             continue
+        if kind == 'staff' and name == 'model':
+            sec = data.get('model') if isinstance(data.get('model'), dict) else None
+            legacy = data.get(section) if isinstance(data.get(section), dict) else None
+            lmod = legacy.get('model') if isinstance(legacy, dict) and isinstance(legacy.get('model'), dict) else None
+            if not (sec and ('default' in sec or 'provider' in sec)) and lmod is None:
+                lines.append(f'  [{p}] model.default not found'); continue
+            backup(path)
+            if sec:
+                sec.pop('default', None); sec.pop('provider', None)
+                if not sec: data.pop('model', None)
+            if lmod is not None:
+                del legacy['model']
+                if not legacy: data.pop(section, None)
+            write_yaml(path, y, data)
+            done += 1; lines.append(f'  [{p}] removed model.default')
+            continue
         if kind == 'staff':
-            sec = data.get(section)
-            if not isinstance(sec, dict): sec = {}
             segs = name.split('.')
-            node, trail, found = sec, [], True
+            node, trail, found = data, [], True
             for seg in segs:
                 if not isinstance(node, dict) or seg not in node: found = False; break
                 trail.append((node, seg)); node = node[seg]
-            if not found and isinstance(data.get(section), dict) and name in data[section]:
+            legacy = data.get(section) if isinstance(data.get(section), dict) else None
+            lnode, ltrail, lfound = legacy, [], legacy is not None
+            for seg in segs:
+                if not isinstance(lnode, dict) or seg not in lnode: lfound = False; break
+                ltrail.append((lnode, seg)); lnode = lnode[seg]
+            if not found and not lfound and name in data:
                 # a key kept flat under its full dotted name (custom or hand-written)
                 backup(path)
-                del data[section][name]
-                if not data.get(section): data.pop(section, None)
+                del data[name]
+                write_yaml(path, y, data)
+                done += 1; lines.append(f'  [{p}] removed {name}')
+                continue
+            if not found and not lfound and legacy is not None and name in legacy:
+                # a legacy flat key, still under the old staff section
+                backup(path)
+                del legacy[name]
+                if not legacy: data.pop(section, None)
                 write_yaml(path, y, data)
                 done += 1; lines.append(f'  [{p}] removed {section}.{name}')
                 continue
-            if not found:
-                lines.append(f'  [{p}] {section}.{name} not found'); continue
-            backup(path)
-            del trail[-1][0][trail[-1][1]]
-            for parent, seg in reversed(trail[:-1]):
-                if not parent[seg]: del parent[seg]
-            if not data.get(section): data.pop(section, None)
-            write_yaml(path, y, data)
-            done += 1; lines.append(f'  [{p}] removed {section}.{name}')
-            continue
+            if found:
+                backup(path)
+                del trail[-1][0][trail[-1][1]]
+                for parent, seg in reversed(trail[:-1]):
+                    if not parent[seg]: del parent[seg]
+                write_yaml(path, y, data)
+                done += 1; lines.append(f'  [{p}] removed {name}')
+                continue
+            if lfound:
+                # a legacy config: the key still lives under the old staff section
+                backup(path)
+                del ltrail[-1][0][ltrail[-1][1]]
+                for parent, seg in reversed(ltrail[:-1]):
+                    if not parent[seg]: del parent[seg]
+                if not legacy: data.pop(section, None)
+                write_yaml(path, y, data)
+                done += 1; lines.append(f'  [{p}] removed {section}.{name}')
+                continue
+            lines.append(f'  [{p}] {name} not found'); continue
         if name not in (data.get(section) or {}): lines.append(f'  [{p}] {section}.{name} not found'); continue
         backup(path)
         del data[section][name]
