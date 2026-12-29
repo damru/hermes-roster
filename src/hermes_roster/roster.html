@@ -256,7 +256,8 @@ ul.tight li{margin:3px 0}
 .foot a{color:var(--on-bg)}
 .appfoot{font-size:11.5px;color:var(--on-bg-muted);margin-top:18px;padding-top:10px;border-top:1px solid var(--line)}
 .appfoot a{color:var(--on-bg)}
-dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4)}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:2px;padding:20px 22px;width:min(720px,92vw);box-shadow:0 12px 48px rgba(0,0,0,.4);overflow:visible}
+dialog .msel .menu{max-height:60vh;overflow:auto}
 dialog .msel summary{border-color:var(--line-strong);background:var(--soft);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{margin:0}
@@ -1074,7 +1075,7 @@ function renderAux(){
       <td><button class="btn auxdel" data-d="${esc(k)}" aria-label="Delete slot ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!AUXL.length) h += '<tr><td colspan="7" class="muted">No slot: nothing will be written under auxiliary.</td></tr>';
-  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"><datalist id="auxpre"></datalist><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
+  h += '<tr class="addrow"><td><input id="auxnew" list="auxpre" placeholder="auxiliary key" maxlength="64" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%;min-width:160px;box-sizing:border-box"><datalist id="auxpre"></datalist><div id="auxmsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="auxaddbtn" type="button">Add</button></td></tr>';
   const tb = $('#auxt'); tb.innerHTML = h;
   $('#auxaddbtn').onclick = () => { const inp = $('#auxnew'), id = inp.value.trim().toLowerCase().replace(/^auxiliary\./, ''), msg = $('#auxmsg');
     if(!ANAME.test(id)){ msg.textContent = 'Invalid key: lowercase letters, digits and _, starting with a letter.'; return; }
@@ -1104,7 +1105,7 @@ function renderStaff(){
       <td><button class="btn perdel" data-d="${esc(k)}" aria-label="Delete key ${esc(k)}" title="Delete">✕</button></td></tr>`;
   });
   if(!PERSL.length) h += '<tr><td colspan="6" class="muted">No key: nothing will be written under staff.</td></tr>';
-  h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. delegation" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%"><div id="permsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="peraddbtn" type="button">Add</button></td></tr>';
+  h += '<tr class="addrow"><td><input id="pernew" placeholder="key, e.g. delegation" maxlength="256" spellcheck="false" style="font:inherit;font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);width:100%;min-width:160px;box-sizing:border-box"><div id="permsg" class="muted" style="font-size:12.5px"></div></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><button class="btn" id="peraddbtn" type="button">Add</button></td></tr>';
   const tb = $('#pert'); tb.innerHTML = h;
   $('#peraddbtn').onclick = () => { const key = $('#pernew').value.trim().toLowerCase(), msg = $('#permsg');
     const segs = key.split('.');
@@ -1164,7 +1165,7 @@ function renderAlias(){
       + `<td>${FLOORS[t] > 0 ? '<span class="muted">band</span>' : axisSel(t, a.weights)}</td>`
       + `<td class="lims"><label class="lim" title="Hard price bound: a model whose effective cost is above it is refused"><span>≤ $</span>${num(t, 'almx', a.max_cost, 'any', 58)}</label><label class="lim" title="Quality cap: beyond it the quality stops counting and the cheaper model wins"><span>Q ≤</span>${num(t, 'alsat', a.sat, 'max', 52)}</label></td>`
       + `<td class="mono" title="${FLOORS[t] > 0 ? 'models of the band within the bounds' : 'models within the bounds'}">${FLOORS[t] > 0 ? cnt(t) : cntOpen(t)}</td><td><button class="btn aldel" data-d="${esc(t)}" aria-label="Delete the alias ${esc(t)}" title="Delete"${ORDER.length < 2 ? ' disabled' : ''}>✕</button></td></tr>`; });
-  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
+  h += '<tr class="addrow"><td><input id="alnew" placeholder="alias name" maxlength="64" spellcheck="false" style="width:160px;min-width:160px;box-sizing:border-box;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
     + '<td><input id="alfloor2" type="number" min="0" max="100" step="1" placeholder="floor" style="width:84px;font:inherit;font-family:var(--mono);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)"></td>'
     + `<td>${axisSel('', null)}</td><td class="muted">after adding</td><td class="mono">–</td><td><button class="btn" id="aladdbtn" type="button">Add</button> <span id="almsg" class="muted" style="font-size:12.5px"></span></td></tr>`;
   const tb = $('#alt'); tb.innerHTML = h;
@@ -1328,6 +1329,7 @@ $('#appgo').onclick = async () => {
     SAVED = JSON.parse(JSON.stringify(CUSTOM));
     if(!r.changed) toast('Hermes already matches: weights marked as saved.');
     $('#appdlg').close();
+    if(typeof narrow === 'function' && narrow()) wOpen(false);
   }catch(e){ cfgMsg('Write refused: ' + e.message, true); toast('Write failed: ' + esc(e.message), true); btn.disabled = false; }
 };
 let SAVED = null;
