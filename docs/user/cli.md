@@ -246,15 +246,20 @@ The passes run inside the Hermes gateway, with or without a page open: `hermes g
 ```bash
 hermes roster serve                # http://127.0.0.1:8765/, until Ctrl+C
 hermes roster serve --port 8080
+hermes roster serve --lan          # 0.0.0.0, reachable from other machines
 ```
 
-The same page as the Roster tab, on its own port: same weights, same data, same actions, neither the gateway nor the Webapp needed. The page has no sign-in, so it listens on this machine only and refuses requests coming from another site; from another machine, use the tab, or an SSH tunnel. The autopilot still runs in the gateway only.
+The same page as the Roster tab, on its own port: same weights, same data, same actions, neither the gateway nor the Webapp needed. By default it answers this machine only.
+
+**`--lan` opens it to every machine that reaches the port, and there is no sign-in**: they can change the weights, write to the Hermes config and replace the LLM Stats key (never read it), over plain HTTP. Use it on a network you trust or behind a VPN; to publish it on the Internet, put a reverse proxy with authentication and HTTPS in front, one that passes the `Host` header on. Your firewall may have to allow the port. Over plain HTTP the browser refuses **Copy** from another machine: use **Export**.
+
+The autopilot still runs in the gateway only.
 
 ## Coming from the standalone version
 
 - Before enabling the plugin, stop what the old version left running, with the old version: `uv run roster autopilot --stop`, `uv run roster autopilot --uninstall` when it was installed as a systemd unit, and `uv run roster stop`. Otherwise two autopilots write to Hermes.
 - The data folder is the same: weights, scores and backups are found as they are. `--stop` switched the autopilot off: switch it on again.
-- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with `--port` only; `stop` and the `--background`, `--install`, `--uninstall`, `--every`, `--host` and `--lan` options are gone.
+- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with `--port` and `--lan`; `stop` and the `--background`, `--install`, `--uninstall`, `--every` and `--host` options are gone.
 - `--profile NAME`, repeated, is now `--profiles A,B`.
 
 ## Weights file

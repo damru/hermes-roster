@@ -30,7 +30,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 
 ## Non-goals
 
-- A service of its own: Hermes hosts the tab, the commands and the autopilot, and its sign-in protects them. `serve` is a foreground command for one machine, never exposed to the network.
+- A service of its own: Hermes hosts the tab, the commands and the autopilot, and its sign-in protects them. `serve` is a foreground command without a sign-in: this machine only, unless the user passes `--lan`.
 - A general model router at request time: the output is configuration, not a proxy.
 - Judging models on the user's own tasks: no harness, no evaluation runs.
 - Managing anything else in `config.yaml` than `model_aliases`, `auxiliary` and the elected staff keys.

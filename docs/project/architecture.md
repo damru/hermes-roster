@@ -18,7 +18,7 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 | `src/hermes_roster/app.py` | the work the front ends share: refresh the data and the scores, select, apply, remove | print, parse options |
 | `src/hermes_roster/roster.py` | the CLI | be imported by the others in `src/` |
 | `src/hermes_roster/autopilot.py` | the settings, one pass, the thread and its lock, with the work injected (`app`) | import the CLI |
-| `src/hermes_roster/web.py` | the page on a local port (`serve`): stands in for the tab, answers the same messages | listen beyond this machine, know a route of the API |
+| `src/hermes_roster/web.py` | the page on a local port (`serve`): stands in for the tab, answers the same messages | listen beyond this machine without `--lan`, know a route of the API |
 | `src/hermes_roster/api.py` | the page's API, without a transport | import `roster.py`, hold engine logic |
 | `src/hermes_roster/roster.html` | the whole page, one file, no build step | compute a selection |
 
@@ -74,7 +74,7 @@ The autopilot is a thread of the Hermes gateway (process roles `gateway` and `se
 
 ## The page's API
 
-`Api.handle(method, path, body)` returns a status and an object. The page reaches it through `POST /call` of the plugin; Hermes authenticates that route. `serve` offers the same `POST /call` on 127.0.0.1, without a sign-in: it checks the `Host` and `Origin` headers, takes JSON only and forbids framing. Nothing leaves the machine except the catalog and score downloads.
+`Api.handle(method, path, body)` returns a status and an object. The page reaches it through `POST /call` of the plugin; Hermes authenticates that route. `serve` offers the same `POST /call` on 127.0.0.1, without a sign-in: it checks the `Host` and `Origin` headers, takes JSON only and forbids framing. `--lan` binds 0.0.0.0 and accepts any `Host`; the other checks stay. Nothing leaves the machine except the catalog and score downloads.
 
 | Route | Payload | Used for |
 |---|---|---|

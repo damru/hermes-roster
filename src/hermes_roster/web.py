@@ -25,13 +25,14 @@ class Server(ThreadingHTTPServer):
         if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
 
 
-def server(api, port=0):
-    """The server of the page, on 127.0.0.1 only (`port` 0: any free one), not started. Without a sign-in, it answers this machine only and refuses other sites: the Host and Origin headers must name it, a call must be JSON, and no page may frame it."""
+def server(api, port=0, lan=False):
+    """The server of the page, not started (`port` 0: any free one). It has no sign-in: it listens on 127.0.0.1 and accepts that Host only, or with `lan` on every interface under any Host, open to whoever reaches the port. Other sites are refused either way: Origin must name the Host, a call must be JSON, and no page may frame it."""
     class Handler(BaseHTTPRequestHandler):
         def allowed(self):
             port = self.server.server_address[1]
             hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
-            return self.headers.get('Host') in hosts and self.headers.get('Origin') in {None, *('http://' + h for h in hosts)}
+            host, origin = self.headers.get('Host'), self.headers.get('Origin')
+            return (lan or host in hosts) and (origin is None or origin.split('://', 1)[-1] == host)
 
         def reply(self, ctype, data):
             self.send_response(200)
@@ -59,4 +60,4 @@ def server(api, port=0):
             self.reply('application/json', json.dumps({'status': status, 'body': answer}).encode())
 
         def log_message(self, *a): pass
-    return Server(('127.0.0.1', port), Handler)
+    return Server(('0.0.0.0' if lan else '127.0.0.1', port), Handler)

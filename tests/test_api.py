@@ -212,7 +212,7 @@ def http_call(method, path, body=None, **headers):
 call = json.dumps({'method': 'GET', 'path': '/api/state'})
 st, body, r = http_call('GET', '/')
 assert st == 200 and b"roster:call" in body and r.getheader('X-Frame-Options') == 'DENY'
-st, body, _ = http_call('POST', '/call', call, Content_Type='application/json', Origin=f'http://localhost:{port}')
+st, body, _ = http_call('POST', '/call', call, Content_Type='application/json', Origin=f'http://127.0.0.1:{port}')
 assert st == 200 and json.loads(body)['status'] == 200, body
 assert http_call('GET', '/', Host='evil.example')[0] == 403, 'DNS rebinding'
 assert http_call('POST', '/call', call, Content_Type='application/json', Origin='http://evil.example')[0] == 403
@@ -221,6 +221,14 @@ assert http_call('POST', '/call', '[]', Content_Type='application/json')[0] == 4
 assert http_call('GET', '/x')[0] == 404
 try: web.server(None, port); raise SystemExit('a port in use was shared')
 except OSError: pass
+httpd.shutdown(); httpd.server_close()
+httpd = web.server(server.Api(tmp/'w10.json', support.ops()), lan=True)
+assert httpd.server_address[0] == '0.0.0.0'
+port = httpd.server_address[1]
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+assert http_call('GET', '/', Host='my-nas:8765')[0] == 200, 'any name of the machine with --lan'
+assert http_call('POST', '/call', call, Content_Type='application/json', Host='my-nas', Origin='https://my-nas')[0] == 200
+assert http_call('POST', '/call', call, Content_Type='application/json', Host='my-nas', Origin='http://evil.example')[0] == 403
 httpd.shutdown(); httpd.server_close()
 print('ok local port')
 print('ok api')
