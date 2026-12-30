@@ -83,7 +83,7 @@ Two steps, deliberately.
 1. **Save** writes the weights file — `<data>/roster-weights.json`. This is your plan; nothing in Hermes changes.
 2. **Write to Hermes** is the dialog **Save** opens: tick the target profiles (or take them all), read the list of changes setting by setting — old value struck through, new value in place — then confirm.
 
-![The save dialog: target profiles, the changes one by one, the backup notice](img/apply.png)
+![The save dialog: target profiles, the changes one by one](img/apply.png)
 
 Each `config.yaml` is backed up under `<data>/backups/` before being touched (`config.yaml.roster.bak-<UTC ts>` for the root profile, `profiles/<profile>/…` otherwise), only the settings that differ are written, the write is verified by reading the file back, and the retention (`--backup-keep`, `--backup-max-age`, defaults 10 and no age limit) applies. Restore a previous version with `roster backups` / `roster restore`. *Cancel* or Escape leaves the configs untouched.
 
