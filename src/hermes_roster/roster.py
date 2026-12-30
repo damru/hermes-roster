@@ -297,7 +297,7 @@ def start_autopilot(a, quiet=False, popen=subprocess.Popen, wait=5.0):
         if not quiet: print(msg or ('autopilot started by ' + UNIT_NAME if ok else msg))
         return 0 if ok else 1
     st['enabled'] = True; autopilot.write(st_path, st)
-    cmd = roster_cmd() + ['autopilot', '--weights', str(weights_file(a))] + (['--hermes-home', a.hermes_home] if a.hermes_home else [])
+    cmd = roster_cmd() + ['autopilot', '--weights', str(weights_file(a))] + (['--hermes-home', a.hermes_home] if a.hermes_home else []) + (['--every', str(a.every)] if getattr(a, 'every', None) else [])
     detach = {'creationflags': subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
     aplog = store.data_dir()/'autopilot.log'
     with open(aplog, 'ab') as log: proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **detach)
@@ -321,7 +321,7 @@ def autopilot_daemon(action, a):
     if action == 'start':
         if st['running']: return True, f'autopilot already running (pid {st["pid"]})'
         ok = start_autopilot(a, quiet=True) == 0
-        return ok, 'autopilot started' if ok else f'the autopilot did not start, see {APLOG}'
+        return ok, 'autopilot started' if ok else f'the autopilot did not start, see {store.data_dir()/"autopilot.log"}'
     if not st['running']: return True, 'autopilot was not running'
     pid = st['pid']
     try: os.kill(int(pid), signal.SIGTERM)
@@ -345,7 +345,6 @@ def cmd_autopilot(a):
         print(f"  last pass: {st['last_result'] or 'none'}")
         print(f"  next pass: {time.strftime('%Y-%m-%d %H:%M', time.localtime(st['next_run'])) if st['enabled'] else 'not scheduled'}")
         return 0
-    if a.install: return install_unit(a)
     if a.uninstall: return uninstall_unit()
     if a.stop:
         if unit_path().is_file() and has_systemd():
@@ -370,6 +369,9 @@ def cmd_autopilot(a):
         if not 0 <= a.scores_every <= 168:
             print('error: --scores-every must be 0..168 hours', file=sys.stderr); return 2
         st['scores_every'] = int(a.scores_every * 3600)
+    if a.install:
+        autopilot.write(st_path, st)
+        return install_unit(a)
     st['enabled'] = True; autopilot.write(st_path, st)
     if a.background: return start_autopilot(a)
     refresh, select, apply, scores = autopilot_ops(a)

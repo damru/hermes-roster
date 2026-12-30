@@ -336,6 +336,21 @@ rc, out = apstatus('--status')
 assert rc == 0 and 'autopilot: on' in out and 'every 30 min' in out and 'next pass:' in out, out
 rc, out = apstatus('--stop')
 assert rc == 0 and 'no autopilot daemon' in out, out
+real_install, h.install_unit = h.install_unit, lambda a: 0
+try: rc, out = apstatus('--install', '--minutes', '45', '--profiles', 'ada', '--scores-every', '12')
+finally: h.install_unit = real_install
+apst = json.loads((tmp/'autopilot.json').read_text(encoding='utf-8'))
+assert rc == 0 and (apst['minutes'], apst['profiles'], apst['scores_every']) == (45, ['ada'], 43200), apst
+spawned = []
+real_alive, h.autopilot.alive = h.autopilot.alive, lambda pid: pid == 4242
+try:
+    with contextlib.redirect_stdout(io.StringIO()): assert h.start_autopilot(argparse.Namespace(weights=str(apw), hermes_home=None, every=30), popen=lambda cmd, **kw: spawned.append(cmd) or P()) == 0
+finally: h.autopilot.alive = real_alive
+assert spawned[0][-2:] == ['--every', '30'], spawned
+real_start, h.start_autopilot = h.start_autopilot, lambda a, quiet=False: 1
+try: ok, msg = h.autopilot_daemon('start', argparse.Namespace(weights=str(apw), hermes_home=None))
+finally: h.start_autopilot = real_start
+assert not ok and 'autopilot.log' in msg, msg
 print('ok autopilot')
 # --axis: one weight for a run, no file, the rest of the profile untouched
 assert h.axis_overrides(['coding=0.5']) == {2: 0.5}
