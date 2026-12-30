@@ -120,6 +120,8 @@ assert s6['autopilot']['last_run'] is None and s6['autopilot']['next_run'] < tim
 assert api6.handle('POST', '/api/autopilot', json.dumps({'enabled': True, 'profiles': ['zz-test']}).encode())[0] == 400, 'an unknown profile is refused at apply time'
 st, _ct, body = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': False}).encode())
 assert st == 200 and seen_daemon == ['start', 'stop'], seen_daemon
+st, _ct, body = api6.handle('POST', '/api/autopilot', b'{"minutes": 60}')
+assert st == 200 and json.loads(body)['autopilot']['minutes'] == 60 and seen_daemon == ['start', 'stop'], (st, body, seen_daemon)
 sp = api6.autopilot_path
 ap = autopilot.read(sp); ap['enabled'] = True; autopilot.write(sp, ap)
 sel = lambda cfg, names: server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w6.json', page).engine_for(names, []).run_selection({**cfg, 'providers': names})

@@ -147,7 +147,7 @@ class Api:
         return autopilot.read(self.autopilot_path)
 
     def set_autopilot(self, doc):
-        """Saves the autopilot settings — `enabled`, `minutes` (15 to 1440), `profiles` (Hermes profile names written at each pass) — then starts or stops its daemon. The page only drives it: the passes run in that process, with or without `serve`."""
+        """Saves the autopilot settings — `enabled`, `minutes` (15 to 1440), `profiles` (Hermes profile names written at each pass) — then starts or stops its daemon. Enabling restarts the schedule: a pass runs at once, the next one a period later. The page only drives it: the passes run in that process, with or without `serve`."""
         st = autopilot.read(self.autopilot_path)
         if 'enabled' in doc: st['enabled'] = bool(doc['enabled'])
         if doc.get('minutes') is not None:
@@ -165,13 +165,14 @@ class Api:
             if unknown: raise ApiError(400, 'unknown Hermes profile: ' + ', '.join(unknown))
         if st['enabled'] and self.daemon_fn is None: raise ApiError(404, 'this server cannot start the autopilot daemon')
         if st['enabled']:
-            st['last_run'] = None          # an apply restarts the schedule: the pass runs at once, the next one a period later
+            st['last_run'] = None
             st['last_selection'] = ''
         autopilot.write(self.autopilot_path, st)
+        msg = ''
         if self.daemon_fn is not None and (st['enabled'] or doc.get('enabled') is False):
             ok, msg = self.daemon_fn('start' if st['enabled'] else 'stop')
             if not ok: raise ApiError(500, msg)
-        return {'ok': True, 'out': (msg if self.daemon_fn is not None and ('start' if st['enabled'] else 'stop') else ''), 'autopilot': self.autopilot()}
+        return {'ok': True, 'out': msg, 'autopilot': self.autopilot()}
 
     @staticmethod
     def clean_profiles(hp):
