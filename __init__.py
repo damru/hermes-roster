@@ -28,12 +28,22 @@ def _argv(actions, args):
     return out
 
 
+def _serve_settings():
+    """The plugin's serve settings, read from Hermes' config and shaped for the roster parser."""
+    from hermes_cli.config import load_config_readonly
+    cfg = load_config_readonly() or {}
+    entry = ((cfg.get('plugins') or {}).get('entries') or {}).get('roster') or {}
+    serve = (entry.get('settings') or {}).get('serve') or {}
+    return {'serve': {'port': serve.get('port'), 'lan': serve.get('lan')}}
+
+
 def _declare(name, description, command):
     actions = [a for a in command._actions if not isinstance(a, argparse._HelpAction)]
 
     @plugin.cli_command(f'roster {name}', description, arguments=tuple(map(_argument, actions)))
     def run(ctx, args):
-        try: return CliResult('', roster.main([name, *_argv(actions, args)]))
+        settings = _serve_settings() if name == 'serve' else None
+        try: return CliResult('', roster.main([name, *_argv(actions, args)], settings=settings))
         except SystemExit as e: return CliResult('', e.code or 0)
 
 

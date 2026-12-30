@@ -54,7 +54,7 @@ def command(name, /, **given):
     """(argv given to the CLI, exit code) of a command that Hermes parsed as `given`."""
     fn, _, args = mod.plugin.commands['roster ' + name]
     seen = []
-    real, mod.roster.main = mod.roster.main, lambda argv: seen.append(argv) or 3
+    real, mod.roster.main = mod.roster.main, lambda argv, settings=None: seen.append(argv) or 3
     dest = lambda a: a.name.lstrip('-').replace('-', '_')
     try: return seen, fn(None, {**{dest(a): False if a.flag else None for a in args}, **given})[1]
     finally: mod.roster.main = real
@@ -65,6 +65,17 @@ assert command('remove', type='alias', name='x', all=True) == ([['remove', 'alia
 assert command('restore', backup='1') == ([['restore', '--backup=1']], 3)
 fn, _, args = mod.plugin.commands['roster select']
 assert fn(None, {**{a.name.lstrip('-').replace('-', '_'): None for a in args}, 'delta': 'x'})[1] == 2, 'a value argparse refuses is exit code 2'
+fn, _, args = mod.plugin.commands['roster serve']
+seen = []
+real, mod.roster.main = mod.roster.main, lambda argv, settings=None: seen.append((argv, settings)) or 0
+real_settings, mod._serve_settings = mod._serve_settings, lambda: {'serve': {'port': 9123, 'lan': True}}
+try:
+    rc = fn(None, {a.name.lstrip('-').replace('-', '_'): False if a.flag else None for a in args})[1]
+finally:
+    mod.roster.main = real
+    mod._serve_settings = real_settings
+assert rc == 0
+assert seen == [(['serve'], {'serve': {'port': 9123, 'lan': True}})]
 print('ok commands')
 
 started = []
