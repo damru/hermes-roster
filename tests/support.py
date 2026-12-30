@@ -1,4 +1,4 @@
-"""Test support: builds the data files from the committed fixtures into a temporary folder and points roster at it through `ROSTER_DATA`."""
+"""Test support: builds the data files from the committed fixtures into a temporary folder and points roster at it by patching `store.data_dir`."""
 import json
 import tempfile
 from pathlib import Path
@@ -18,9 +18,8 @@ def stale():
 
 
 def use_fixture_data():
-    """Generates data-<provider>.json from tests/fixtures (once, reused by later runs), points roster at the folder through `ROSTER_DATA`, and returns it."""
-    import os
-    from hermes_roster import catalog
+    """Generates data-<provider>.json from tests/fixtures (once, reused by later runs), points roster at the folder by patching `store.data_dir`, and returns it."""
+    from hermes_roster import catalog, store
     if stale():
         BUILT.mkdir(exist_ok=True)
         scores = (FIXTURES/'llmstats.txt').read_text(encoding='utf-8')
@@ -28,5 +27,6 @@ def use_fixture_data():
             d = catalog.build(k, json.loads((FIXTURES/f'{k}.json').read_text(encoding='utf-8')), scores)
             d['fetched_at'] = '2026-01-01'
             (BUILT/f'data-{k}.json').write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
-    os.environ['ROSTER_DATA'] = str(BUILT)
+    old = store.data_dir
+    store.data_dir = lambda: BUILT
     return BUILT

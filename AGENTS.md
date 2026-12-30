@@ -11,36 +11,37 @@
 - `src/hermes_roster/providers.py`: one adapter per model provider, common interface (see `docs/project/architecture.md`, Adding a provider)
   - Source order: the provider's own catalog first, models.dev only when it has none or as a fallback (see `docs/project/architecture.md`)
 - `src/hermes_roster/llmstats.py`: LLM Stats API client, rewrites the scores file (`refresh-scores`)
-- `src/hermes_roster/catalog.py`: builds `data/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
-- `src/hermes_roster/store.py`: data files, weights file, saved snapshot
+- `src/hermes_roster/catalog.py`: builds `<data>/data-<provider>.json` from an adapter's entries and the LLM Stats scores file
+- `src/hermes_roster/store.py`: the one data folder (`$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`), data files, weights file, saved snapshot, `.env` and the backup layout
 - `src/hermes_roster/hermes.py`: everything that touches a Hermes install (detect, read, write `config.yaml`)
 - `src/hermes_roster/roster.py`: the CLI, the entry point
 - `src/hermes_roster/autopilot.py`: the autopilot pass and its loop, no engine and no HTTP (the work is injected)
 - `src/hermes_roster/server.py`: HTTP API, never imports the CLI
 - `src/hermes_roster/roster.html`: the whole page, one file, no build step
 - `docs/`: `README.md` is the entry point; `user/` explains the tool to whoever runs it (`cli.md`, `ui.md`, `method.md`, screenshots in `user/img/`), `project/` constrains the code (`prd.md`, `design.md` for tokens and interface rules, `architecture.md` for modules, pipeline, write path and local API); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from; `tests/screenshots.py` renders the page screenshots
-- `data/`: only `weights.example.json` is versioned; everything else is generated or provided (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
+- `data/` in a checkout only ships `weights.example.json`; runtime files (catalogs, scores, weights, live, logs) live in `<data>` (`$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`), backups in `<data>/backups/` (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
 - CI lives in `.github/workflows/`: `ci.yaml` builds the package on every PR, `release.yaml` cuts releases and publishes to PyPI; the scores refresh itself lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`)
 
 ## Setup and run
 
 - Install, first `refresh`, `serve`, `select`, `update`: see `README.md`; every option: `docs/user/cli.md`
-- Scores file `data/llmstats.json`: built by `roster refresh-scores` (key `LLMSTATS_API_KEY`), or given whole with `--scores`; never invent it, never redistribute it
-- LLM Stats key: `LLMSTATS_API_KEY` in roster's `.env` file (root of a clone, data folder when installed — `store.env_file()`), filled by the user; never read, print or ask for its value
+- Scores file `<data>/llmstats.json`: built by `roster refresh-scores` (key `LLMSTATS_API_KEY`), or given whole with `--scores`; never invent it, never redistribute it
+- LLM Stats key: `LLMSTATS_API_KEY` in roster's `.env` file (`<data>/.env`, i.e. `$XDG_DATA_HOME/hermes-roster/.env` or `~/.local/share/hermes-roster/.env`), filled by the user; never read, print or ask for its value
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
 - `select` and `update` take `--axis name=value` (repeatable) to set one weight for a run: use it instead of writing a weights file for a one-off experiment
 - `select` and `update` take `--set key` (repeatable) to elect one staff key for a run (`<key>.model` and `.provider` written at the root of every profile's `config.yaml`, 1 to 5 dot-separated segments; the key `model` writes `model.default`; the key `cron` writes the top-level `cron.model` and `cron.model_provider`)
 - `update --apply` writes into Hermes: only on the user's explicit go-ahead, preview with `--dry-run` first (`.agents/rules/hermes-safety.md`)
 - `revert` restores weights only, not the Hermes config
+- `update --apply` and `remove` back up each `config.yaml` under `<data>/backups/` (`config.yaml.roster.bak-<UTC ts>` for the root, `profiles/<profile>/…` otherwise), pruned to `--backup-keep`/`--backup-max-age` (or `ROSTER_BACKUP_KEEP`/`ROSTER_BACKUP_MAX_AGE`, default 10/no age limit); `roster backups` lists them and `roster restore` restores one with a pre-restore backup.
 
 ## Keep the data fresh
 
-- The LLM Stats scores (`data/llmstats.json`) are local and unversioned: the autopilot refreshes them on its own interval (`--scores-every`, 24 h by default), the footer button forces one
+- The LLM Stats scores (`<data>/llmstats.json`) are local and unversioned: the autopilot refreshes them on its own interval (`--scores-every`, 24 h by default), the footer button forces one
 - The refresh mirrors the API's own model list: every model LLM Stats knows is read (the provider catalogs are not needed there), and one read every 7 days (`--max-age 7`) keeps it well inside the plan's 250 calls a day. So a daily pass holds the complete extract, and the local `refresh` only has to match it against the catalogs. Run `refresh-scores --all` by hand only to force a full pass.
-- Prices and catalogs (`data/data-<provider>.json`, not versioned) are rebuilt on the machine by `uv run roster refresh`
+- Prices and catalogs (`<data>/data-<provider>.json`, not versioned) are rebuilt on the machine by `uv run roster refresh`
 - After installing the repo, suggest once to enable the autopilot in the page (Auto button: period 15 minutes to 24 hours), do not enable it unasked
-- **Scheduling is the app's job**: an installation enables the autopilot — the page's Auto button, or `uv run roster autopilot --background --minutes 60 --profiles default` — which rebuilds the data and rewrites the plan at each pass. It runs as its own daemon (`autopilot.json` next to the weights file, log in `data/autopilot.log`), with or without `serve`: do not create a cron job, a systemd timer or a scheduled task of the agent tool for the roster, offer the autopilot instead
+- **Scheduling is the app's job**: an installation enables the autopilot — the page's Auto button, or `uv run roster autopilot --background --minutes 60 --profiles default` — which rebuilds the data and rewrites the plan at each pass. It runs as its own daemon (`<data>/autopilot.json` next to the weights, log in `<data>/autopilot.log`), with or without `serve`: do not create a cron job, a systemd timer or a scheduled task of the agent tool for the roster, offer the autopilot instead
 - The autopilot refreshes the scores at most once per `scores_every` (24 h by default), never at the period of its passes: the pass reports the file's age and the refresh result
 - A machine without `serve` gets the same schedule from `uv run roster autopilot --install` (systemd user unit, `Restart=always`, linger): the daemon then survives a reboot; `--uninstall` removes it
 - Editing the autopilot state by hand to silence a test disables the user's schedule: test with `--weights` on a temporary file instead
@@ -63,7 +64,7 @@ node tests/uitest13.js
 - All must pass before a commit
 - `uv run` installs `ruamel.yaml`; with plain `python`, the direct-write tests are skipped with a message when it is missing
 - A change to `src/hermes_roster/roster.html` is followed by `python3 tests/screenshots.py` against a running `serve` (chromium required): the images in `docs/user/img/` are renders of the served page, never edited by hand. Regenerating against the unchanged page reproduces the committed files byte for byte, so a diff under `docs/user/img/` means a screen the docs describe has moved
-- The onboarding banner needs a server without a key: `ROSTER_DATA=$(mktemp -d) uv run roster serve --port 8767`, then `python3 tests/screenshots.py --url http://127.0.0.1:8767/ --only onboarding`
+- The onboarding banner needs a server without a key: `XDG_DATA_HOME=$(mktemp -d) uv run roster serve --port 8767`, then `python3 tests/screenshots.py --url http://127.0.0.1:8767/ --only onboarding`
 
 ## Rules
 

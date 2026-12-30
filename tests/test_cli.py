@@ -12,12 +12,19 @@ HAVE_RUAMEL = importlib.util.find_spec('ruamel') is not None
 real_yaml_rt = H.yaml_rt
 def no_ruamel(): raise ImportError('ruamel.yaml')
 tmp = Path(tempfile.mkdtemp()); store.default_weights = lambda: tmp/'absent-weights.json'; cfgp = tmp/'config.yaml'; CFG0 = 'model: {default: x}\n'; cfgp.write_text(CFG0)
+_real_backup_dir = store.backup_dir; store.backup_dir = lambda: tmp/'backups'
+_real_ensure_layout = store.ensure_layout
+def _ensure_layout(**kw):
+    if 'data' in kw: return _real_ensure_layout(**kw)
+    return []
+store.ensure_layout = _ensure_layout
+def backups(): return list((tmp/'backups').glob('**/config.yaml.roster.bak-*'))
 real_root = H.hermes_root
 os.environ['HOME'] = os.environ['USERPROFILE'] = str(tmp)
 (tmp/'hh').mkdir(); (tmp/'hh'/'config.yaml').write_text(CFG0)
 assert real_root('~/hh') == tmp/'hh', real_root('~/hh')
 H.hermes_root = lambda explicit=None: Path(explicit) if explicit else None
-assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == tmp/'hh'/'.roster'/'roster-weights.json'
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == store.default_weights()
 assert h.weights_file(argparse.Namespace(weights='x.json', hermes_home=str(tmp/'hh'))) == Path('x.json')
 assert h.weights_file(argparse.Namespace(weights=None, hermes_home=None)) == store.default_weights()
 calls = []
@@ -56,7 +63,7 @@ H.yaml_rt = no_ruamel
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
 import hermes_roster.engine as _engine
 sets = [c for c in calls if 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*(len(_engine.DEFAULT_ALIASES)+1)+3*18, (len(sets), calls[:3])
-assert list(tmp.glob('config.yaml.roster.bak-*')), 'backup missing'
+assert backups(), 'backup missing'
 assert (tmp/'absent-weights.saved.json').is_file()
 ticks = []
 steps = [('default', 'a.%d' % i, 'v') for i in range(4)] + [('ada', 'b.%d' % i, 'v') for i in range(4)]
@@ -68,18 +75,82 @@ order = [c[-2] for c in calls if 'set' in c and '-p' not in c]; assert order == 
 def failing(cmd, **kw): return R(str(cfgp)) if cmd[-1] == 'path' else R('', 1)
 code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=failing); assert code == 5, out
 H.yaml_rt = real_yaml_rt
+# backups: data folder, per-profile mirror, retention keep/age, policy env, migration from .roster
+(root_cfg := tmp/'cfg'/'config.yaml').parent.mkdir(parents=True)
+(root_cfg).write_text('x: 1\n')
+ada_cfg = tmp/'cfg'/'profiles'/'ada'/'config.yaml'; ada_cfg.parent.mkdir(parents=True); ada_cfg.write_text('x: 1\n')
+b = H.backup(root_cfg, None, keep=0)
+assert b.parent == tmp/'backups' and b.name.startswith('config.yaml.roster.bak-') and b.stat().st_mode & 0o777 == 0o600
+assert (tmp/'backups').stat().st_mode & 0o777 == 0o700
+b = H.backup(ada_cfg, 'ada', keep=0)
+assert b.parent == tmp/'backups'/'profiles'/'ada'
+for f in backups(): f.unlink()
+for _ in range(3): H.backup(root_cfg, None, keep=2)
+assert len(list((tmp/'backups').glob('config.yaml.roster.bak-*'))) == 2
+for f in backups(): f.unlink()
+old = tmp/'backups'/'config.yaml.roster.bak-20200101T000000000000Z'; old.write_text('old')
+H.backup(root_cfg, None, keep=0, max_age_days=1)
+assert not old.exists() and len(list((tmp/'backups').glob('config.yaml.roster.bak-*'))) == 1
+os.environ['ROSTER_BACKUP_KEEP'] = '3'; os.environ['ROSTER_BACKUP_MAX_AGE'] = '2'
+assert store.backup_policy() == (3, 2.0)
+os.environ.pop('ROSTER_BACKUP_KEEP'); os.environ.pop('ROSTER_BACKUP_MAX_AGE')
+for f in backups(): f.unlink()
+H.apply_to_hermes('X.exe', [('default', 'k', 'v')], {'default': root_cfg}, fake, None, None, 1, 0)
+assert len(list((tmp/'backups').glob('config.yaml.roster.bak-*'))) == 1
+before = len(backups())
+rmroot5 = tmp/'rmroot5'; rmroot5.mkdir(); (rmroot5/'config.yaml').write_text('auxiliary:\n  z:\n    model: m\n    provider: nous\n')
+H.remove_entries(rmroot5, 'aux', 'z', ['default'], backup_keep=0, backup_max_age=0)
+assert len(backups()) == before + 1
+assert not list(rmroot5.glob('config.yaml.roster.bak-*'))
+assert all(tmp/'backups' in p.parents for p in backups())
+# list/restore: newest first, index and filename, pre-restore backup, dry-run, profile, rejections
+for f in backups(): f.unlink()
+rr = tmp/'restore-root'; (rr/'profiles'/'p').mkdir(parents=True)
+(rr/'config.yaml').write_text('a: old\n')
+b_old = H.backup(rr/'config.yaml', None, keep=0)
+(rr/'config.yaml').write_text('a: current\n')
+b_new = H.backup(rr/'config.yaml', None, keep=0)
+entries = H.list_backups('default')
+assert len(entries) == 2 and entries[0][1] == b_new and entries[1][1] == b_old
+cfg, src, prev = H.restore_backup(rr, 'default', '2', backup_keep=0, backup_max_age=0)
+assert cfg == rr/'config.yaml' and src == b_old and prev is not None
+assert (rr/'config.yaml').read_text() == 'a: old\n' and prev.read_text() == 'a: current\n'
+(rr/'config.yaml').write_text('a: current\n')
+H.restore_backup(rr, 'default', '1', backup_keep=0, backup_max_age=0, dry_run=True)
+assert (rr/'config.yaml').read_text() == 'a: current\n'
+(rr/'profiles'/'p'/'config.yaml').write_text('p: old\n')
+H.backup(rr/'profiles'/'p'/'config.yaml', 'p', 0, 0)
+(rr/'profiles'/'p'/'config.yaml').write_text('p: current\n')
+H.backup(rr/'profiles'/'p'/'config.yaml', 'p', 0, 0)
+H.restore_backup(rr, 'p', '2', backup_keep=0, backup_max_age=0)
+assert (rr/'profiles'/'p'/'config.yaml').read_text() == 'p: old\n'
+for bad in ('99', '/etc/passwd'):
+    try: H.restore_backup(rr, 'default', bad); raise AssertionError(bad)
+    except H.ApplyError: pass
+leg = tmp/'hh'/'.roster'; leg.mkdir(exist_ok=True)
+(leg/'roster-weights.json').write_text('{"version": 2}')
+assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == store.default_weights()
+store.ensure_layout(hermes_root=tmp/'hh', data=tmp/'migrated')
+assert (tmp/'migrated'/'roster-weights.json').read_text() == '{"version": 2}'
+assert (leg/'roster-weights.json').is_file()
+assert store.ensure_layout(hermes_root=tmp/'hh', data=tmp/'migrated') == []
+newer = tmp/'migrated'/'roster-weights.json'; newer.write_text('{"version": 3}'); os.utime(newer, None)
+old_src = leg/'roster-weights.json'; old_src.write_text('{"version": 2}'); os.utime(old_src, (0, 0))
+store.ensure_layout(hermes_root=tmp/'hh', data=tmp/'migrated')
+assert newer.read_text() == '{"version": 3}'
 if HAVE_RUAMEL:
     import ruamel.yaml
     cfgp.write_text(CFG0)
-    for b in tmp.glob('config.yaml.roster.bak-*'): b.unlink()
+    for b in backups(): b.unlink()
     calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0, out
     assert not calls, calls
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))
     assert doc['model'] == {'default': 'x'} and doc['model_aliases']['deep']['model'] and isinstance(doc['auxiliary']['vision']['fallback_chain'], list), doc
-    assert len(list(tmp.glob('config.yaml.roster.bak-*'))) == 1 and '0 change(s)' not in out
-    for b in tmp.glob('config.yaml.roster.bak-*'): b.unlink()
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '0 change(s)' in out and not list(tmp.glob('config.yaml.roster.bak-*')), out
-    doc['model_aliases']['deep']['model'] = 'tampered'; ruamel.yaml.YAML(typ='safe').dump(doc, cfgp.open('w', encoding='utf-8'))
+    assert len(backups()) == 1 and '0 change(s)' not in out
+    for b in backups(): b.unlink()
+    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '0 change(s)' in out and not backups(), out
+    doc['model_aliases']['deep']['model'] = 'tampered'
+    with cfgp.open('w', encoding='utf-8') as f: H.yaml_rt().dump(doc, f)
     code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '1 change(s)' in out and 'tampered ->' in out, out
     why = H.apply_direct(cfgp, [('default', 'model.default.deeper', 'v')]); assert why and 'non-mapping' in why, why
     dp = tmp/'cd.yaml'; dp.write_text('x: 1\n'); ticks = []
@@ -87,11 +158,11 @@ if HAVE_RUAMEL:
     assert ticks == [(4, 4)] and ruamel.yaml.YAML(typ='safe').load(dp.read_text(encoding='utf-8'))['a'] == {'0': 'v', '1': 'v', '2': 'v', '3': 'v'}
     cur = H.read_current({'default': (dp, ['a.0', 'a.9'])}); assert cur == {'default': {'a.0': 'v'}}, cur
     rm = tmp/'rm.yaml'; rm.write_text('model_aliases:\n  x: {model: m}\n  y: {model: n}\nauxiliary:\n  z: {model: o}\n')
-    for b in tmp.glob('rm.yaml.roster.bak-*'): b.unlink()
+    for b in backups(): b.unlink()
     rmroot = tmp/'rmroot'; rmroot.mkdir(); (rmroot/'config.yaml').write_text(rm.read_text())
     assert H.remove_entries(rmroot, 'alias', 'x', ['default'])[0] == 1 and H.remove_entries(rmroot, 'alias', 'x', ['default'])[0] == 0
     left = ruamel.yaml.YAML(typ='safe').load((rmroot/'config.yaml').read_text()); assert left == {'model_aliases': {'y': {'model': 'n'}}, 'auxiliary': {'z': {'model': 'o'}}}, left
-    assert list(rmroot.glob('config.yaml.roster.bak-*')) and h.main(['remove', 'aux', 'z', '--hermes-home', str(rmroot)]) == 0
+    assert backups() and h.main(['remove', 'aux', 'z', '--hermes-home', str(rmroot)]) == 0
     rm2 = tmp/'rm2.yaml'; rm2.write_text('staff:\n  team:\n    review:\n      model: m1\n      provider: nous\n    other:\n      model: m2\n      provider: nous\n  solo:\n    model: m3\n    provider: nous\n')
     rmroot2 = tmp/'rmroot2'; rmroot2.mkdir(); (rmroot2/'config.yaml').write_text(rm2.read_text())
     assert H.remove_entries(rmroot2, 'staff', 'team.review', ['default'])[0] == 1
@@ -149,6 +220,7 @@ assert r['applied'] and len(r['files']) == 1 and r['files'][0]['profile'] == 'de
 store.default_weights().write_text('{"version": 2, "delta": 2}', encoding='utf-8')
 _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, providers=None)); assert res['delta'] == 2, res['delta']
 store.default_weights().unlink(missing_ok=True)
+
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
 code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=lambda cmd, **kw: R('', 1)); assert code == 4, out
 assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H.same([{'p': 'x'}], '[{"p": "x"}]') and not H.same([{'p': 'x'}], '[{"p": "y"}]') and not H.same([1], 'not json')
@@ -195,8 +267,8 @@ assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-f
 assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
-fetched, old_data, old_fetch = [], os.environ.get('ROSTER_DATA'), catalog.fetch
-os.environ['ROSTER_DATA'] = str(sandbox)
+fetched, old_data_dir, old_fetch = [], store.data_dir, catalog.fetch
+store.data_dir = lambda: sandbox
 catalog.fetch = lambda provider, key=None, timeout=60: fetched.append(provider) or real.get(provider, raw_md)
 try:
     scores = SCORES
@@ -211,12 +283,12 @@ try:
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally:
-    if old_data is None: os.environ.pop('ROSTER_DATA', None)
-    else: os.environ['ROSTER_DATA'] = old_data
+    store.data_dir = old_data_dir
     catalog.fetch = old_fetch
 print('ok refresh all')
 
-old_rd = os.environ.get('ROSTER_DATA'); os.environ['ROSTER_DATA'] = str(tmp)
+old_data_dir = store.data_dir
+store.data_dir = lambda: tmp
 class _PF:  # the pid/log files now live in the data folder
     pass
 hpf = tmp/'serve.json'
@@ -239,8 +311,7 @@ assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port
 hpf.write_text(json.dumps({'pid': 4242, 'port': 9911}))
 assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: True) == 0 and killed == [4242] and not hpf.exists()
 assert h.cmd_stop(None) == 0
-if old_rd is None: os.environ.pop('ROSTER_DATA', None)
-else: os.environ['ROSTER_DATA'] = old_rd
+store.data_dir = old_data_dir
 print('ok background')
 
 seen = {}
@@ -380,3 +451,5 @@ os.environ['LLMSTATS_TEST_A'] = 'kept'
 store.load_env(envf); store.load_env(tmp/'nope.env')
 assert (os.environ['LLMSTATS_TEST_A'], os.environ['LLMSTATS_TEST_B'], os.environ['LLMSTATS_TEST_C']) == ('kept', 'two', ''), os.environ['LLMSTATS_TEST_B']
 print('ok llmstats')
+store.backup_dir = _real_backup_dir
+store.ensure_layout = _real_ensure_layout

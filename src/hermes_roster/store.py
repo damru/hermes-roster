@@ -1,6 +1,7 @@
-"""Project files shared by the CLI and the web app: data catalogs, weights file and its saved snapshot."""
+"""Project files shared by the CLI and the web app: one data folder, the catalogs, the weights file and its saved snapshot, the env file, and the config backups."""
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -16,27 +17,89 @@ def _repo_root():
 
 
 def data_dir():
-    """Where roster reads and writes its files: `$ROSTER_DATA`, else `<checkout>/data` in a clone (the layout existing installs already use), else `$XDG_DATA_HOME/hermes-roster` or `~/.local/share/hermes-roster`. Created when missing."""
-    env = os.environ.get('ROSTER_DATA')
-    if env: d = Path(env).expanduser()
-    else:
-        root = _repo_root()
-        d = root/'data' if root else Path(os.environ.get('XDG_DATA_HOME') or Path.home()/'.local/share').expanduser()/'hermes-roster'
+    """The one data folder: `$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`. Created when missing. `XDG_DATA_HOME` is the standard base; there is no ROSTER_DATA and no clone special case."""
+    base = os.environ.get('XDG_DATA_HOME')
+    d = (Path(base).expanduser()/'hermes-roster') if base else Path.home()/'.local/share/hermes-roster'
     try: d.mkdir(parents=True, exist_ok=True)
     except OSError: pass
     return d
 
 
 def env_file():
-    """The `.env` file: at the checkout root in a clone, inside the data folder when installed."""
-    if os.environ.get('ROSTER_ENV'): return Path(os.environ['ROSTER_ENV']).expanduser()
-    if os.environ.get('ROSTER_DATA'): return data_dir()/'.env'
+    """The `.env` file, inside the data folder. There is no ROSTER_ENV."""
+    return data_dir()/'.env'
+
+
+def backup_dir():
+    """Where the config.yaml backups live: `<data>/backups`, mirrored per profile."""
+    return data_dir()/'backups'
+
+
+def backup_policy(keep=None, max_age_days=None):
+    """(keep, max_age_days) for the backups: arguments win, else ROSTER_BACKUP_KEEP / ROSTER_BACKUP_MAX_AGE. 0 keep = unlimited, 0 age = no age limit; negative values are rejected."""
+    if keep is None:
+        raw = os.environ.get('ROSTER_BACKUP_KEEP', '10')
+        try: keep = int(raw)
+        except ValueError: raise ValueError(f'ROSTER_BACKUP_KEEP must be an integer, got {raw!r}')
+    if max_age_days is None:
+        raw = os.environ.get('ROSTER_BACKUP_MAX_AGE', '0')
+        try: max_age_days = float(raw)
+        except ValueError: raise ValueError(f'ROSTER_BACKUP_MAX_AGE must be a number of days, got {raw!r}')
+    if keep < 0: raise ValueError('backup keep must be >= 0 (0 = unlimited)')
+    if max_age_days < 0: raise ValueError('backup max age must be >= 0 (0 = no limit)')
+    return keep, max_age_days
+
+
+def _copy_file(src, dst, secret=False):
+    """Copies `src` to `dst` through a temp file, mode 600 for a secret, 644 otherwise; the old `dst` is replaced atomically."""
+    tmp = dst.with_name(dst.name + '.tmp')
+    tmp.write_bytes(src.read_bytes())
+    os.chmod(tmp, 0o600 if secret else 0o644)
+    st = src.stat()
+    os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.replace(tmp, dst)
+
+
+def ensure_layout(hermes_root=None, data=None, log=print):
+    """Moves the per-install files into the one data folder, once and idempotently.
+
+    Copies `<checkout>/.env` to `<data>/.env` and the weights family (`roster-weights.json`,
+    `roster-weights.saved.json`, `autopilot.json`) from `<hermes_root>/.roster/` when the
+    data copy is missing or older. Never deletes the old files; returns the copies made.
+    """
+    explicit_data = data is not None
+    data = Path(data or data_dir())
+    data.mkdir(parents=True, exist_ok=True)
+    copied = []
     root = _repo_root()
-    return root/'.env' if root else data_dir()/'.env'
+    if not explicit_data and root:
+        clone_data = root/'data'
+        if clone_data.is_dir() and clone_data.resolve() != data.resolve():
+            for item in sorted(clone_data.iterdir()):
+                if item.name in ('weights.example.json', '.env', 'roster-weights.json', 'roster-weights.saved.json', 'autopilot.json'): continue
+                dst = data/item.name
+                if item.is_dir():
+                    if item.name == 'backups':
+                        shutil.copytree(item, dst, dirs_exist_ok=True); copied.append(dst)
+                elif not dst.exists() or item.stat().st_mtime > dst.stat().st_mtime:
+                    _copy_file(item, dst); copied.append(dst)
+        env_legacy = root/'.env' if (root/'.env').is_file() else (clone_data/'.env' if (clone_data/'.env').is_file() else None)
+        if env_legacy and not (data/'.env').exists():
+            _copy_file(env_legacy, data/'.env', secret=True)
+            copied.append(data/'.env')
+    if hermes_root:
+        legacy = Path(hermes_root)/'.roster'
+        for name in ('roster-weights.json', 'roster-weights.saved.json', 'autopilot.json'):
+            src, dst = legacy/name, data/name
+            if src.is_file() and (not dst.exists() or src.stat().st_mtime > dst.stat().st_mtime):
+                _copy_file(src, dst)
+                copied.append(dst)
+    if copied: log('migrated: ' + ', '.join(str(p) for p in copied))
+    return copied
 
 
 def default_weights():
-    """The weights file used when neither --weights nor a Hermes root gives one: inside the data folder."""
+    """The weights file: `<data>/roster-weights.json`."""
     return data_dir()/'roster-weights.json'
 
 
@@ -96,7 +159,7 @@ def pick_providers(v):
 
 
 def data_path(provider, explicit=None):
-    """data/data-<provider>.json, generated by `roster refresh`, unless `explicit`."""
+    """<data>/data-<provider>.json, generated by `roster refresh`, unless `explicit`."""
     return Path(explicit) if explicit else data_dir()/f'data-{provider}.json'
 
 

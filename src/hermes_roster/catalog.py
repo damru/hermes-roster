@@ -52,7 +52,7 @@ def pick_categories(ids):
 
 
 def json_scores(doc):
-    """`data/llmstats.json` (`models`: id, name, `ratings` by category) -> the rows of `parse_scores`; the columns are chosen here, from the categories the file holds."""
+    """`<data>/llmstats.json` (`models`: id, name, `ratings` by category) -> the rows of `parse_scores`; the columns are chosen here, from the categories the file holds."""
     cats = pick_categories(sorted({c for m in doc['models'] for c in m['ratings']}))
     return {norm(m['name']): dict(name=m['name'], **{col: m['ratings'].get(cats.get(col)) for col in COLS}) for m in doc['models']}
 
