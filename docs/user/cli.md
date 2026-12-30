@@ -185,14 +185,14 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 ## refresh-scores
 
 ```bash
-uv run roster refresh-scores [--scores <data>/llmstats.json] [--max-age DAYS | --all] [--no-fetch]
+uv run roster refresh-scores [--scores <data>/llmstats.json] [--max-age DAYS | --all]
 ```
 
 - **Key.** `LLMSTATS_API_KEY`, in roster's `.env` file — `<data>/.env` (`$XDG_DATA_HOME/hermes-roster/.env`, else `~/.local/share/hermes-roster/.env`). A variable already in the environment wins. The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
 - **What is read.** For every model of the API's own list and the top of the general ranking, its `conservative_rating` in every category: one call per model. The file therefore mirrors LLM Stats and holds every rated model, whether or not a provider catalog mentions it. A model read without a general rating is kept in `unrated` with its read date, so it is not asked for again on every run; a column the API gives no value for keeps its previous value.
 - **Coverage.** `--max-age DAYS` (default 3) reads again only the models older than that, never-read models first, then the oldest; the calls left today cap the run. `--all` reads every model whatever its age (`--max-age 0`), still capped by the quota. A catalog larger than the daily quota is covered over a few runs, and the log ends with how many models are left.
 - **Cost.** Up to one call per model LLM Stats lists, plus a few fixed calls, against a few hundred calls a day and at most a few dozen a minute: a complete file takes days, not minutes. The command stops before starting when the remaining quota cannot cover the fixed calls, and spaces its calls.
-- **Source.** Nothing is distributed with the code: no scores file ships in the repository or in the package. `--scores FILE` reads any file in the same format instead, from whatever source. `--fetch` reads a generation published as a GitHub run artifact by an installation that uploads one (off by default; this repository runs no such workflow); the token comes from `GITHUB_TOKEN` / `GH_TOKEN`, else `gh auth token`, else the `GITHUB_TOKEN` line of `~/.hermes/.env`. The step reports what it took or why it kept the local file.
+- **Source.** Nothing is distributed with the code: no scores file ships in the repository or in the package. `--scores FILE` reads any file in the same format instead, from whatever source.
 - Exit code 1 on a missing key or an API error; the message never contains the key.
 
 ## refresh

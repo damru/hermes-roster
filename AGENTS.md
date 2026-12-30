@@ -56,7 +56,6 @@ uv run tests/test_cli.py
 uv run tests/test_api.py
 uv run tests/test_engine.py
 uv run tests/test_packaging.py
-uv run tests/test_scores.py
 uv run tests/test_ui_texts.py
 node tests/uitest13.js
 ```
