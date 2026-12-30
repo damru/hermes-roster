@@ -92,15 +92,15 @@ Calculations read only `data*.json`: after `refresh`, reload the page to see the
 
 ## Getting the scores yourself
 
-**Nothing is distributed.** The LLM Stats Community plan forbids redistributing its data, so no scores file ships in the repository or in the package: each installation fetches its own with its own token. Without a token nothing is rated, and since only rated models can be incumbents, every table stays empty.
+**Nothing is distributed.** The LLM Stats Community plan forbids redistributing its data, so no scores file ships in the repository: each installation fetches its own with its own token. Without a token nothing is rated, and since only rated models can be incumbents, every table stays empty.
 
 **Quota and time.** One extract costs one call per model of the API's list, plus a few fixed calls for the ranking and the model list, against a daily quota of a few hundred calls and at most a few dozen a minute. A catalog of several hundred models is more than one day of quota: the first run reads as many as the day allows, the rest waits for the next one, so **a complete file takes a few days, not a few minutes**. Later runs resume with the models never read, then the oldest ones, so each run spends the quota where it is worth it.
 
 **Tutorial.**
 
 1. Create a free account on [llm-stats.com/developer](https://llm-stats.com/developer) and copy its API key.
-2. Paste it in the field at the top of the page — it is written to roster's `.env` file — at the root of a clone, inside the data folder when installed — which is not versioned and stays readable by you alone. The file can be edited by hand instead (`LLMSTATS_API_KEY=...`); a variable already set in the environment wins over it.
-3. Run `uv run roster refresh-scores`, or click *Refresh scores* at the bottom of the page. The command prints the models read and those left for a later run.
+2. Paste it in the field at the top of the page — it is written to roster's `.env` file, in its data folder, which is not versioned and stays readable by you alone. The file can be edited by hand instead (`LLMSTATS_API_KEY=...`); a variable already set in the environment wins over it.
+3. Run `hermes roster refresh-scores`, or click *Refresh scores* at the bottom of the page. The command prints the models read and those left for a later run.
 4. Repeat on the following day until the log reports no model left. The autopilot then keeps the file up to date on its own (every 24 hours by default).
 
 The attribution the plan requires is in the page footer. The file never leaves the machine that fetched it.

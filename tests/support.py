@@ -2,6 +2,7 @@
 import json
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT/'tests'/'fixtures'
@@ -30,3 +31,9 @@ def use_fixture_data():
     old = store.data_dir
     store.data_dir = lambda: BUILT
     return BUILT
+
+
+def ops(profiles=(), **work):
+    """The `ops` of an `Api` for a Hermes with these profiles; `work` gives the functions a test needs, the others are missing."""
+    info = {'detected': bool(profiles), 'profiles': [{'name': n, 'description': ''} for n in profiles], 'aux': []}
+    return SimpleNamespace(hermes_info=lambda: info, **work)

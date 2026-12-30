@@ -1,120 +1,28 @@
 name: Release
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
-    inputs:
-      bump:
-        description: "Version bump [major | minor | patch]"
-        default: "minor"
-        type: string
-      dry_run:
-        description: "Build and test only, publish nothing"
-        type: boolean
-        default: false
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}-release"
   cancel-in-progress: true
 
-env:
-  SEMVER: ${{ inputs.bump || 'minor' }}
-
 jobs:
   github:
-    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.cut.outputs.version }}
-      sha: ${{ steps.cut.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Get Next Version
-        id: semver
-        uses: ietf-tools/semver-action@v1
-        with:
-          token: ${{ github.token }}
-          branch: main
-          patchAll: true
-          fallbackTag: v0.0.0
-          skipInvalidTags: true
-      - name: Cut the release
-        id: cut
+      - name: Cut the release named by plugin.yaml
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.semver.outputs.next }}
         run: |
+          VERSION="v$(sed -n 's/^version: //p' plugin.yaml)"
           if git rev-parse "refs/tags/${VERSION}" >/dev/null 2>&1; then
-            echo "::error::tag ${VERSION} already exists — refusing to cut it again (semver-action picked the wrong previous tag?)"
+            echo "::error::tag ${VERSION} already exists: bump the version in plugin.yaml first"
             exit 1
           fi
-          sha=$(git rev-parse HEAD)
-          gh release create --generate-notes --title "${VERSION/v/}" "${VERSION}" --target "$sha"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: [github]
-    if: ${{ !cancelled() && (needs.github.result == 'success' || needs.github.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.github.outputs.sha || github.sha }}
-      - uses: astral-sh/setup-uv@v10.4.2
-      - name: Apply the release version
-        if: ${{ github.event_name == 'release' || needs.github.outputs.version != '' }}
-        env:
-          VERSION: ${{ github.event_name == 'release' && github.ref_name || needs.github.outputs.version }}
-        run: |
-          v=${VERSION#v}
-          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::tag $VERSION is not a plain X.Y.Z version"
-            exit 1
-          fi
-          uv version "$v"
-      - uses: ./.github/actions/build-package
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: dist/*
-          if-no-files-found: error
-
-  release-assets:
-    needs: [github, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
-      - name: Attach the distributions to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.github.outputs.version || github.ref_name }}
-        run: gh release upload "$TAG" dist/* --clobber
-
-  publish-pypi:
-    needs: [build]
-    if: ${{ !cancelled() && needs.build.result == 'success' && !inputs.dry_run && vars.PYPI_PUBLISH == 'true' }}
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          gh release create --generate-notes --title "${VERSION/v/}" "${VERSION}" --target "$(git rev-parse HEAD)"

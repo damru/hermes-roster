@@ -11,9 +11,10 @@ let calls=0;
 const api=cp.spawn('python',['-X','utf8',__dirname+'/api_stdio.py'],{stdio:['pipe','pipe','inherit']}), waiting=[];
 require('readline').createInterface({input:api.stdout}).on('line',l=>waiting.shift()(JSON.parse(l)));
 api.on('exit',code=>{ if(waiting.length){ console.error('api_stdio.py exited with '+code); process.exit(1); } });
-const fetchStub=async(path,o)=>{ calls++; const r=await new Promise(done=>{ waiting.push(done); api.stdin.write(JSON.stringify({method:o.method,path,body:o.body?JSON.parse(o.body):null})+'\n'); });
-  return {ok:r.status<400,status:r.status,json:async()=>JSON.parse(r.body)}; };
-const ctx={document:doc,window:{},fetch:fetchStub,getComputedStyle:()=>({getPropertyValue:()=>''}),matchMedia:()=>({matches:false}),setTimeout,clearTimeout,navigator:{},URL,Blob,console,addEventListener(){},Intl};
+const listeners=[], parent={postMessage:async m=>{ if(m.type!=='roster:call') return; calls++;
+  const r=await new Promise(done=>{ waiting.push(done); api.stdin.write(JSON.stringify({method:m.method,path:m.path,body:m.body})+'\n'); });
+  listeners.forEach(f=>f({source:parent,data:{type:'roster:reply',id:m.id,...r}})); }};
+const ctx={document:doc,parent,getComputedStyle:()=>({getPropertyValue:()=>''}),matchMedia:()=>({matches:false}),setTimeout,clearTimeout,URL,Blob,console,addEventListener:(t,f)=>{ if(t==='message') listeners.push(f); },Intl};
 ctx.window=ctx; vm.createContext(ctx);
 vm.runInContext(src+`
 ;globalThis.T={idle:async()=>{for(let i=0;i<200;i++){ if(!inflight&&!dirty&&SNAP) return; await new Promise(r=>setTimeout(r,50)); }},

@@ -6,7 +6,7 @@ What this repository is for, and what it must stay true to. Read these before ch
 |---|---|
 | [Product requirements](prd.md) | why the app exists, who it is for, what it must do, what it refuses to do, and what it will not become |
 | [Design system](design.md) | the interface: colour roles, type scale, spacing, component contracts, themes, the pre-ship checklist |
-| [Architecture](architecture.md) | how it is built: modules and their boundaries, the data pipeline, the write path into Hermes, the autopilot process, the local API, adding a provider |
+| [Architecture](architecture.md) | how it is built: modules and their boundaries, the data pipeline, the write path into Hermes, the autopilot, the page's API, adding a provider |
 
 ## Where the rest lives
 

@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Capture the documentation screenshots from the served page.
+"""Capture the documentation screenshots from the real page.
 
-The images under `docs/user/img/` are renders of the real page, never drawings:
-serve the page, run this script, and every documented view is captured again from
-the running HTML. That is how a page change reaches the documentation.
+The images under `docs/user/img/` are renders of the page, never drawings: this
+script serves the page as `hermes roster serve` does and captures every documented view again. That is how
+a page change reaches the documentation.
 
 Capture against a throw-away Hermes home holding one empty alias map and a
 minimal weights file, never against a real install: the screenshots are
 published, and a profile description or a private profile name would be too. The
-full recipe (both servers, including the keyless one for the onboarding banner)
-is in `docs/user/README.md`.
+full recipe is in `docs/user/README.md`.
 
 Driving the page needs a browser: Chromium is required (no other dependency).
 """
@@ -23,25 +22,36 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT/'docs'/'user'/'img'
+sys.path.insert(0, str(ROOT/'src'))
 READY = ("document.querySelectorAll('#pinc .inc').length > 0 || (() => {"
          "const e = document.querySelector('#onbkey'); return !!e && !e.hidden})()")
 SETTLE = "document.fonts.ready.then(() => new Promise(r => setTimeout(r, 400)))"
 
 
+def host_page():
+    """Serves the page on a free local port, as `hermes roster serve` does. Returns the URL."""
+    from hermes_roster import store, web
+    from hermes_roster.api import Api
+    httpd = web.server(Api(store.default_weights()))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return f'http://127.0.0.1:{httpd.server_address[1]}/'
+
+
 class Browser:
     """A headless Chromium page, driven over the DevTools protocol (websocket, standard library only)."""
 
-    def __init__(self, url, size):
+    def __init__(self, url, size, exe='chromium'):
         self.port = self._free_port()
         self.profile = tempfile.mkdtemp(prefix='roster-shots-')
         self.proc = subprocess.Popen(
-            [shutil.which('chromium') or 'chromium', '--headless=new', '--disable-gpu', '--no-sandbox',
+            [exe, '--headless=new', '--disable-gpu', '--no-sandbox',
              '--hide-scrollbars', f'--remote-debugging-port={self.port}', f'--user-data-dir={self.profile}',
              f'--window-size={size[0]},{size[1]}', 'about:blank'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -218,7 +228,7 @@ def capture(b, out, only=None):
         ('weights', box('#p-weights'), None),
         ('scatter', CHART, None),
         ('alias', box('#p-alias'), None),
-        ('aux', box('#p-aux'), None),
+        ('auxiliary', box('#p-aux'), None),
         ('apply', box('#appdlg'),
          lambda: b.js("document.querySelector('#save').click(); return true"),
          "return document.querySelector('#dlgst').textContent.indexOf('Computing') < 0"),
@@ -230,7 +240,7 @@ def capture(b, out, only=None):
         if only and name not in only:
             continue
         if name == 'onboarding' and b.js("const e = document.querySelector('#onbkey'); return !e || e.hidden"):
-            print(f'  {name}.png: skipped, this server has a key (serve one with XDG_DATA_HOME on an empty folder)')
+            print(f'  {name}.png: skipped, a key is set (point XDG_DATA_HOME at a folder without one)')
             continue
         if action:
             action()
@@ -249,18 +259,18 @@ def capture(b, out, only=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('--url', default='http://127.0.0.1:8765/', help='the served page (default 127.0.0.1:8765)')
+    ap.add_argument('--browser', default=shutil.which('chromium') or shutil.which('chromium-browser'), help='Chromium, Chrome or Edge executable (default: chromium on the PATH)')
     ap.add_argument('--out', default=str(OUT), help=f'screenshot folder (default {OUT.relative_to(ROOT)})')
     ap.add_argument('--width', type=int, default=1440, help='viewport width, 1260 or more docks the weights panel')
     ap.add_argument('--height', type=int, default=1000)
     ap.add_argument('--only', default='', help='comma-separated shots to capture (default: all)')
     a = ap.parse_args()
-    if not (shutil.which('chromium') or shutil.which('chromium-browser')):
-        sys.exit('chromium is needed to render the page')
+    if not a.browser:
+        sys.exit('chromium is needed to render the page (--browser)')
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    print(f'capturing {a.url} -> {out}')
-    b = Browser(a.url, (a.width, a.height))
+    print(f'capturing -> {out}')
+    b = Browser(host_page(), (a.width, a.height), a.browser)
     try:
         capture(b, out, {s.strip() for s in a.only.split(',') if s.strip()} or None)
     finally:

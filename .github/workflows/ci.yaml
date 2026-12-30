@@ -16,9 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - uses: ./.github/actions/build-package
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: dist/*
-          if-no-files-found: error
+      - run: uv run tests/test_plugin.py
+      - run: uv run tests/test_engine.py
+      - run: uv run tests/test_api.py
+      - run: uv run --with ruamel.yaml tests/test_cli.py
+      - run: uv run tests/test_ui_texts.py
+      - run: node tests/uitest13.js
