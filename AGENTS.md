@@ -20,6 +20,7 @@
 - `src/hermes_roster/roster.py`: the CLI
 - `src/hermes_roster/autopilot.py`: the autopilot settings, pass, thread and lock; no engine and no HTTP (the work is injected)
 - `src/hermes_roster/api.py`: the page's API, no transport, never imports the CLI
+- `src/hermes_roster/web.py`: the page on a local port, `hermes roster serve`
 - `src/hermes_roster/roster.html`: the whole page, one file, no build step
 - `docs/`: `README.md` is the entry point; `user/` explains the tool to whoever runs it (`cli.md`, `ui.md`, `method.md`, screenshots in `user/img/`), `project/` constrains the code (`prd.md`, `design.md` for tokens and interface rules, `architecture.md` for modules, pipeline, write path, Hermes contract and page API); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from; `tests/screenshots.py` renders the page screenshots
 - `data/` in a checkout only ships `weights.example.json`; runtime files (catalogs, scores, weights, live) live in `<data>` (`$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`), backups in `<data>/backups/` (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)

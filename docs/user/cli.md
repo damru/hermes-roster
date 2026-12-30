@@ -61,6 +61,7 @@
 | `profiles` | lists the detected Hermes profiles and their description | the file given with `--out` |
 | `refresh-scores` | rewrites the scores file from the LLM Stats API | `<data>/llmstats.json` |
 | `refresh` | rebuilds the model data from the catalogs and the scores | `<data>/data-<provider>.json` |
+| `serve` | serves the page on a local port, in addition to the Hermes tab | — |
 | `autopilot` | switches on the pass that rebuilds the data and writes the saved plan at each period, run by the Hermes gateway | the state file |
 
 Every file option has a default, so the short forms work. Commands that read or write a Hermes config (`update`, `revert`, `remove`, `backups`, `restore`, `profiles`, `refresh`) take `--hermes-home DIR`; `revert` also takes `--weights FILE`. Every command first copies the files of an older layout into the data folder, when there are some.
@@ -240,11 +241,20 @@ The passes run inside the Hermes gateway, with or without a page open: `hermes g
 | `--status` | Prints the settings, the last and next pass, and whether a gateway runs them. |
 | `--stop` | Switches it off. A pass under way finishes without writing to Hermes, unless it is already writing. |
 
+## serve
+
+```bash
+hermes roster serve                # http://127.0.0.1:8765/, until Ctrl+C
+hermes roster serve --port 8080
+```
+
+The same page as the Roster tab, on its own port: same weights, same data, same actions, neither the gateway nor the Webapp needed. The page has no sign-in, so it listens on this machine only and refuses requests coming from another site; from another machine, use the tab, or an SSH tunnel. The autopilot still runs in the gateway only.
+
 ## Coming from the standalone version
 
 - Before enabling the plugin, stop what the old version left running, with the old version: `uv run roster autopilot --stop`, `uv run roster autopilot --uninstall` when it was installed as a systemd unit, and `uv run roster stop`. Otherwise two autopilots write to Hermes.
 - The data folder is the same: weights, scores and backups are found as they are. `--stop` switched the autopilot off: switch it on again.
-- `roster serve` is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)); `serve`, `stop` and the `--background`, `--install`, `--uninstall` and `--every` options are gone.
+- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with `--port` only; `stop` and the `--background`, `--install`, `--uninstall`, `--every`, `--host` and `--lan` options are gone.
 - `--profile NAME`, repeated, is now `--profiles A,B`.
 
 ## Weights file

@@ -8,7 +8,8 @@ Two save levels:
 import argparse, json, sys, time
 from pathlib import Path
 
-from . import app, autopilot, catalog, hermes, store
+from . import app, autopilot, catalog, hermes, store, web
+from .api import Api
 from .engine import Engine, check_staff_key
 from .providers import new_refresh
 
@@ -153,6 +154,15 @@ def cmd_autopilot(a):
     print(f"  scores: {'every %g h' % (st['scores_every'] / 3600) if st['scores_every'] else 'never'}, last refresh {when(st['last_scores']) if st['last_scores'] else 'never'}")
     print(f"  last pass: {st['last_result'] or 'none'}")
     print(f"  next pass: {('due now' if st['next_run'] <= time.time() else when(st['next_run'])) if st['enabled'] else 'not scheduled'}")
+    return 0
+
+
+def cmd_serve(a):
+    """Serves the page on a local port until Ctrl+C."""
+    with web.server(Api(store.default_weights()), a.port) as httpd:
+        print(f'Hermes Roster: http://127.0.0.1:{httpd.server_address[1]}/  (Ctrl+C to stop)', flush=True)
+        try: httpd.serve_forever()
+        except KeyboardInterrupt: pass
     return 0
 
 
@@ -309,6 +319,8 @@ def parser():
     au.add_argument('--scores-every', type=float, help='hours between two refreshes of the LLM Stats scores (0 to never; default: the saved value, 24 on a new plan)')
     au.add_argument('--status', action='store_true', help='print the state of the autopilot and change nothing')
     au.add_argument('--stop', action='store_true', help='switch the autopilot off')
+    sv = sub.add_parser('serve', help='serve the page on a local port, in addition to the Hermes tab')
+    sv.add_argument('--port', type=int, default=8765, help='port on 127.0.0.1 (default: 8765)')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profiles, --slot or --key is given)')
     rv.add_argument('--weights', help='weights file (default: <data>/roster-weights.json)')
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
@@ -341,7 +353,7 @@ def main(argv=None):
     a = parser().parse_args(argv)
     store.ensure_layout(hermes_root=hermes.hermes_root(getattr(a, 'hermes_home', None)))
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'autopilot': cmd_autopilot, 'revert': cmd_revert}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'autopilot': cmd_autopilot, 'serve': cmd_serve, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

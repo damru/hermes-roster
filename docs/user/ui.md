@@ -1,6 +1,6 @@
 # The page
 
-The **Roster** entry of the Hermes sidebar, in the Webapp and the Desktop app. Everything the command line does, with the candidates in front of you: the incumbents per alias, the chart of every model, and the weights you move while the plan follows.
+The **Roster** entry of the Hermes sidebar, in the Webapp and the Desktop app; [`hermes roster serve`](cli.md#serve) opens the same page on a port of its own. Everything the command line does, with the candidates in front of you: the incumbents per alias, the chart of every model, and the weights you move while the plan follows.
 
 ## Onboarding, from the page
 

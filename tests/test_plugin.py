@@ -44,7 +44,7 @@ sys.modules['hermes_sdk'] = sdk
 spec = importlib.util.spec_from_file_location('roster_plugin', ROOT/'__init__.py', submodule_search_locations=[str(ROOT)])
 mod = importlib.util.module_from_spec(spec); sys.modules['roster_plugin'] = mod; spec.loader.exec_module(mod)
 
-assert set(mod.plugin.commands) == {'roster ' + n for n in ('select', 'update', 'refresh', 'refresh-scores', 'autopilot', 'revert', 'remove', 'backups', 'restore', 'profiles')}
+assert set(mod.plugin.commands) == {'roster ' + n for n in ('select', 'update', 'refresh', 'refresh-scores', 'autopilot', 'serve', 'revert', 'remove', 'backups', 'restore', 'profiles')}
 assert all(d for _, d, _ in mod.plugin.commands.values()), 'every command needs a help text'
 names = {a.name for _, _, args in mod.plugin.commands.values() for a in args}
 assert not names & {'--profile', '--continue', '--resume', '-p'}, 'Hermes reads these options itself'

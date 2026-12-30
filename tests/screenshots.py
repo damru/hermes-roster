@@ -2,8 +2,7 @@
 """Capture the documentation screenshots from the real page.
 
 The images under `docs/user/img/` are renders of the page, never drawings: this
-script plays the part of the Hermes tab (it loads the page and answers its
-messages with the real API) and captures every documented view again. That is how
+script serves the page as `hermes roster serve` does and captures every documented view again. That is how
 a page change reaches the documentation.
 
 Capture against a throw-away Hermes home holding one empty alias map and a
@@ -26,43 +25,21 @@ import tempfile
 import threading
 import time
 import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT/'docs'/'user'/'img'
 sys.path.insert(0, str(ROOT/'src'))
-BRIDGE = """<script>addEventListener('message', async e => {
-  if(e.data.type !== 'roster:call') return;
-  const r = await fetch('/call', {method: 'POST', body: JSON.stringify(e.data)});
-  postMessage({type: 'roster:reply', id: e.data.id, ...await r.json()}, '*');
-})</script>"""
 READY = ("document.querySelectorAll('#pinc .inc').length > 0 || (() => {"
          "const e = document.querySelector('#onbkey'); return !!e && !e.hidden})()")
 SETTLE = "document.fonts.ready.then(() => new Promise(r => setTimeout(r, 400)))"
 
 
 def host_page():
-    """Serves the page on a free local port as the Hermes tab would: a page without a frame is its own parent, so BRIDGE hears its calls and passes them to `Api.handle`. Returns the URL."""
-    from hermes_roster import store
+    """Serves the page on a free local port, as `hermes roster serve` does. Returns the URL."""
+    from hermes_roster import store, web
     from hermes_roster.api import Api
-    api = Api(store.default_weights())
-
-    class Handler(BaseHTTPRequestHandler):
-        def reply(self, ctype, data):
-            self.send_response(200); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(data))); self.end_headers()
-            self.wfile.write(data)
-
-        def do_GET(self):
-            self.reply('text/html; charset=utf-8', (ROOT/'src/hermes_roster/roster.html').read_text(encoding='utf-8').replace('<head>', '<head>' + BRIDGE, 1).encode())
-
-        def do_POST(self):
-            req = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-            status, body = api.handle(req['method'], req['path'], req.get('body'))
-            self.reply('application/json', json.dumps({'status': status, 'body': body}).encode())
-
-        def log_message(self, *a): pass
-    httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    httpd = web.server(Api(store.default_weights()))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return f'http://127.0.0.1:{httpd.server_address[1]}/'
 

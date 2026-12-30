@@ -12,7 +12,7 @@ Both onboardings need the same two things first: the plugin installed in Hermes,
 
 ## The screenshots
 
-`img/` holds renders of the real page, captured by `tests/screenshots.py`, which plays the part of the Hermes tab around it. They are not drawings and not mock-ups, so a page change is followed by re-running the script rather than by editing a picture.
+`img/` holds renders of the real page, captured by `tests/screenshots.py`, which serves it as `hermes roster serve` does. They are not drawings and not mock-ups, so a page change is followed by re-running the script rather than by editing a picture.
 
 They are rendered against a **throw-away Hermes home**, never against a real install: the page shows the profile's description and the profile list, and none of that belongs in published documentation. The recipe is the whole setup:
 

@@ -13,4 +13,4 @@ paths: "src/hermes_roster/hermes.py,src/hermes_roster/roster.py,tests/**/*.py"
 - Writing is direct with `ruamel.yaml`; the fallback is `hermes config set`, one call per setting
 - Only settings that differ from the current values are written
 - To try the plugin in a real Hermes, set `HERMES_HOME` and `XDG_DATA_HOME` to temporary folders and link the checkout as `$HERMES_HOME/plugins/roster`: the user's own gateway would connect their messaging accounts
-- Do not enable the plugin, start or restart the gateway of the user unasked
+- Do not run `serve` for the user unasked, enable the plugin, start or restart the gateway of the user unasked

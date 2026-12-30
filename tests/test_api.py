@@ -194,4 +194,33 @@ st, r = api8.handle('POST', '/api/scores-key', {'key': ' abc12345xyz '})
 assert (st, r) == (200, {'ok': True, 'scores_key': True}), 'the key must never come back in the response'
 assert api8.handle('GET', '/api/state')[1]['scores_key'] is True and 'LLMSTATS_API_KEY' not in os.environ
 print('ok scores key')
+# the page on a local port: same API, for this machine and this origin only
+import http.client, threading
+from hermes_roster import web
+httpd = web.server(server.Api(tmp/'w10.json', support.ops()))
+port = httpd.server_address[1]
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+
+def http_call(method, path, body=None, **headers):
+    c = http.client.HTTPConnection('127.0.0.1', port, timeout=20)
+    c.request(method, path, body, {k.replace('_', '-'): v for k, v in headers.items()})
+    r = c.getresponse()
+    return r.status, r.read(), r
+
+
+call = json.dumps({'method': 'GET', 'path': '/api/state'})
+st, body, r = http_call('GET', '/')
+assert st == 200 and b"roster:call" in body and r.getheader('X-Frame-Options') == 'DENY'
+st, body, _ = http_call('POST', '/call', call, Content_Type='application/json', Origin=f'http://localhost:{port}')
+assert st == 200 and json.loads(body)['status'] == 200, body
+assert http_call('GET', '/', Host='evil.example')[0] == 403, 'DNS rebinding'
+assert http_call('POST', '/call', call, Content_Type='application/json', Origin='http://evil.example')[0] == 403
+assert http_call('POST', '/call', call, Content_Type='text/plain')[0] == 415, 'a cross-site form must not reach the API'
+assert http_call('POST', '/call', '[]', Content_Type='application/json')[0] == 400
+assert http_call('GET', '/x')[0] == 404
+try: web.server(None, port); raise SystemExit('a port in use was shared')
+except OSError: pass
+httpd.shutdown(); httpd.server_close()
+print('ok local port')
 print('ok api')
