@@ -89,6 +89,18 @@ def r6(x): return math.floor(x*1e6 + 0.5)/1e6
 def rd4(x): return math.floor(x*1e4 + 0.5)/1e4
 
 
+def unit_weights(w):
+    """True when `w` is a list of NQ+1 numbers in 0..1 (booleans refused)."""
+    return isinstance(w, list) and len(w) == NQ+1 and all(not isinstance(x, bool) and isinstance(x, (int, float)) and 0 <= x <= 1 for x in w)
+
+
+def check_weights(label, w):
+    """Weights of a profile, an auxiliary slot or a staff key: ValueError naming `label` when they are malformed, have no quality axis or an economy above 0.95."""
+    if not unit_weights(w): raise ValueError(f'{label}: weights = {NQ+1} numbers in 0..1')
+    if sum(w[:NQ]) <= 0: raise ValueError(f'{label}: quality weights sum to zero')
+    if w[ECO] > 0.95: raise ValueError(f'{label}: economy weight out of range 0..0.95')
+
+
 class Engine:
     def __init__(self, data, free_only=()):
         """`free_only`: provider names (`src`) whose paid models stay out of the analysis — a free-only provider contributes its free models alone."""
@@ -289,9 +301,9 @@ class Engine:
         return [x/m for x in w[:NQ]] + list(w[NQ:]) if m > 0 else list(w)
 
     def def_w(self, k, id):
-        """Default weights of a profile ('p'), an auxiliary slot ('a') or a staff key ('e': the `default` preset)."""
+        """Default weights of a profile ('p': its own calibration, else the `default` preset), an auxiliary slot ('a') or a staff key ('e': the `default` preset)."""
         if k == 'p':
-            if id == 'default': return list(PRESETS['default']['weights'])
+            if id == 'default' or id not in PROFILE_SPECS: return list(PRESETS['default']['weights'])
             s, p, a, al = self.PW[id]; q = s+p+a
             return self._rescale(legacy_w([s/q, p/q, a/q, 1-al], False))
         if k == 'e': return list(PRESETS['default']['weights']) + [GENERIC_AUX[6]]
@@ -318,11 +330,8 @@ class Engine:
             for id, e in (section or {}).items():
                 if (id not in known) if kind == 'p' else not ANAME.match(id): raise ValueError(('unknown profile: ' if kind == 'p' else 'invalid slot name: ') + id)
                 w = e.get('weights') if isinstance(e, dict) else None
-                good = lambda w: isinstance(w, list) and not any(isinstance(x, bool) or not isinstance(x, (int, float)) or not x >= 0 for x in w)
-                if cfg.get('version') == 1 and good(w) and len(w) == 4: w = legacy_w(w, kind == 'a' and id == 'vision')
-                if not good(w) or len(w) != NQ+1 or any(x > 1 for x in w): raise ValueError(f'{id}: weights = {NQ+1} numbers in 0..1')
-                if sum(w[:NQ]) <= 0: raise ValueError(f'{id}: quality weights sum to zero')
-                if w[ECO] > 0.95: raise ValueError(f'{id}: economy weight out of range 0..0.95')
+                if cfg.get('version') == 1 and isinstance(w, list) and len(w) == 4: w = legacy_w(w, kind == 'a' and id == 'vision')
+                check_weights(id, w)
                 n = list(w)
                 if kind == 'a':
                     sat = self.spec_of(id)[6] if e.get('sat') is None else float(e['sat'])
@@ -343,7 +352,7 @@ class Engine:
                 a = dict(id=id, floor=fl)
                 w = e.get('weights') if isinstance(e, dict) else None
                 if w is not None:
-                    if not (isinstance(w, list) and len(w) == NQ+1 and all(not isinstance(x, bool) and isinstance(x, (int, float)) and 0 <= x <= 1 for x in w)): raise ValueError(f'{id}: weights = {NQ+1} numbers in 0..1')
+                    if not unit_weights(w): raise ValueError(f'{id}: weights = {NQ+1} numbers in 0..1')
                     if sum(w) <= 0: raise ValueError(f'{id}: weights sum to zero')
                     a['weights'] = [float(x) for x in w]
                 for key, lo, hi in (('sat', 0, 100), ('min_cost', 0, COST_CEIL), ('max_cost', 0, COST_CEIL)):
@@ -356,10 +365,7 @@ class Engine:
         staff = check_staff(cfg.get('staff'))
         for id, e in staff.items():
             w = e.get('weights')
-            if w is not None:
-                if not (isinstance(w, list) and not any(isinstance(x, bool) or not isinstance(x, (int, float)) or not x >= 0 for x in w)) or len(w) != NQ+1 or any(x > 1 for x in w): raise ValueError(f'staff.{id}: weights = {NQ+1} numbers in 0..1')
-                if sum(w[:NQ]) <= 0: raise ValueError(f'staff.{id}: quality weights sum to zero')
-                if w[ECO] > 0.95: raise ValueError(f'staff.{id}: economy weight out of range 0..0.95')
+            if w is not None: check_weights(f'staff.{id}', w)
             sat = e.get('sat')
             if sat is not None and (isinstance(sat, bool) or not isinstance(sat, (int, float)) or not 25 <= sat <= 60): raise ValueError(f'staff.{id}: sat out of range 25..60')
             d = self.def_w('e', id)

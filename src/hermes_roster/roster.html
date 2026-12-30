@@ -475,7 +475,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
   </section>
 
   <section class="panel" id="p-aux">
-    <div class="ph"><h2>Auxiliary slots</h2><span class="help" tabindex="0" data-tip="λ = quality points one accepts to pay for a doubling of the price, computed from the task's “economy” weight: 100·w / ((1−w)·9.23·1.67). Under each task: reasoning · human preference · agents · economy. Click a row to open it in the weight editor.">?</span></div>
+    <div class="ph"><h2>Auxiliary slots</h2><span class="help" tabindex="0" data-tip="λ = quality points one accepts to pay for a doubling of the price, computed from the task's “economy” weight: 100·w / ((1−w)·log₂(price ceiling / price floor)·1.67). Under each task: reasoning · human preference · agents · economy. Click a row to open it in the weight editor.">?</span></div>
     <p class="lead">One row per <span class="mono">auxiliary.&lt;name&gt;</span> key of config.yaml, each with an incumbent and a fallback. Starting list: the default profile's slots detected in its `config.yaml`, otherwise the built-in list. Add or remove rows: the list follows the settings file and is used when writing into Hermes. Each task has a sufficient quality level (≈ small: 40, ≈ medium: 48): beyond it, a better model gains nothing and the cheaper one wins. The higher λ is, the more quality the task tolerates losing to pay less.</p>
     <div class="scroll"><table id="auxt"></table></div>
   </section>
@@ -519,7 +519,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
           <tr><td><b>Vision</b></td><td>Vision</td><td>overall leaderboard</td><td>aligned; the <span class="mono">vision</span> slot puts its reasoning weight there by default</td></tr>
           <tr><td><b>Long context</b></td><td>Long Ctx</td><td>overall leaderboard</td><td>aligned</td></tr>
           <tr><td><b>Domains</b></td><td>Writing, Finance, Legal, Health</td><td>overall leaderboard</td><td>average of the aligned indices; few models have several</td></tr>
-          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $0.10, then E = 1 − log(C/0.10)/log(600) clamped to [0, 1]; free: the $<span class="k-floor"></span> floor</td></tr>
+          <tr><td><b>Economy</b></td><td>input and output price, $ per million tokens</td><td>catalogs of the enabled providers: <a href="https://portal.nousresearch.com/models" target="_blank" rel="noopener">Nous portal</a>, <a href="https://openrouter.ai/api/v1/models" target="_blank" rel="noopener">OpenRouter API</a></td><td>effective cost C = r·input + (1−r)·output (r = 0.75 by default), floor $<span class="k-floor"></span>, then E = 1 − log(C/<span class="k-floor"></span>)/log(<span class="k-ceil"></span>/<span class="k-floor"></span>) clamped to [0, 1]; free: the $<span class="k-floor"></span> floor</td></tr>
           <tr><td><b>Sufficient quality</b> (auxiliary slots)</td><td>Q_suff level per slot</td><td>manual choice, not measured</td><td>quality used = min(Q, Q_suff): beyond it, the cheaper one wins</td></tr>
         </table></div>
         <p><b>Overall score.</b> The LLM Stats Score (methodology v3.1) is a composite rating: a conservative TrueSkill evaluation (μ − 3σ) on benchmarks reported by the labs or by aliases, after review. Only the “core” benchmarks enter the overall score; a missing result is not counted as a failure, it increases the uncertainty. Each category index applies the same principle to a subset of benchmarks.</p>
@@ -1326,7 +1326,7 @@ $('#appgo').onclick = async () => {
     }
     const done = r.files.filter(f => f.changes);
     cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
-    done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small><small>backup: ' + esc(f.backup) + '</small>'));
+    done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small>'));
     SAVED = JSON.parse(JSON.stringify(CUSTOM));
     if(!r.changed) toast('Hermes already matches: weights marked as saved.');
     $('#appdlg').close();
@@ -1412,7 +1412,7 @@ function paint(light){
   renderControls(); renderProfile(); renderEditor(light); drawScatter(); renderMatrix(); renderAlias(); renderAux(); renderStaff();
   if(!staticDone){ renderMethod(); renderModels(); staticDone = true; }
 }
-let COSTK = {cost_floor: 0.10, cost_ceil: 60};
+let COSTK = null;
 function fillConstants(){
   const f = {'k-floor': fx(COSTK.cost_floor, 2), 'k-ceil': fx(COSTK.cost_ceil, 0), 'k-log2': fx(Math.log2(COSTK.cost_ceil / COSTK.cost_floor), 2)};
   for(const c in f) document.querySelectorAll('.' + c).forEach(e => { e.textContent = f[c]; });

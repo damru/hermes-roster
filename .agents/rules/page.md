@@ -1,5 +1,5 @@
 ---
-description: The single-file web page: themes, text and what stays in Python
+description: The single-file web page, its themes, its text and what stays in Python
 paths: "src/hermes_roster/roster.html,tests/uitest13.js"
 ---
 
@@ -12,7 +12,7 @@ paths: "src/hermes_roster/roster.html,tests/uitest13.js"
 - In dialogs and menus use `--surface` and `--ink`; `--paper` and fixed hex colours stay light in dark mode
 - Check a visual change in both themes
 - Keep LLM Stats attribution and the link in the footer (required for public display)
-- `tests/uitest13.js` must show no `ERR`
+- `node tests/uitest13.js` exits 0
 - `docs/project/design.md` is the authority for tokens, type, spacing and component rules: read it before adding or changing a component, and keep it true when a rule changes
 - Tokens only: no literal colour, no undefined variable; a state that is off is drawn with the same tokens as the rest (see the design system, not a local exception)
 - Labels stay visible everywhere except the icon-only top bar below 560px, and then with an `aria-label`

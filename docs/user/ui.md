@@ -18,7 +18,7 @@
 
 3. **Get a key and paste it there.** *Where do I get one?* opens the page that explains it: create a free [LLM Stats](https://llm-stats.com/developer) account, copy the API key, paste it in the field and click **Save key**. The banner disappears; the key is written to roster's `.env` file (mode 600), which belongs to you alone and is never versioned. `LLMSTATS_API_KEY` set in the environment wins over the file.
 
-4. **Fetch the scores.** Click **Refresh scores** at the bottom of the page. It takes a minute or two, spends one call per model, and cannot finish the whole catalog in one day: run it again the next day until the model count in the header stops growing — [Method](method.md#getting-the-scores-yourself) explains the quota. The tables fill in as the data arrives.
+4. **Fetch the scores.** Click **Refresh scores** at the bottom of the page. It spends one call per model, at most 45 a minute (over five minutes for a full daily quota), and cannot finish the whole catalog in one day: run it again the next day until the model count in the header stops growing — [Method](method.md#getting-the-scores-yourself) explains the quota. The tables fill in as the data arrives.
 
 5. **Read the plan.** Your Hermes profiles and their `auxiliary` slots are detected on load; each alias shows the model elected for the profile chosen in **Profile**, its in/out price, and the total.
 
@@ -44,7 +44,7 @@ No page wanted? [Command line](cli.md) is the same engine.
 
   ![The weights panel: preset pills, the radar, the sliders, and the incumbent per alias](img/weights.png)
 
-- **Tables**: *Incumbents by profile and alias* (one row per profile), *Aliases*, *Auxiliary slots*, *Personnel keys*, then *Method and data*, folded, which holds the formulas and the funnel of the catalog.
+- **Tables**: *Incumbents by profile and alias* (one row per profile), *Aliases*, *Auxiliary slots*, *Staff keys*, then *Method and data*, folded, which holds the formulas and the funnel of the catalog.
 - **Footer**: the providers in use, the data date, the *Refresh catalog* and *Refresh scores* buttons, the LLM Stats attribution, the app version.
 
 ## Tuning the weights
@@ -83,7 +83,7 @@ Two steps, deliberately.
 1. **Save** writes the weights file — `<data>/roster-weights.json`. This is your plan; nothing in Hermes changes.
 2. **Write to Hermes** is the dialog **Save** opens: tick the target profiles (or take them all), read the list of changes setting by setting — old value struck through, new value in place — then confirm.
 
-![The save dialog: target profiles, the changes one by one, the backup notice](img/apply.png)
+![The save dialog: target profiles, the changes one by one](img/apply.png)
 
 Each `config.yaml` is backed up under `<data>/backups/` before being touched (`config.yaml.roster.bak-<UTC ts>` for the root profile, `profiles/<profile>/…` otherwise), only the settings that differ are written, the write is verified by reading the file back, and the retention (`--backup-keep`, `--backup-max-age`, defaults 10 and no age limit) applies. Restore a previous version with `roster backups` / `roster restore`. *Cancel* or Escape leaves the configs untouched.
 

@@ -120,6 +120,8 @@ assert s6['autopilot']['last_run'] is None and s6['autopilot']['next_run'] < tim
 assert api6.handle('POST', '/api/autopilot', json.dumps({'enabled': True, 'profiles': ['zz-test']}).encode())[0] == 400, 'an unknown profile is refused at apply time'
 st, _ct, body = api6.handle('POST', '/api/autopilot', json.dumps({'enabled': False}).encode())
 assert st == 200 and seen_daemon == ['start', 'stop'], seen_daemon
+st, _ct, body = api6.handle('POST', '/api/autopilot', b'{"minutes": 60}')
+assert st == 200 and json.loads(body)['autopilot']['minutes'] == 60 and seen_daemon == ['start', 'stop'], (st, body, seen_daemon)
 sp = api6.autopilot_path
 ap = autopilot.read(sp); ap['enabled'] = True; autopilot.write(sp, ap)
 sel = lambda cfg, names: server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w6.json', page).engine_for(names, []).run_selection({**cfg, 'providers': names})
@@ -127,6 +129,9 @@ ap = autopilot.pass_once(sp, tmp/'w6.json', lambda names: pulled.append(list(nam
 assert pulled and wrote == [(['default'], False)] and ap['last_result'].startswith(time.strftime('%Y-%m-%d')), (pulled, wrote, ap['last_result'])
 ap2 = autopilot.pass_once(sp, tmp/'w6.json', lambda names: None, sel, lambda res, profs: wrote.append((profs, False)))
 assert len(wrote) == 1 and 'unchanged' in ap2['last_result'], (wrote, ap2['last_result'])
+staffed = lambda key: lambda cfg, names: {'aliases': [], 'profiles': {}, 'auxiliary': {}, 'staff': {key: {'id': 'm'}}}
+for key in ('delegation', 'cron'): autopilot.pass_once(sp, tmp/'w6.json', lambda names: None, staffed(key), lambda res, profs: wrote.append(key))
+assert wrote[1:] == ['delegation', 'cron'], 'a change of the staff keys alone must be written'
 assert autopilot.tick(sp, tmp/'w6.json', lambda n: None, sel, lambda r, p: None) is None, 'a tick before the period must not run'
 assert autopilot.read(sp)['next_run'] > time.time()
 # the scores refresh rides on its own interval, not on every pass
@@ -190,7 +195,7 @@ set_env_var(envf, 'LLMSTATS_API_KEY', 'second-value-456')
 env_txt = envf.read_text()
 assert 'LLMSTATS_API_KEY=second-value-456' in env_txt and 'first-value-123' not in env_txt, env_txt
 assert 'OTHER=kept' in env_txt, 'the other lines must survive'
-assert oct(envf.stat().st_mode)[-3:] == '600', oct(envf.stat().st_mode)
+assert os.name == 'nt' or oct(envf.stat().st_mode)[-3:] == '600', oct(envf.stat().st_mode)
 got = []
 api8 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w9.json', page, scores_key=lambda: True, key_save=lambda doc: got.append(doc['key']))
 code8, _, body8 = api8.handle('POST', '/api/scores-key', b'{"key":"abc12345xyz"}')

@@ -30,7 +30,7 @@
 - API keys (`NOUS_API_KEY`, `OPENROUTER_API_KEY`) come from the environment; never ask for them, never type them
 - Do not start `serve` yourself unless asked: the user runs it
 - `select` and `update` take `--axis name=value` (repeatable) to set one weight for a run: use it instead of writing a weights file for a one-off experiment
-- `select` and `update` take `--set key` (repeatable) to elect one staff key for a run (`<key>.model` and `.provider` written at the root of every profile's `config.yaml`, 1 to 5 dot-separated segments; the key `model` writes `model.default`; the key `cron` writes the top-level `cron.model` and `cron.model_provider`)
+- `select` and `update` take `--set key` (repeatable) to elect one staff key for a run (what each key writes: `docs/user/cli.md`, update)
 - `update --apply` writes into Hermes: only on the user's explicit go-ahead, preview with `--dry-run` first (`.agents/rules/hermes-safety.md`)
 - `revert` restores weights only, not the Hermes config
 - `update --apply` and `remove` back up each `config.yaml` under `<data>/backups/` (`config.yaml.roster.bak-<UTC ts>` for the root, `profiles/<profile>/…` otherwise), pruned to `--backup-keep`/`--backup-max-age` (or `ROSTER_BACKUP_KEEP`/`ROSTER_BACKUP_MAX_AGE`, default 10/no age limit); `roster backups` lists them and `roster restore` restores one with a pre-restore backup.
@@ -56,7 +56,6 @@ uv run tests/test_cli.py
 uv run tests/test_api.py
 uv run tests/test_engine.py
 uv run tests/test_packaging.py
-uv run tests/test_scores.py
 uv run tests/test_ui_texts.py
 node tests/uitest13.js
 ```
@@ -77,4 +76,6 @@ Details in `.agents/rules/`; each file has a `description` and, when it applies 
 - Backend, docs and page texts move together: a behaviour change updates every surface that describes it in the same commit; drift between code, `docs/user/`, `docs/project/` and `roster.html` is a bug (`.agents/rules/page.md`, `.agents/rules/docs.md`; `tests/test_ui_texts.py` guards dead paths and non-English UI text)
 - Commits, branches, remotes and secrets are environment tooling, not project knowledge: they live outside this repository (agent notes, profile skills)
 
-- Skills in `.agents/skills/`: `verify`, `refresh-data`
+- Skills in `.agents/skills/<name>/SKILL.md`, read the file when the case comes up:
+  - `verify`: before every commit
+  - `refresh-data`: the scores or the catalogs are stale, missing or being refreshed

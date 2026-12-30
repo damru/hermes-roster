@@ -14,12 +14,12 @@ for rel in SCAN:
     p = ROOT / rel
     if not p.exists():
         continue
-    for n, line in enumerate(p.read_text().splitlines(), 1):
+    for n, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
         if DEAD_PATH.search(line):
             stale.append(f'{rel}:{n}: {line.strip()[:90]}')
 assert not stale, 'dead pre-packaging paths (backend moved to src/hermes_roster/):\n' + '\n'.join(stale)
 
-page = (ROOT / 'src/hermes_roster/roster.html').read_text()
+page = (ROOT / 'src/hermes_roster/roster.html').read_text(encoding='utf-8')
 assert 'outils' not in page, 'non-English UI text: the page is English (see .agents/rules/page.md)'
 assert 'cannot see your machine' not in page, 'stale claim: profiles are detected server-side'
 assert 'recomputed in the page' not in page, 'the engine computes server-side; the page replays /api/bundle replies'

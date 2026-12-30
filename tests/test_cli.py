@@ -80,8 +80,8 @@ H.yaml_rt = real_yaml_rt
 (root_cfg).write_text('x: 1\n')
 ada_cfg = tmp/'cfg'/'profiles'/'ada'/'config.yaml'; ada_cfg.parent.mkdir(parents=True); ada_cfg.write_text('x: 1\n')
 b = H.backup(root_cfg, None, keep=0)
-assert b.parent == tmp/'backups' and b.name.startswith('config.yaml.roster.bak-') and b.stat().st_mode & 0o777 == 0o600
-assert (tmp/'backups').stat().st_mode & 0o777 == 0o700
+assert b.parent == tmp/'backups' and b.name.startswith('config.yaml.roster.bak-') and (os.name == 'nt' or b.stat().st_mode & 0o777 == 0o600)
+assert os.name == 'nt' or (tmp/'backups').stat().st_mode & 0o777 == 0o700
 b = H.backup(ada_cfg, 'ada', keep=0)
 assert b.parent == tmp/'backups'/'profiles'/'ada'
 for f in backups(): f.unlink()
@@ -91,6 +91,9 @@ for f in backups(): f.unlink()
 old = tmp/'backups'/'config.yaml.roster.bak-20200101T000000000000Z'; old.write_text('old')
 H.backup(root_cfg, None, keep=0, max_age_days=1)
 assert not old.exists() and len(list((tmp/'backups').glob('config.yaml.roster.bak-*'))) == 1
+same_ts = tmp/'same'; same_ts.mkdir()
+for suffix in ('', '-1', '-2'): (same_ts/f'config.yaml.roster.bak-20260101T000000000000Z{suffix}').write_text('x')
+assert len(H.prune_backups(same_ts, 1, 0, protect=same_ts/'config.yaml.roster.bak-20260101T000000000000Z-2')) == 2, 'backups of the same instant are pruned too'
 os.environ['ROSTER_BACKUP_KEEP'] = '3'; os.environ['ROSTER_BACKUP_MAX_AGE'] = '2'
 assert store.backup_policy() == (3, 2.0)
 os.environ.pop('ROSTER_BACKUP_KEEP'); os.environ.pop('ROSTER_BACKUP_MAX_AGE')
@@ -265,6 +268,12 @@ ents = {e['id']: e for e in providers.PROVIDERS['anthropic'].entries(raw_md)}
 assert {k: v['skip'] for k, v in ents.items()} == {'m-1': None, 'm-2': 'deprecated', 'm-3-free': None, 'm-4': 'unpriced', 'm-5': 'not a text model'}, ents
 assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-free']['name'] == first and ents['m-1']['prov'] == 'anthropic' and ents['m-1']['vision']
 assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
+downloads, real_http = [], providers.http_json
+providers.http_json = lambda url, key=None, timeout=60: downloads.append(url) or {'google': {'v': len(downloads)}, 'mistral': {'v': len(downloads)}}
+real_provider, h.refresh_provider = h.refresh_provider, lambda ns, k: print(providers.PROVIDERS[k].fetch()['v'])
+try: assert [h.web_refresh(argparse.Namespace(scores=SCORES), ['google', 'mistral']).split() for _ in range(2)] == [['1', '1'], ['2', '2']], downloads
+finally: providers.http_json, h.refresh_provider = real_http, real_provider
+providers.new_refresh()
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
 fetched, old_data_dir, old_fetch = [], store.data_dir, catalog.fetch
@@ -336,6 +345,21 @@ rc, out = apstatus('--status')
 assert rc == 0 and 'autopilot: on' in out and 'every 30 min' in out and 'next pass:' in out, out
 rc, out = apstatus('--stop')
 assert rc == 0 and 'no autopilot daemon' in out, out
+real_install, h.install_unit = h.install_unit, lambda a: 0
+try: rc, out = apstatus('--install', '--minutes', '45', '--profiles', 'ada', '--scores-every', '12')
+finally: h.install_unit = real_install
+apst = json.loads((tmp/'autopilot.json').read_text(encoding='utf-8'))
+assert rc == 0 and (apst['minutes'], apst['profiles'], apst['scores_every']) == (45, ['ada'], 43200), apst
+spawned = []
+real_alive, h.autopilot.alive = h.autopilot.alive, lambda pid: pid == 4242
+try:
+    with contextlib.redirect_stdout(io.StringIO()): assert h.start_autopilot(argparse.Namespace(weights=str(apw), hermes_home=None, every=30), popen=lambda cmd, **kw: spawned.append(cmd) or P()) == 0
+finally: h.autopilot.alive = real_alive
+assert spawned[0][-2:] == ['--every', '30'], spawned
+real_start, h.start_autopilot = h.start_autopilot, lambda a, quiet=False: 1
+try: ok, msg = h.autopilot_daemon('start', argparse.Namespace(weights=str(apw), hermes_home=None))
+finally: h.start_autopilot = real_start
+assert not ok and 'autopilot.log' in msg, msg
 print('ok autopilot')
 # --axis: one weight for a run, no file, the rest of the profile untouched
 assert h.axis_overrides(['coding=0.5']) == {2: 0.5}

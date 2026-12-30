@@ -9,7 +9,7 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 | `src/hermes_roster/engine.py` | the selection maths: bands, the minimum gap, open rules, auxiliary slots, `λ`, the presets, the staff-key validation — no I/O | read a file |
 | `src/hermes_roster/providers.py` | one adapter per provider, a common interface; fetches a catalog and normalises its entries | decide the selection |
 | `src/hermes_roster/llmstats.py` | the LLM Stats API client, which rewrites the scores file | know about profiles |
-| `src/hermes_roster/catalog.py` | builds `<data>/data-<provider>.json` from the adapters' entries and the scores file | call the network |
+| `src/hermes_roster/catalog.py` | builds `<data>/data-<provider>.json` from the adapters' entries and the scores file | know a provider's format |
 | `src/hermes_roster/store.py` | data files, weights file, the saved snapshot, `.env` | compute |
 | `src/hermes_roster/hermes.py` | everything that touches a Hermes install: detect the root, read and write `config.yaml` | know what a weight is |
 | `src/hermes_roster/roster.py` | the CLI, the entry point; binds the engine, the store and the writer | be imported by the others |
@@ -17,14 +17,14 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 | `src/hermes_roster/server.py` | the HTTP API | import `roster.py`, hold engine logic |
 | `src/hermes_roster/roster.html` | the whole page, one file, no build step | compute a selection |
 
-Two boundaries carry weight, and both are tested: `server.py` and `engine.py` never import `roster.py`, and the page never re-implements the engine — it posts its state to `/api/bundle` and displays the result.
+Two boundaries carry weight: `server.py` and `engine.py` never import `roster.py`, and the page never re-implements the engine — it posts its state to `/api/bundle` and displays the result.
 
 ## The data pipeline
 
 ```
-provider catalogs  ──┐
-LLM Stats API      ──┴─→ <data>/llmstats.json ──→ catalog.build ──→ <data>/data-<provider>.json ──→ engine
-                          (scores, local)                          (offers, prices, dates)
+LLM Stats API ──→ <data>/llmstats.json ──┐
+                  (scores, local)        ├─→ catalog.build ──→ <data>/data-<provider>.json ──→ engine
+provider catalogs ───────────────────────┘                     (offers, prices, dates)
 ```
 
 1. **`refresh-scores`** (`llmstats.py`) reads the LLM Stats API and rewrites `<data>/llmstats.json`: per model, the `conservative_rating` of every category, the number of benchmarks behind each rating, the date of the read, plus the models read without a general rating. It spends one call per model, capped by the plan's daily quota, so the file fills over several runs; a model already read is skipped until `--max-age` days elapse.
@@ -35,7 +35,7 @@ The checkout's `data/` only ships `weights.example.json`; at runtime everything 
 
 ## The data folder
 
-Every roster file lives in one folder: `$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster` (see [cli.md](user/cli.md#where-the-files-live)). The weights, saved snapshot, autopilot state, catalogs, scores, live file, `.env` and logs are all there; backups are `<data>/backups/...`. The first run copies the old `<hermes root>/.roster/` weights family and a clone's `data/`/`.env` into it when missing or older; the old files are left in place.
+Every roster file lives in one folder: `$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster` (see [cli.md](../user/cli.md#where-the-files-live)). The weights, saved snapshot, autopilot state, catalogs, scores, live file, `.env` and logs are all there; backups are `<data>/backups/...`. The first run copies the old `<hermes root>/.roster/` weights family and a clone's `data/`/`.env` into it when missing or older; the old files are left in place.
 
 ## The write path into Hermes
 
@@ -43,13 +43,13 @@ Every roster file lives in one folder: `$XDG_DATA_HOME/hermes-roster`, else `~/.
 
 1. read the current values from each profile's `config.yaml`;
 2. keep only the settings that differ, and skip a profile with no difference;
-3. edit the file in place with `ruamel` round-trip (comments and key order preserved), write a temporary file, `os.replace` it;
-4. re-parse the file and compare every value it was supposed to hold;
-5. back the original up under `<data>/backups/` (`config.yaml.roster.bak-<UTC ts>`, or `profiles/<profile>/…`) before the replace, pruned to the retention policy (`--backup-keep` / `--backup-max-age`, else `ROSTER_BACKUP_KEEP` / `ROSTER_BACKUP_MAX_AGE`).
+3. back the original up under `<data>/backups/` (`config.yaml.roster.bak-<UTC ts>`, or `profiles/<profile>/…`); pruned to the retention policy (`--backup-keep` / `--backup-max-age`, else `ROSTER_BACKUP_KEEP` / `ROSTER_BACKUP_MAX_AGE`);
+4. edit the text with a `ruamel` round-trip (comments and key order preserved), re-parse it and compare every value it was supposed to hold;
+5. write a temporary file and `os.replace` the original.
 
 When a path cannot be written that way — it crosses a non-mapping, or `ruamel.yaml` is absent — the setting falls back to one `hermes config set` per key. The fallback is slow (about a second per setting) and counts every setting as changed, so the log always says *why* it fell back; read that line before optimising anything.
 
-Settings written, per profile: `model_aliases.<alias>.model` and `.provider`; `auxiliary.<slot>.model`, `.provider` and `.fallback_chain`; `<key>.model` and `.provider` at the root of `config.yaml`, one pair per staff mother key of the weights file's `staff` section — the model elected for that key's weights, like an auxiliary slot; the key `model` alone writes `model.default` instead, the default model of every new session; the key `cron` writes the top-level `cron.model` and `cron.model_provider` instead, the model of every unpinned scheduled job.
+Settings written, per profile: `model_aliases.<alias>.model` and `.provider`; `auxiliary.<slot>.model`, `.provider` and `.fallback_chain`; `<key>.model` and `.provider` at the root of `config.yaml`, one pair per staff key (`model` and `cron` have their own target keys, see [cli.md](../user/cli.md#update)).
 
 ## The autopilot
 
@@ -60,16 +60,14 @@ The autopilot is its own process, never a thread of `serve`: it has to run headl
 - `serve` reconciles at startup: state enabled and no living pid means a daemon is started. The daemon is detached, so stopping `serve` does not stop it.
 - On a machine with no `serve`, `--install` registers a user systemd unit with `Restart=always` and enables linger, so the mode survives a reboot without a login.
 
-State file, pid handling and the containment of a stray enable: `.agents/skills/` and the agent notes cover the operational side; the code path is `src/hermes_roster/autopilot.py`.
-
 ## The local API
 
 The page is served by `server.py` and talks to these endpoints. Every call is local; nothing leaves the machine except the catalog and score downloads.
 
 | Route | Payload | Used for |
 |---|---|---|
-| `GET /api/state` | providers, detected Hermes profiles and slots, saved weights, `version` (release tag, or commit sha from a clone), `presets`, defaults, `cost_floor` / `cost_ceil`, `refreshing`, `scores_key`, `autopilot` | page load, profile refresh |
-| `GET /api/snapshot` | the last computed plan | cheap re-render |
+| `GET /api/state` | providers, detected Hermes profiles and slots, saved weights, `version` (release tag, or commit sha from a clone), `presets`, defaults, `constants` (`cost_floor`, `cost_ceil`), `refreshing`, `scores_key`, `autopilot` | page load, profile refresh |
+| `GET /api/snapshot` | the weights of the last write to Hermes | *Revert to saved* |
 | `POST /api/bundle` | the page's state → the selection, the models and the unscored entries | every recompute |
 | `POST /api/config` | a weights file → validated or rejected | Import |
 | `POST /api/save` | the weights file content | Save |
@@ -100,4 +98,4 @@ Source order: prefer the provider's own catalog (a direct adapter, like Nous and
 
 ## Verifying a change
 
-`AGENTS.md` holds the command list: five test files and the page harness (`tests/uitest13.js`), all green before a commit. Two of them protect this document's boundaries: `tests/test_packaging.py` (the package layout and the page shipped as package data) and `tests/test_ui_texts.py` (no dead paths, no non-English UI text, docs and page in agreement). The documentation screenshots are regenerated from the served page by `tests/screenshots.py` ([../user/README.md](../user/README.md#the-screenshots)).
+`AGENTS.md` holds the command list: the Python tests and the page harness (`tests/uitest13.js`), all green before a commit. Two of them protect this document's boundaries: `tests/test_packaging.py` (the package layout and the page shipped as package data) and `tests/test_ui_texts.py` (no dead paths, no non-English UI text, docs and page in agreement). The documentation screenshots are regenerated from the served page by `tests/screenshots.py` ([../user/README.md](../user/README.md#the-screenshots)).

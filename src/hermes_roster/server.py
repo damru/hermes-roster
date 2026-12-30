@@ -61,7 +61,7 @@ class Api:
     LONG = ('/api/refresh', '/api/refresh-scores')
 
     def handle(self, method, path, body=b''):
-        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: the scheduler thread of the autopilot shares the alias ladder with the page. The two refreshes run outside it — they download for minutes and would freeze every other request — and are serialized by `busy`, the second one answering 409."""
+        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: requests run in threads that share the alias ladder. The two refreshes run outside it — they download for minutes and would freeze every other request — and are serialized by `busy`, the second one answering 409."""
         if method == 'POST' and path in self.LONG:
             if not self.busy.acquire(blocking=False): return self.reply({'error': 'a refresh is already running'}, 409)
             try: return self._handle(method, path, body)
@@ -140,19 +140,17 @@ class Api:
                 'autopilot': self.autopilot(),
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
 
-    AP_MIN, AP_MAX = 15, 1440
-
     def autopilot(self):
         """The autopilot state (enabled, period, profiles, last pass, next pass, daemon alive), read from the file next to the weights file."""
         return autopilot.read(self.autopilot_path)
 
     def set_autopilot(self, doc):
-        """Saves the autopilot settings — `enabled`, `minutes` (15 to 1440), `profiles` (Hermes profile names written at each pass) — then starts or stops its daemon. The page only drives it: the passes run in that process, with or without `serve`."""
+        """Saves the autopilot settings — `enabled`, `minutes` (15 to 1440), `profiles` (Hermes profile names written at each pass) — then starts or stops its daemon. Enabling restarts the schedule: a pass runs at once, the next one a period later. The page only drives it: the passes run in that process, with or without `serve`."""
         st = autopilot.read(self.autopilot_path)
         if 'enabled' in doc: st['enabled'] = bool(doc['enabled'])
         if doc.get('minutes') is not None:
             m = doc['minutes']
-            if isinstance(m, bool) or not isinstance(m, (int, float)) or not self.AP_MIN <= m <= self.AP_MAX: raise ApiError(400, f'minutes: number {self.AP_MIN}..{self.AP_MAX}')
+            if isinstance(m, bool) or not isinstance(m, (int, float)) or not autopilot.MIN_MINUTES <= m <= autopilot.MAX_MINUTES: raise ApiError(400, f'minutes: number {autopilot.MIN_MINUTES}..{autopilot.MAX_MINUTES}')
             st['minutes'] = int(m)
         if doc.get('profiles') is not None:
             p = doc['profiles']
@@ -165,13 +163,14 @@ class Api:
             if unknown: raise ApiError(400, 'unknown Hermes profile: ' + ', '.join(unknown))
         if st['enabled'] and self.daemon_fn is None: raise ApiError(404, 'this server cannot start the autopilot daemon')
         if st['enabled']:
-            st['last_run'] = None          # an apply restarts the schedule: the pass runs at once, the next one a period later
+            st['last_run'] = None
             st['last_selection'] = ''
         autopilot.write(self.autopilot_path, st)
+        msg = ''
         if self.daemon_fn is not None and (st['enabled'] or doc.get('enabled') is False):
             ok, msg = self.daemon_fn('start' if st['enabled'] else 'stop')
             if not ok: raise ApiError(500, msg)
-        return {'ok': True, 'out': (msg if self.daemon_fn is not None and ('start' if st['enabled'] else 'stop') else ''), 'autopilot': self.autopilot()}
+        return {'ok': True, 'out': msg, 'autopilot': self.autopilot()}
 
     @staticmethod
     def clean_profiles(hp):
