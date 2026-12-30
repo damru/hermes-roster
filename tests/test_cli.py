@@ -80,8 +80,8 @@ H.yaml_rt = real_yaml_rt
 (root_cfg).write_text('x: 1\n')
 ada_cfg = tmp/'cfg'/'profiles'/'ada'/'config.yaml'; ada_cfg.parent.mkdir(parents=True); ada_cfg.write_text('x: 1\n')
 b = H.backup(root_cfg, None, keep=0)
-assert b.parent == tmp/'backups' and b.name.startswith('config.yaml.roster.bak-') and b.stat().st_mode & 0o777 == 0o600
-assert (tmp/'backups').stat().st_mode & 0o777 == 0o700
+assert b.parent == tmp/'backups' and b.name.startswith('config.yaml.roster.bak-') and (os.name == 'nt' or b.stat().st_mode & 0o777 == 0o600)
+assert os.name == 'nt' or (tmp/'backups').stat().st_mode & 0o777 == 0o700
 b = H.backup(ada_cfg, 'ada', keep=0)
 assert b.parent == tmp/'backups'/'profiles'/'ada'
 for f in backups(): f.unlink()

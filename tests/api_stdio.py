@@ -9,6 +9,6 @@ support.use_fixture_data()
 
 req = json.load(sys.stdin)
 tmp = Path(tempfile.gettempdir())/'roster-test-weights.json'
-api = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp, SRC/'roster.html')
+api = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp, SRC/'hermes_roster'/'roster.html')
 status, ctype, data = api.handle(req['method'], req['path'], json.dumps(req['body']).encode() if req.get('body') is not None else b'')
 print(json.dumps({'status': status, 'body': data.decode('utf-8') if ctype == 'application/json' else '<html>'}))

@@ -190,7 +190,7 @@ set_env_var(envf, 'LLMSTATS_API_KEY', 'second-value-456')
 env_txt = envf.read_text()
 assert 'LLMSTATS_API_KEY=second-value-456' in env_txt and 'first-value-123' not in env_txt, env_txt
 assert 'OTHER=kept' in env_txt, 'the other lines must survive'
-assert oct(envf.stat().st_mode)[-3:] == '600', oct(envf.stat().st_mode)
+assert os.name == 'nt' or oct(envf.stat().st_mode)[-3:] == '600', oct(envf.stat().st_mode)
 got = []
 api8 = server.Api(store.merged_data, lambda: {'detected': False, 'profiles': [], 'aux': []}, store.pick_providers, tmp/'w9.json', page, scores_key=lambda: True, key_save=lambda doc: got.append(doc['key']))
 code8, _, body8 = api8.handle('POST', '/api/scores-key', b'{"key":"abc12345xyz"}')
