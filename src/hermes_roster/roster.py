@@ -401,25 +401,22 @@ def web_refresh(a, names):
 
 
 def web_scores_key(doc):
-    """Stores the LLM Stats key the page submits in roster's `.env` file (mode 600) and in the running process, so the next refresh and the CLI both read it; the key is never logged nor returned. A single token of 8 to 200 characters is expected."""
+    """Stores the LLM Stats key the page submits in roster's `.env` file (mode 600), where the next refresh reads it; the key is never logged nor returned. A single token of 8 to 200 characters is expected."""
     key = doc.get('key')
     if not isinstance(key, str): raise ValueError('key: string expected')
     key = key.strip()
     if not 8 <= len(key) <= 200 or any(c.isspace() for c in key): raise ValueError('key: a single token of 8 to 200 characters expected')
     store.set_env_var(store.env_file(), 'LLMSTATS_API_KEY', key)
-    os.environ['LLMSTATS_API_KEY'] = key
     return {'ok': True}
 
 
 def scores_ready():
-    """True when an LLM Stats key is available, re-reading the `.env` file first so a key added while the server runs is picked up on the next page load."""
-    store.load_env(store.env_file())
-    return bool(os.environ.get('LLMSTATS_API_KEY'))
+    """True when an LLM Stats key is available."""
+    return bool(store.env('LLMSTATS_API_KEY'))
 
 
 def web_refresh_scores(a):
     """Refreshes the scores file from the LLM Stats API, reading every model whatever its age (the page button is an explicit request), then rebuilds the data of every provider that has a data file; returns what was printed. A failure raises RuntimeError with its reason."""
-    store.load_env(store.env_file())
     ns = argparse.Namespace(scores=str(getattr(a, 'scores', None) or store.data_dir()/'llmstats.json'), max_age=0, all=True)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
@@ -446,7 +443,7 @@ def refresh_provider(a, provider):
     p = catalog.PROVIDERS[provider]
     if a.catalog_file: cat = json.loads(Path(a.catalog_file).read_text(encoding='utf-8'))
     else:
-        key = p.key_env and os.environ.get(p.key_env)
+        key = p.key_env and store.env(p.key_env)
         print(f"GET {p.url} " + ('with key' if key else f"without key ({p.key_env} not set)" if p.key_env else 'without key'))
         cat = catalog.fetch(provider, key)
     d = catalog.build(provider, cat, Path(a.scores).read_text(encoding='utf-8'))
@@ -469,7 +466,7 @@ def cmd_refresh_scores(a):
     """Rewrites the scores file from the LLM Stats API (key in LLMSTATS_API_KEY, e.g. in the .env file), covering the models of the data files too, not only the ones already scored, and reading again only the models older than --max-age days, or every one of them with --all; the previous file is kept as `<file>.bak`. Run `refresh` afterwards to rebuild the data. Exit code 1 on failure."""
     f = Path(a.scores)
     extra = scores_extra_names()
-    try: text, log = llmstats.refresh_scores(os.environ.get('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra, max_age=0 if a.all else a.max_age)
+    try: text, log = llmstats.refresh_scores(store.env('LLMSTATS_API_KEY'), f.read_text(encoding='utf-8') if f.is_file() else '', extra_names=extra, max_age=0 if a.all else a.max_age)
     except RuntimeError as e: print(f'error: {e}', file=sys.stderr); return 1
     if f.is_file(): f.replace(f.with_name(f.name + '.bak'))
     f.write_text(text, encoding='utf-8')
@@ -661,7 +658,6 @@ def main(argv=None):
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
     store.ensure_layout(hermes_root=hermes.hermes_root(getattr(a, 'hermes_home', None)))
-    store.load_env(store.env_file())
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
         return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'autopilot': cmd_autopilot, 'revert': cmd_revert}[a.cmd](a)

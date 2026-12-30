@@ -468,15 +468,14 @@ try:
     n_hist = len([a for a in asked if a[0].endswith('/history')])
     assert h.main(['refresh-scores', '--scores', str(sf), '--all']) == 0
     assert len([a for a in asked if a[0].endswith('/history')]) > n_hist, '--all did not read the models again'
-    del os.environ['LLMSTATS_API_KEY']; real_env, store.load_env = store.load_env, lambda p: None
-    try:
-        with contextlib.redirect_stderr(io.StringIO()): assert h.main(['refresh-scores', '--scores', str(sf)]) == 1 and sf.read_text(encoding='utf-8') == text
-    finally: store.load_env = real_env
+    del os.environ['LLMSTATS_API_KEY']
+    with contextlib.redirect_stderr(io.StringIO()): assert h.main(['refresh-scores', '--scores', str(sf)]) == 1 and sf.read_text(encoding='utf-8') == text
 finally: llmstats.get = old_get
-envf = tmp/'.env'; envf.write_text('# c\nLLMSTATS_TEST_A=one\nexport LLMSTATS_TEST_B="two"\nLLMSTATS_TEST_C=\n', encoding='utf-8')
+envf = tmp/'.env'; real_env_file, store.env_file = store.env_file, lambda: envf; envf.write_text('# c\nLLMSTATS_TEST_A=one\nexport LLMSTATS_TEST_B="two"\nLLMSTATS_TEST_C=\n', encoding='utf-8')
 os.environ['LLMSTATS_TEST_A'] = 'kept'
-store.load_env(envf); store.load_env(tmp/'nope.env')
-assert (os.environ['LLMSTATS_TEST_A'], os.environ['LLMSTATS_TEST_B'], os.environ['LLMSTATS_TEST_C']) == ('kept', 'two', ''), os.environ['LLMSTATS_TEST_B']
+assert [store.env('LLMSTATS_TEST_' + k, 'none') for k in 'ABCD'] == ['kept', 'two', 'none', 'none']
+assert 'LLMSTATS_TEST_B' not in os.environ, 'the file must not leak into the environment'
+store.env_file = real_env_file
 print('ok llmstats')
 store.backup_dir = _real_backup_dir
 store.ensure_layout = _real_ensure_layout

@@ -38,11 +38,11 @@ def backup_dir():
 def backup_policy(keep=None, max_age_days=None):
     """(keep, max_age_days) for the backups: arguments win, else ROSTER_BACKUP_KEEP / ROSTER_BACKUP_MAX_AGE. 0 keep = unlimited, 0 age = no age limit; negative values are rejected."""
     if keep is None:
-        raw = os.environ.get('ROSTER_BACKUP_KEEP', '10')
+        raw = env('ROSTER_BACKUP_KEEP', '10')
         try: keep = int(raw)
         except ValueError: raise ValueError(f'ROSTER_BACKUP_KEEP must be an integer, got {raw!r}')
     if max_age_days is None:
-        raw = os.environ.get('ROSTER_BACKUP_MAX_AGE', '0')
+        raw = env('ROSTER_BACKUP_MAX_AGE', '0')
         try: max_age_days = float(raw)
         except ValueError: raise ValueError(f'ROSTER_BACKUP_MAX_AGE must be a number of days, got {raw!r}')
     if keep < 0: raise ValueError('backup keep must be >= 0 (0 = unlimited)')
@@ -103,14 +103,15 @@ def default_weights():
     return data_dir()/'roster-weights.json'
 
 
-def load_env(path):
-    """Loads KEY=VALUE lines of a `.env` file into os.environ (an existing variable wins; comments, blank lines and surrounding quotes are ignored); a missing file is fine."""
-    try: lines = Path(path).read_text(encoding='utf-8').splitlines()
-    except OSError: return
+def env(name, default=None):
+    """A setting: the environment variable `name` when it is set, else its line in roster's `.env` file, else `default`. The file is read at each call and never copied into the environment, so a key added while Hermes runs is seen at once and stays private to roster."""
+    if os.environ.get(name): return os.environ[name]
+    try: lines = env_file().read_text(encoding='utf-8').splitlines()
+    except OSError: lines = []
     for l in lines:
         k, sep, v = l.partition('=')
-        k = k.strip().removeprefix('export ').strip()
-        if sep and k and not k.startswith('#'): os.environ.setdefault(k, v.strip().strip('\'"'))
+        if sep and k.strip().removeprefix('export ').strip() == name: return v.strip().strip('\'"') or default
+    return default
 
 
 def set_env_var(path, key, value):
