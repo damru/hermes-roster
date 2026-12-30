@@ -49,12 +49,12 @@ def alive(pid):
     except (OSError, ValueError): return False
 
 
-def scores_age(days=True):
-    """Age of the local LLM Stats file, in whole days by default, or None when it is missing."""
+def scores_age():
+    """Age of the local LLM Stats file in whole days, or None when it is missing."""
     from . import store
     p = store.data_dir() / 'llmstats.json'
     if not p.is_file(): return None
-    return int((time.time() - p.stat().st_mtime) // 86400) if days else round(time.time() - p.stat().st_mtime)
+    return int((time.time() - p.stat().st_mtime) // 86400)
 
 
 def pass_once(path, weights_path, refresh, select, apply, log=print, refresh_scores=None):

@@ -61,7 +61,7 @@ class Api:
     LONG = ('/api/refresh', '/api/refresh-scores')
 
     def handle(self, method, path, body=b''):
-        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: the scheduler thread of the autopilot shares the alias ladder with the page. The two refreshes run outside it — they download for minutes and would freeze every other request — and are serialized by `busy`, the second one answering 409."""
+        """(status, content-type, bytes) for a request; any validation error becomes a JSON 400. Holds the engine lock: requests run in threads that share the alias ladder. The two refreshes run outside it — they download for minutes and would freeze every other request — and are serialized by `busy`, the second one answering 409."""
         if method == 'POST' and path in self.LONG:
             if not self.busy.acquire(blocking=False): return self.reply({'error': 'a refresh is already running'}, 409)
             try: return self._handle(method, path, body)
@@ -140,8 +140,6 @@ class Api:
                 'autopilot': self.autopilot(),
                 'defaults': {'generic_aux': GENERIC_AUX, 'aux': DEFAULT_AUX, 'aliases': [{'id': a, 'floor': f} for a, f in DEFAULT_ALIASES]}}
 
-    AP_MIN, AP_MAX = 15, 1440
-
     def autopilot(self):
         """The autopilot state (enabled, period, profiles, last pass, next pass, daemon alive), read from the file next to the weights file."""
         return autopilot.read(self.autopilot_path)
@@ -152,7 +150,7 @@ class Api:
         if 'enabled' in doc: st['enabled'] = bool(doc['enabled'])
         if doc.get('minutes') is not None:
             m = doc['minutes']
-            if isinstance(m, bool) or not isinstance(m, (int, float)) or not self.AP_MIN <= m <= self.AP_MAX: raise ApiError(400, f'minutes: number {self.AP_MIN}..{self.AP_MAX}')
+            if isinstance(m, bool) or not isinstance(m, (int, float)) or not autopilot.MIN_MINUTES <= m <= autopilot.MAX_MINUTES: raise ApiError(400, f'minutes: number {autopilot.MIN_MINUTES}..{autopilot.MAX_MINUTES}')
             st['minutes'] = int(m)
         if doc.get('profiles') is not None:
             p = doc['profiles']
