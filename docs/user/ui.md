@@ -26,7 +26,7 @@
 
 6. **Tune.** Move a radar point or a slider in the **Weights** panel, or click a preset there. The incumbents follow immediately; the profile is flagged *custom* until you save or revert.
 
-7. **Save, then write to Hermes.** **Save** stores the weights in `.roster/roster-weights.json`; the dialog then lists the changes for the profiles you tick and writes them into `config.yaml`, each file backed up first. Nothing is written to Hermes until you press **Write to Hermes**.
+7. **Save, then write to Hermes.** **Save** stores the weights in `<data>/roster-weights.json`; the dialog then lists the changes for the profiles you tick and writes them into `config.yaml`, each file backed up first. Nothing is written to Hermes until you press **Write to Hermes**.
 
 No page wanted? [Command line](cli.md) is the same engine.
 
@@ -80,12 +80,12 @@ Rows are added and removed in place; a removal asks whether the key should also 
 
 Two steps, deliberately.
 
-1. **Save** writes the weights file — `.roster/roster-weights.json` in the Hermes root. This is your plan; nothing in Hermes changes.
+1. **Save** writes the weights file — `<data>/roster-weights.json`. This is your plan; nothing in Hermes changes.
 2. **Write to Hermes** is the dialog **Save** opens: tick the target profiles (or take them all), read the list of changes setting by setting — old value struck through, new value in place — then confirm.
 
 ![The save dialog: target profiles, the changes one by one, the backup notice](img/apply.png)
 
-Each `config.yaml` is backed up as `config.yaml.roster.bak-<timestamp>` before being touched, only the settings that differ are written, and the write is verified by reading the file back. *Cancel* or Escape leaves the configs untouched.
+Each `config.yaml` is backed up under `<data>/backups/` before being touched (`config.yaml.roster.bak-<UTC ts>` for the root profile, `profiles/<profile>/…` otherwise), only the settings that differ are written, the write is verified by reading the file back, and the retention (`--backup-keep`, `--backup-max-age`, defaults 10 and no age limit) applies. Restore a previous version with `roster backups` / `roster restore`. *Cancel* or Escape leaves the configs untouched.
 
 ## Autopilot
 

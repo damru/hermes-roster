@@ -24,8 +24,8 @@
 3. **Fetch the scores, then build the data.**
 
    ```bash
-   uv run roster refresh-scores   # LLM Stats API -> data/llmstats.json
-   uv run roster refresh          # scores + catalogs -> data/data-<provider>.json
+   uv run roster refresh-scores   # LLM Stats API -> <data>/llmstats.json
+   uv run roster refresh          # scores + catalogs -> <data>/data-<provider>.json
    ```
 
    `refresh-scores` spends one call per model, so the first run covers part of the catalog and prints how many models are left: repeat it the next day until it reports none. [Method](method.md#getting-the-scores-yourself) has the quota in detail.
@@ -56,13 +56,34 @@
 | `revert` | puts the weights back to those of the last write to Hermes | the weights file |
 | `remove` | deletes an alias, an auxiliary slot or a staff key from the Hermes configs | `config.yaml` |
 | `profiles` | lists the detected Hermes profiles and their description | the file given with `--out` |
-| `refresh-scores` | rewrites the scores file from the LLM Stats API | `data/llmstats.json` |
-| `refresh` | rebuilds the model data from the catalogs and the scores | `data/data-<provider>.json` |
-| `serve` | serves the local page and its API | `data/serve.json`, `data/serve.log` |
+| `refresh-scores` | rewrites the scores file from the LLM Stats API | `<data>/llmstats.json` |
+| `refresh` | rebuilds the model data from the catalogs and the scores | `<data>/data-<provider>.json` |
+| `serve` | serves the local page and its API | `<data>/serve.json`, `<data>/serve.log` |
 | `stop` | stops the background server | — |
 | `autopilot` | one daemon that rebuilds the data and writes the saved plan at each period | the state file, and Hermes |
 
 Every file option has a default, so the short forms work.
+
+## Where the files live
+
+One folder holds every roster file; `XDG_DATA_HOME` is the standard base and the only thing that moves it.
+
+| Path | What |
+|---|---|
+| `<data>/roster-weights.json` | the plan, all profiles in one file |
+| `<data>/roster-weights.saved.json` | the weights of the last write to Hermes, for `revert` |
+| `<data>/autopilot.json` | autopilot state, next to the weights |
+| `<data>/live.json` | last computed config + selection, not written to Hermes |
+| `<data>/llmstats.json` | LLM Stats scores |
+| `<data>/llmstats.json.bak` | the previous scores file (one file, overwritten) |
+| `<data>/data-<provider>.json` | provider catalogs |
+| `<data>/.env` | keys (`LLMSTATS_API_KEY`, …) |
+| `<data>/autopilot.log`, `<data>/serve.json`, `<data>/serve.log` | daemon/log files |
+| `<data>/backups/...` | `config.yaml` backups: `backups/config.yaml.roster.bak-<UTC ts>` for the root profile, `backups/profiles/<profile>/config.yaml.roster.bak-<UTC ts>` otherwise |
+
+`<data>` is `$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`. `XDG_DATA_HOME` is the XDG base directory for user data (default `~/.local/share`); it is the only location knob. `--weights FILE`, `--live-file FILE`, `--scores FILE` and `--out FILE` override their file for the run.
+
+On the first run after this change, the old files are copied into `<data>` when missing or older: the weights family from `<hermes root>/.roster/`, the runtime files from a clone's `data/`, and `<checkout>/.env`. The old files are left in place; restart the server/autopilot so they use `<data>`.
 
 ## select
 
@@ -73,8 +94,8 @@ uv run roster select --format hermes    # config.yaml-style snippet
 
 | Option | Meaning |
 |---|---|
-| `--weights FILE` | Weights file. Default: `.roster/roster-weights.json` in the Hermes root (`--hermes-home`, else detected), else `data/roster-weights.json`, else the built-in weights (nothing is written). |
-| `--data FILE` | Data file (default: `data/data-<provider>.json`). |
+| `--weights FILE` | Weights file. Default: `<data>/roster-weights.json`. |
+| `--data FILE` | Data file (default: `<data>/data-<provider>.json`). |
 | `--providers A,B,C` | `nous`, `openrouter`, `anthropic`, `openai`, `mistral`, `google`, `opencode`, `opencode-go`, or `all` (those whose data file exists). Default: the providers of the weights file, else those of the Hermes config that have a data file, else `nous`. |
 | `--free-only A,B,C` | Providers reduced to their free models in the analysis (their paid models are excluded). Overrides the file's `free_only`; default: none. |
 | `--delta N` | Minimum quality gap between neighbouring aliases (overrides the file). |
@@ -102,6 +123,8 @@ Without `--apply` it only writes `live.json` (weights and selection) and never t
 | `--axis NAME=VALUE` | One weight for this run only, for the targeted profiles: `--apply --profile work --axis economy=0.3`. Repeatable, writes no weights file. |
 | `--set KEY` | One staff key for this run only, written with the rest into the targeted profiles: `--set delegation`. Repeatable, writes no weights file. |
 | `--live-file FILE` | Where to write the live file. |
+| `--backup-keep N` | Backups kept per config file (0 = unlimited). Default: 10 or `ROSTER_BACKUP_KEEP`. |
+| `--backup-max-age DAYS` | Delete backups older than DAYS days (0 = no limit). Default: 0 or `ROSTER_BACKUP_MAX_AGE`. |
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
 
@@ -135,7 +158,21 @@ uv run roster remove aux monitor --profile work
 uv run roster remove staff team.review --all
 ```
 
-Deletes `model_aliases.<name>` (`alias`), `auxiliary.<name>` (`aux`) or the dotted key `<name>` (`staff`, a mother key at the root of config.yaml: the subtree goes, then every parent it leaves empty) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A key stored flat under its full dotted name, or still nested in a legacy `staff` section, is removed as well when it is in the config. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias, a slot or a staff key and confirm.
+Deletes `model_aliases.<name>` (`alias`), `auxiliary.<name>` (`aux`) or the dotted key `<name>` (`staff`, a mother key at the root of config.yaml: the subtree goes, then every parent it leaves empty) from the `config.yaml` of the given profiles (`--profile`, repeatable, default: `default`; `--all`: every detected profile), each backed up first. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A key stored flat under its full dotted name, or still nested in a legacy `staff` section, is removed as well when it is in the config. Needs `ruamel.yaml` (exit code 6 otherwise). Exit code 1 when nothing was found to remove. The page runs the same code when you delete an alias, a slot or a staff key and confirm. `--backup-keep` and `--backup-max-age` apply here too.
+
+## Backups and restore
+
+Every write backs up the `config.yaml` before touching it, in `<data>/backups/`: `config.yaml.roster.bak-<UTC ts>` for the root profile, `profiles/<profile>/config.yaml.roster.bak-<UTC ts>` otherwise. The newest N per config file are kept (`--backup-keep N`, default 10; 0 = unlimited), and backups older than `--backup-max-age DAYS` (default 0 = no limit) are deleted. Both flags work on `update --apply` and `remove`; the defaults can also be set with `ROSTER_BACKUP_KEEP` / `ROSTER_BACKUP_MAX_AGE`.
+
+```bash
+uv run roster backups                      # list them, newest first, by profile
+uv run roster backups --profile ada
+uv run roster restore --backup 2            # root config, the 2nd newest
+uv run roster restore ada --backup 1        # a profile
+uv run roster restore ada --backup <filename>
+uv run roster restore ada --backup /path/to/file --dry-run
+```
+`restore` backs up the current config first (same retention), verifies the chosen backup reads as YAML, and replaces the config atomically. `default` (or no profile) is the root `~/.hermes/config.yaml`; a profile name is `<Hermes root>/profiles/<name>/config.yaml`.
 
 ## profiles
 
@@ -148,10 +185,10 @@ Reads `<Hermes root>/profiles/*` and the default profile. Description = `descrip
 ## refresh-scores
 
 ```bash
-uv run roster refresh-scores [--scores data/llmstats.json] [--max-age DAYS | --all] [--no-fetch]
+uv run roster refresh-scores [--scores <data>/llmstats.json] [--max-age DAYS | --all] [--no-fetch]
 ```
 
-- **Key.** `LLMSTATS_API_KEY`, in roster's `.env` file — the root of a clone, the data folder (`$ROSTER_DATA`, else `~/.local/share/hermes-roster/`) when installed. A variable already in the environment wins. The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
+- **Key.** `LLMSTATS_API_KEY`, in roster's `.env` file — `<data>/.env` (`$XDG_DATA_HOME/hermes-roster/.env`, else `~/.local/share/hermes-roster/.env`). A variable already in the environment wins. The same file can hold `NOUS_API_KEY` and `OPENROUTER_API_KEY`.
 - **What is read.** For every model of the API's own list and the top of the general ranking, its `conservative_rating` in every category: one call per model. The file therefore mirrors LLM Stats and holds every rated model, whether or not a provider catalog mentions it. A model read without a general rating is kept in `unrated` with its read date, so it is not asked for again on every run; a column the API gives no value for keeps its previous value.
 - **Coverage.** `--max-age DAYS` (default 3) reads again only the models older than that, never-read models first, then the oldest; the calls left today cap the run. `--all` reads every model whatever its age (`--max-age 0`), still capped by the quota. A catalog larger than the daily quota is covered over a few runs, and the log ends with how many models are left.
 - **Cost.** Up to one call per model LLM Stats lists, plus a few fixed calls, against a few hundred calls a day and at most a few dozen a minute: a complete file takes days, not minutes. The command stops before starting when the remaining quota cannot cover the fixed calls, and spaces its calls.
@@ -165,12 +202,12 @@ uv run roster refresh                      # every provider
 uv run roster refresh --providers openrouter
 ```
 
-Rebuilds `data/data-<provider>.json` from the provider catalog and the scores file, and stamps the date the page shows. Nothing under `data/` is versioned except `weights.example.json`: run `refresh` once after cloning.
+Rebuilds `<data>/data-<provider>.json` from the provider catalog and the scores file, and stamps the date the page shows. Nothing under `<data>` is versioned except the shipped `weights.example.json`; a clone's old `data/` is migrated once. Run `refresh` once after cloning.
 
 | Option | Meaning |
 |---|---|
 | `--providers A,B,C` | Limits the refresh to the given providers. Default: the providers of the Hermes config (with `--hermes-home DIR` to choose the root), else every known provider. One failure does not stop the others (exit code 1 if any failed). |
-| `--scores FILE` | The scores file (13 columns, see [Method](method.md)); default `data/llmstats.json` (the older text format is read too). Exit code 3 when it does not exist. |
+| `--scores FILE` | The scores file (13 columns, see [Method](method.md)); default `<data>/llmstats.json` (the older text format is read too). Exit code 3 when it does not exist. |
 | `--catalog-file FILE` | Uses an already downloaded catalog. Requires a single provider. |
 | `--out FILE` | Output file. Requires a single provider. |
 
@@ -194,7 +231,7 @@ uv run roster stop
 | Option | Meaning |
 |---|---|
 | `--port N` | Port, default 8765. |
-| `--background` | Starts detached and returns at once; output in `data/serve.log`, pid and port in `data/serve.json`. Nothing new starts if one is already running. |
+| `--background` | Starts detached and returns at once; output in `<data>/serve.log`, pid and port in `<data>/serve.json`. Nothing new starts if one is already running. |
 | `--host HOST` | Binds that interface instead of `127.0.0.1`. |
 | `--lan` | Binds `0.0.0.0` and drops the `Host`/`Origin` check. The server is **unauthenticated** and writes the Hermes configs: the bind is the only control. |
 | `--weights FILE` | Weights file to serve and write (default: the usual resolution order). |
@@ -244,7 +281,7 @@ The mode is a separate process, not a thread in `serve`: it runs headless, with 
   "staff": { "delegation": {"weights": [0.2, 0.3, 0, 0.1, 0, 0, 0, 0.4], "sat": 40} } }
 ```
 
-**Create one.** Three equivalent ways: *Save* in the page (default path `<hermes root>/.roster/roster-weights.json`, else `data/roster-weights.json`); a copy of the shipped example (`cp data/weights.example.json my-weights.json`) then `--weights my-weights.json`; or by hand — the JSON above is the whole format. Resolution order: `--weights FILE` when given, else `.roster/roster-weights.json` in the Hermes root, else `data/roster-weights.json`; with none of them the run uses the built-in weights and writes nothing.
+**Create one.** Three equivalent ways: *Save* in the page (default path `<data>/roster-weights.json`); a copy of the shipped example (`cp data/weights.example.json my-weights.json`) then `--weights my-weights.json`; or by hand — the JSON above is the whole format. Resolution order: `--weights FILE` when given, else `<data>/roster-weights.json`; with none of them the run uses the built-in weights and writes nothing.
 
 **Without any file.** `--axis NAME=VALUE` sets one weight for a single run, on top of the file's weights (or of the profile's calibrated weights when the file has none), and writes nothing:
 

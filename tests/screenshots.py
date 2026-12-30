@@ -230,7 +230,7 @@ def capture(b, out, only=None):
         if only and name not in only:
             continue
         if name == 'onboarding' and b.js("const e = document.querySelector('#onbkey'); return !e || e.hidden"):
-            print(f'  {name}.png: skipped, this server has a key (serve one with ROSTER_DATA on an empty folder)')
+            print(f'  {name}.png: skipped, this server has a key (serve one with XDG_DATA_HOME on an empty folder)')
             continue
         if action:
             action()

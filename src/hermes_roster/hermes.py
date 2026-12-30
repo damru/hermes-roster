@@ -12,11 +12,11 @@ import shutil
 import subprocess
 import sys
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import catalog
+from . import catalog, store
 from .engine import check_staff_key
 
 SKIP_SLOTS = {'web_extract'}
@@ -169,11 +169,123 @@ def yaml_set(data, key, value):
     return True
 
 
-def backup(path):
-    """Copies `path` next to itself as <name>.roster.bak-<timestamp> and returns the copy."""
-    bak = path.with_name(f'{path.name}.roster.bak-{time.strftime("%Y%m%dT%H%M%S")}')
-    shutil.copy2(path, bak)
+BACKUP_RE = re.compile(r'\.roster\.bak-(\d{8}T\d{12}Z)$')
+
+
+def prune_backups(directory, keep, max_age_days, protect=None):
+    """Remove old backups of one config, newest first: at most `keep` (0 = unlimited) and younger than `max_age_days` days (0 = no limit). `protect` is never removed. Returns the removed paths."""
+    entries = []
+    for p in Path(directory).glob('*.roster.bak-*'):
+        m = BACKUP_RE.search(p.name)
+        if not m: continue
+        try: ts = datetime.strptime(m.group(1), '%Y%m%dT%H%M%S%fZ').replace(tzinfo=timezone.utc)
+        except ValueError: continue
+        entries.append((ts, p))
+    if not entries: return []
+    cutoff = None if max_age_days == 0 else datetime.now(timezone.utc) - timedelta(days=max_age_days)
+    kept = {protect} if protect is not None else set()
+    candidates = [(ts, p) for ts, p in entries if p != protect and (cutoff is None or ts >= cutoff)]
+    candidates.sort(key=lambda x: (x[0], x[1].name), reverse=True)
+    if keep != 0: candidates = candidates[:max(keep - 1, 0)]
+    kept.update(p for _, p in candidates)
+    removed = [p for _, p in entries if p not in kept]
+    for p in removed:
+        try: p.unlink()
+        except OSError: pass
+    return removed
+
+
+def backup(path, profile=None, keep=None, max_age_days=None, dest=None):
+    """Copy `path` into the data folder and prune the older backups of that config.
+
+    Layout: `<data>/backups/config.yaml.roster.bak-<UTC ts>` for the root profile
+    (profile None), `<data>/backups/profiles/<profile>/config.yaml.roster.bak-<UTC ts>`
+    otherwise. `keep` (0 = unlimited) and `max_age_days` (0 = no limit) come from the
+    arguments or ROSTER_BACKUP_KEEP / ROSTER_BACKUP_MAX_AGE. Returns the backup path.
+    """
+    path = Path(path)
+    keep, max_age = store.backup_policy(keep, max_age_days)
+    root = Path(dest) if dest else store.backup_dir()
+    target = root if profile is None else root/'profiles'/profile
+    target.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(root, 0o700)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    bak = target / f'{path.name}.roster.bak-{stamp}'
+    n = 0
+    while bak.exists():
+        n += 1
+        bak = target / f'{path.name}.roster.bak-{stamp}-{n}'
+    shutil.copyfile(path, bak)
+    os.chmod(bak, 0o600)
+    removed = prune_backups(target, keep=keep, max_age_days=max_age, protect=bak)
+    if removed: print(f'pruned: {len(removed)} old backup(s) in {target}')
     return bak
+
+
+def list_backups(profile=None):
+    """Backups of one config (or all), newest first: [(profile, path, timestamp, size)]. `profile` 'default'/None is the root config."""
+    root = store.backup_dir()
+    targets = [(None, root)] if profile in (None, 'default') else [(profile, root/'profiles'/profile)]
+    out = []
+    for prof, d in targets:
+        for p in sorted(d.glob('config.yaml.roster.bak-*'), key=lambda p: p.name, reverse=True):
+            m = BACKUP_RE.search(p.name)
+            if not m: continue
+            out.append((prof or 'default', p, m.group(1), p.stat().st_size))
+    return out
+
+
+def list_backups_all():
+    """Every config's backups, root first then each profile folder, each newest first."""
+    root = store.backup_dir()
+    out = list_backups('default')
+    profiles = root/'profiles'
+    if profiles.is_dir():
+        for d in sorted(p for p in profiles.iterdir() if p.is_dir()):
+            out.extend(list_backups(d.name))
+    return out
+
+
+def restore_backup(root, profile, selector, backup_keep=None, backup_max_age=None, dry_run=False):
+    """Restore `config.yaml` of one profile from a backup. `selector` is a 1-based index from `list_backups`, a backup filename, or a full path inside that profile's backup folder.
+
+    The current config is backed up first (same retention policy), the backup must read as YAML, and the replacement is atomic. Returns (config, backup, previous_backup); with dry_run nothing is written. Raises ApplyError when the selector is unknown, ambiguous, outside the profile's folder, or the backup does not read as YAML.
+    """
+    profile = profile or 'default'
+    entries = list_backups(profile)
+    if not entries: raise ApplyError(f'no backup for profile {profile}', 7)
+    if selector.isdigit():
+        idx = int(selector)
+        if not 1 <= idx <= len(entries): raise ApplyError(f'backup index {idx} out of 1..{len(entries)}', 7)
+        src = entries[idx-1][1]
+    else:
+        cand = Path(selector).expanduser()
+        if cand.is_file(): src = cand
+        else:
+            matches = [p for _, p, _, _ in entries if p.name == selector or p.name.endswith('/' + selector)]
+            if len(matches) != 1: raise ApplyError(f'backup not found or ambiguous: {selector}', 7)
+            src = matches[0]
+    expected = store.backup_dir() if profile == 'default' else store.backup_dir()/'profiles'/profile
+    if src.parent != expected or not src.name.startswith('config.yaml.roster.bak-'):
+        raise ApplyError(f'backup not in the profile folder: {src}', 7)
+    try:
+        yaml_rt().load(src.read_text(encoding='utf-8'))
+    except Exception as e:
+        raise ApplyError(f'the backup does not read as YAML: {e}', 7)
+    config = config_file(root, profile)
+    prev = None
+    if config.is_file() and not dry_run:
+        prev = backup(config, None if profile == 'default' else profile, backup_keep, backup_max_age)
+    if dry_run: return config, src, prev
+    tmp = config.with_name(config.name + '.restore-tmp')
+    tmp.write_bytes(src.read_bytes())
+    os.replace(tmp, config)
+    try:
+        yaml_rt().load(config.read_text(encoding='utf-8'))
+    except Exception as e:
+        if prev is not None: shutil.copyfile(prev, config)
+        raise ApplyError(f'the restored config does not read back: {e}', 7)
+    return config, src, prev
 
 
 def write_yaml(path, y, data, expect=()):
@@ -226,12 +338,12 @@ def cli_path(exe, profile, run, env):
     return Path(lines[-1]) if lines and Path(lines[-1]).is_file() else None
 
 
-def apply_to_hermes(exe, steps, paths, run=run_quiet, env=None, progress=None):
-    """Backs up each profile's config.yaml, then writes its settings.
+def apply_to_hermes(exe, steps, paths, run=run_quiet, env=None, progress=None, backup_keep=None, backup_max_age=None):
+    """Backs up each profile's config.yaml into the data folder, then writes its settings.
 
-    `paths` is {profile: config.yaml path}. Each profile is written directly (`apply_direct`); when that is not possible it falls back to one `hermes config set` per setting. Profiles run in parallel (one file each: two writers on the same file would lose updates). Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written.
+    `paths` is {profile: config.yaml path}. Each profile is written directly (`apply_direct`); when that is not possible it falls back to one `hermes config set` per setting. Profiles run in parallel (one file each: two writers on the same file would lose updates). Returns [{profile, path, backup}]; raises ApplyError. `progress(done, total)` is called as settings are written. Backups go to `<data>/backups` (or `<data>/backups/profiles/<profile>`), pruned to the policy (`--backup-keep`, `--backup-max-age`, else ROSTER_BACKUP_KEEP / ROSTER_BACKUP_MAX_AGE).
     """
-    files = [{'profile': p, 'path': str(f), 'backup': str(backup(f))} for p, f in paths.items()]
+    files = [{'profile': p, 'path': str(f), 'backup': str(backup(f, None if p == 'default' else p, backup_keep, backup_max_age))} for p, f in paths.items()]
     for f in files: print(f"backup: {f['backup']}")
     lock, done = threading.Lock(), [0]
 
@@ -255,7 +367,7 @@ def apply_to_hermes(exe, steps, paths, run=run_quiet, env=None, progress=None):
     return files
 
 
-def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=run_quiet, progress=None):
+def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, run=run_quiet, progress=None, backup_keep=None, backup_max_age=None):
     """Compares the selection `res` with the profiles' config.yaml and, unless dry_run, writes it.
 
     Only the settings that differ are written, and only profiles with a difference are backed up.
@@ -279,7 +391,7 @@ def apply_selection(res, profiles, hermes_home=None, hermes=None, dry_run=True, 
         missing = [p for p, f in paths.items() if not f]
         if missing: raise ApplyError(f'config not found for {missing[0]}: aborting, nothing written.', 4)
         if progress: progress(0, len(todo))
-        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, todo, paths, run, env, progress)]
+        files = [{**f, 'changes': sum(r['changed'] for r in rows if r['profile'] == f['profile'])} for f in apply_to_hermes(exe, todo, paths, run, env, progress, backup_keep, backup_max_age)]
     return {'hermes': exe, 'rows': rows, 'changed': len(todo), 'applied': not dry_run, 'files': files}
 
 
@@ -301,8 +413,8 @@ def _staff_key_exists(root, profile, name):
     return False
 
 
-def remove_entries(root, kind, name, profiles=None):
-    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or the dotted key `<name>` (kind 'staff', a mother key at the root of config.yaml: the subtree goes, then every parent left empty; the key `model` removes `model.default` and `model.provider` only) from the given profiles' config.yaml (all detected ones when none are given), each with a backup. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A key kept flat under its full dotted name, or still nested in a legacy `staff` section, is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise."""
+def remove_entries(root, kind, name, profiles=None, backup_keep=None, backup_max_age=None):
+    """Removes `model_aliases.<name>` (kind 'alias'), `auxiliary.<name>` (kind 'aux') or the dotted key `<name>` (kind 'staff', a mother key at the root of config.yaml: the subtree goes, then every parent left empty; the key `model` removes `model.default` and `model.provider` only) from the given profiles' config.yaml (all detected ones when none are given), each with a backup in the data folder. The staff key `cron` removes the top-level `cron.model` and `cron.model_provider` instead, leaving the other cron settings in place. A key kept flat under its full dotted name, or still nested in a legacy `staff` section, is removed as-is. Returns (count of profiles changed, report lines). Needs ruamel.yaml: ApplyError otherwise. Backups follow the retention policy (`--backup-keep`, `--backup-max-age`, else ROSTER_BACKUP_KEEP / ROSTER_BACKUP_MAX_AGE)."""
     if kind == 'staff':
         try: check_staff_key(name)
         except ValueError:
@@ -315,13 +427,15 @@ def remove_entries(root, kind, name, profiles=None):
     for p in profiles or [x['name'] for x in discover_profiles(root)]:
         path = config_file(root, p)
         if not path.is_file(): lines.append(f'  [{p}] no config'); continue
+        label = None if p == 'default' else p
+        def bk(): return backup(path, label, backup_keep, backup_max_age)
         y = yaml_rt()
         data = y.load(path.read_text(encoding='utf-8')) or {}
         if kind == 'staff' and name == 'cron':
             sec = data.get('cron')
             if not isinstance(sec, dict) or not ('model' in sec or 'model_provider' in sec):
                 lines.append(f'  [{p}] cron.model not found'); continue
-            backup(path)
+            bk()
             sec.pop('model', None); sec.pop('model_provider', None)
             if not sec: data.pop('cron', None)
             write_yaml(path, y, data)
@@ -333,7 +447,7 @@ def remove_entries(root, kind, name, profiles=None):
             lmod = legacy.get('model') if isinstance(legacy, dict) and isinstance(legacy.get('model'), dict) else None
             if not (sec and ('default' in sec or 'provider' in sec)) and lmod is None:
                 lines.append(f'  [{p}] model.default not found'); continue
-            backup(path)
+            bk()
             if sec:
                 sec.pop('default', None); sec.pop('provider', None)
                 if not sec: data.pop('model', None)
@@ -356,21 +470,21 @@ def remove_entries(root, kind, name, profiles=None):
                 ltrail.append((lnode, seg)); lnode = lnode[seg]
             if not found and not lfound and name in data:
                 # a key kept flat under its full dotted name (custom or hand-written)
-                backup(path)
+                bk()
                 del data[name]
                 write_yaml(path, y, data)
                 done += 1; lines.append(f'  [{p}] removed {name}')
                 continue
             if not found and not lfound and legacy is not None and name in legacy:
                 # a legacy flat key, still under the old staff section
-                backup(path)
+                bk()
                 del legacy[name]
                 if not legacy: data.pop(section, None)
                 write_yaml(path, y, data)
                 done += 1; lines.append(f'  [{p}] removed {section}.{name}')
                 continue
             if found:
-                backup(path)
+                bk()
                 del trail[-1][0][trail[-1][1]]
                 for parent, seg in reversed(trail[:-1]):
                     if not parent[seg]: del parent[seg]
@@ -379,7 +493,7 @@ def remove_entries(root, kind, name, profiles=None):
                 continue
             if lfound:
                 # a legacy config: the key still lives under the old staff section
-                backup(path)
+                bk()
                 del ltrail[-1][0][ltrail[-1][1]]
                 for parent, seg in reversed(ltrail[:-1]):
                     if not parent[seg]: del parent[seg]
@@ -389,7 +503,7 @@ def remove_entries(root, kind, name, profiles=None):
                 continue
             lines.append(f'  [{p}] {name} not found'); continue
         if name not in (data.get(section) or {}): lines.append(f'  [{p}] {section}.{name} not found'); continue
-        backup(path)
+        bk()
         del data[section][name]
         write_yaml(path, y, data)
         done += 1; lines.append(f'  [{p}] removed {section}.{name}')

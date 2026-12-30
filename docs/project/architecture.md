@@ -9,7 +9,7 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 | `src/hermes_roster/engine.py` | the selection maths: bands, the minimum gap, open rules, auxiliary slots, `λ`, the presets, the staff-key validation — no I/O | read a file |
 | `src/hermes_roster/providers.py` | one adapter per provider, a common interface; fetches a catalog and normalises its entries | decide the selection |
 | `src/hermes_roster/llmstats.py` | the LLM Stats API client, which rewrites the scores file | know about profiles |
-| `src/hermes_roster/catalog.py` | builds `data/data-<provider>.json` from the adapters' entries and the scores file | call the network |
+| `src/hermes_roster/catalog.py` | builds `<data>/data-<provider>.json` from the adapters' entries and the scores file | call the network |
 | `src/hermes_roster/store.py` | data files, weights file, the saved snapshot, `.env` | compute |
 | `src/hermes_roster/hermes.py` | everything that touches a Hermes install: detect the root, read and write `config.yaml` | know what a weight is |
 | `src/hermes_roster/roster.py` | the CLI, the entry point; binds the engine, the store and the writer | be imported by the others |
@@ -23,15 +23,19 @@ Two boundaries carry weight, and both are tested: `server.py` and `engine.py` ne
 
 ```
 provider catalogs  ──┐
-LLM Stats API      ──┴─→ data/llmstats.json ──→ catalog.build ──→ data/data-<provider>.json ──→ engine
+LLM Stats API      ──┴─→ <data>/llmstats.json ──→ catalog.build ──→ <data>/data-<provider>.json ──→ engine
                           (scores, local)                          (offers, prices, dates)
 ```
 
-1. **`refresh-scores`** (`llmstats.py`) reads the LLM Stats API and rewrites `data/llmstats.json`: per model, the `conservative_rating` of every category, the number of benchmarks behind each rating, the date of the read, plus the models read without a general rating. It spends one call per model, capped by the plan's daily quota, so the file fills over several runs; a model already read is skipped until `--max-age` days elapse.
-2. **`refresh`** downloads the provider catalogs (`providers.py`) and rebuilds `data/data-<provider>.json` (`catalog.py`): the scored offers with their prices and capabilities, the build date, the counted funnel, and `unrated` — the entries the catalog serves that the scores file does not rate.
+1. **`refresh-scores`** (`llmstats.py`) reads the LLM Stats API and rewrites `<data>/llmstats.json`: per model, the `conservative_rating` of every category, the number of benchmarks behind each rating, the date of the read, plus the models read without a general rating. It spends one call per model, capped by the plan's daily quota, so the file fills over several runs; a model already read is skipped until `--max-age` days elapse.
+2. **`refresh`** downloads the provider catalogs (`providers.py`) and rebuilds `<data>/data-<provider>.json` (`catalog.py`): the scored offers with their prices and capabilities, the build date, the counted funnel, and `unrated` — the entries the catalog serves that the scores file does not rate.
 3. **The engine** reads only `data*.json`. A page reload after a rebuild is enough; nothing recomputes inside the browser.
 
-Nothing under `data/` is versioned except `weights.example.json`. The scores file cannot be redistributed ([prd.md](prd.md)), and the built files are derived data.
+The checkout's `data/` only ships `weights.example.json`; at runtime everything lives in `<data>` and is generated ([the data folder](#the-data-folder)). The scores file cannot be redistributed ([prd.md](prd.md)), and the built files are derived data.
+
+## The data folder
+
+Every roster file lives in one folder: `$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster` (see [cli.md](user/cli.md#where-the-files-live)). The weights, saved snapshot, autopilot state, catalogs, scores, live file, `.env` and logs are all there; backups are `<data>/backups/...`. The first run copies the old `<hermes root>/.roster/` weights family and a clone's `data/`/`.env` into it when missing or older; the old files are left in place.
 
 ## The write path into Hermes
 
@@ -41,7 +45,7 @@ Nothing under `data/` is versioned except `weights.example.json`. The scores fil
 2. keep only the settings that differ, and skip a profile with no difference;
 3. edit the file in place with `ruamel` round-trip (comments and key order preserved), write a temporary file, `os.replace` it;
 4. re-parse the file and compare every value it was supposed to hold;
-5. back the original up as `config.yaml.roster.bak-<timestamp>` before the replace.
+5. back the original up under `<data>/backups/` (`config.yaml.roster.bak-<UTC ts>`, or `profiles/<profile>/…`) before the replace, pruned to the retention policy (`--backup-keep` / `--backup-max-age`, else `ROSTER_BACKUP_KEEP` / `ROSTER_BACKUP_MAX_AGE`).
 
 When a path cannot be written that way — it crosses a non-mapping, or `ruamel.yaml` is absent — the setting falls back to one `hermes config set` per key. The fallback is slow (about a second per setting) and counts every setting as changed, so the log always says *why* it fell back; read that line before optimising anything.
 

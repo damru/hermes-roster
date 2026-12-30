@@ -26,10 +26,9 @@ from .engine import Engine, check_staff_key
 
 
 def weights_file(a):
-    """Weights file of the CLI options `a`: --weights, else `.roster/roster-weights.json` in the Hermes root (--hermes-home or detected), else data/roster-weights.json."""
+    """Weights file of the CLI options `a`: --weights, else <data>/roster-weights.json."""
     if a.weights: return Path(a.weights)
-    root = hermes.hermes_root(getattr(a, 'hermes_home', None))
-    return root/'.roster'/'roster-weights.json' if root else store.default_weights()
+    return store.default_weights()
 
 
 def provider_list(v):
@@ -333,6 +332,8 @@ def autopilot_daemon(action, a):
 
 def cmd_autopilot(a):
     """Runs the autopilot: `--status` prints its state, `--stop` stops the daemon, `--background` starts it detached, otherwise it runs the loop in the foreground. It needs neither `serve` nor the page."""
+    store.ensure_layout(hermes_root=hermes.hermes_root(a.hermes_home))
+    store.load_env(store.env_file())
     st_path = autopilot.state_path(weights_file(a))
     if a.status:
         st = autopilot.read(st_path)
@@ -385,7 +386,7 @@ def web_remove(doc, hermes_home):
 
 
 def web_refresh(a, names):
-    """Refreshes the given providers for the page (scores file `a.scores`, else data/llmstats.json); returns what the CLI printed. A failure raises RuntimeError with its reason."""
+    """Refreshes the given providers for the page (scores file `a.scores`, else `<data>/llmstats.json`); returns what the CLI printed. A failure raises RuntimeError with its reason."""
     scores = Path(getattr(a, 'scores', None) or store.data_dir()/'llmstats.json')
     if not scores.is_file(): raise RuntimeError(f'scores file not found: {scores} (LLM Stats scores, see docs/user/cli.md)')
     ns = argparse.Namespace(scores=str(scores), catalog_file=None, out=None)
@@ -425,7 +426,9 @@ def web_refresh_scores(a):
 
 
 def cmd_serve(a):
-    """Serves the page and the compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
+    """Serves the page and its compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
+    store.ensure_layout(hermes_root=hermes.hermes_root(a.hermes_home))
+    store.load_env(store.env_file())
     if a.background: return start_background(a)
     from . import server
     from importlib import resources as _resources
@@ -581,7 +584,7 @@ def cmd_update(a, run=hermes.run_quiet):
     live.write_text(json.dumps({'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'config': cfg, 'selection': res}, indent=2, ensure_ascii=False), encoding='utf-8')
     print(f'live: {live} ({len(res["customized"])} customized entity(ies), gap {res["delta"]:g})')
     if not a.apply: return 0
-    try: r = hermes.apply_selection(res, a.profile, a.hermes_home, a.hermes, a.dry_run, run)
+    try: r = hermes.apply_selection(res, a.profile, a.hermes_home, a.hermes, a.dry_run, run, backup_keep=a.backup_keep, backup_max_age=a.backup_max_age)
     except hermes.ApplyError as e: print(e, file=sys.stderr); return e.code
     print(f'hermes: {r["hermes"]}\nprofiles: {", ".join(a.profile)} · {len(r["rows"])} settings' + (' · dry-run' if a.dry_run else ''))
     for x in r['rows']:
@@ -596,11 +599,35 @@ def cmd_update(a, run=hermes.run_quiet):
 def cmd_remove(a):
     root = hermes.hermes_root(a.hermes_home)
     if not root: print('no Hermes root found (--hermes-home?)', file=sys.stderr); return 3
-    try: done, lines = hermes.remove_entries(root, a.type, a.name, None if a.all else (a.profile or ['default']))
+    try: done, lines = hermes.remove_entries(root, a.type, a.name, None if a.all else (a.profile or ['default']), a.backup_keep, a.backup_max_age)
     except hermes.ApplyError as e: print(e, file=sys.stderr); return e.code
     print('\n'.join(lines))
     print(f'{done} profile(s) updated')
     return 0 if done else 1
+
+
+def cmd_backups(a):
+    root = hermes.hermes_root(a.hermes_home)
+    entries = hermes.list_backups(a.profile) if a.profile else hermes.list_backups_all()
+    if not entries:
+        print('no backups'); return 0
+    current = None
+    for prof, path, ts, size in entries:
+        if prof != current:
+            current = prof
+            cfg = hermes.config_file(root, prof) if root else '-'
+            print(f'{prof} ({cfg}):')
+        print(f'  {ts}  {size:>7}  {path}')
+    return 0
+
+
+def cmd_restore(a):
+    root = hermes.hermes_root(a.hermes_home)
+    if not root: print('no Hermes root found (--hermes-home?)', file=sys.stderr); return 3
+    try: config, src, prev = hermes.restore_backup(root, a.profile, a.backup, a.backup_keep, a.backup_max_age, a.dry_run)
+    except hermes.ApplyError as e: print(e, file=sys.stderr); return e.code
+    print(f'{"would restore" if a.dry_run else "restored"} {a.profile}: {src} -> {config}' + (f' (previous config backed up: {prev})' if prev else ''))
+    return 0
 
 
 def cmd_revert(a):
@@ -631,8 +658,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name in ('select', 'update'):
         s = sub.add_parser(name)
-        s.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root if it exists, else the default weights)')
-        s.add_argument('--data', help='data file (default: data/data-<provider>.json)')
+        s.add_argument('--weights', help='weights file (default: <data>/roster-weights.json)')
+        s.add_argument('--data', help='data file (default: <data>/data-<provider>.json)')
         s.add_argument('--providers', type=provider_list, help='comma-separated models providers, or "all" (those with a data file): all given providers are candidates (default: providers of the weights file, else those of the Hermes config that have data, else nous)')
         s.add_argument('--free-only', type=provider_list, help='comma-separated providers reduced to their free models in the analysis (overrides the file value; default: none)')
         s.add_argument('--delta', type=float, help='minimum gap between aliases (overrides the file value)')
@@ -643,6 +670,8 @@ def main(argv=None):
             s.add_argument('--live-file', default=str(store.data_dir()/'live.json'))
             s.add_argument('--apply', action='store_true', help='permanent save into Hermes (if the CLI is detected)')
             s.add_argument('--dry-run', action='store_true', help='with --apply: print without writing to Hermes')
+            s.add_argument('--backup-keep', type=int, metavar='N', help='backups kept per config file (0 = unlimited; default: 10 or ROSTER_BACKUP_KEEP)')
+            s.add_argument('--backup-max-age', type=float, metavar='DAYS', help='delete backups older than DAYS days (0 = no age limit; default: 0 or ROSTER_BACKUP_MAX_AGE)')
             s.add_argument('--profile', action='append', help='target Hermes profile (repeatable, default: default)')
             s.add_argument('--all', action='store_true', help='all profiles at once')
             s.add_argument('--hermes', help='path to the hermes CLI')
@@ -650,9 +679,9 @@ def main(argv=None):
     rf = sub.add_parser('refresh', help='rebuild the catalog of the given providers, by default those the Hermes config uses')
     rf.add_argument('--providers', type=provider_list, help='comma-separated providers to refresh, or "all" (default: providers found in the Hermes config, else all)')
     rf.add_argument('--hermes-home', help='Hermes root to read the providers from (default: detected)')
-    rf.add_argument('--scores', default=str(store.data_dir()/'llmstats.json'), help='LLM Stats scores file (data/llmstats.json; the older name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health text is read too)')
+    rf.add_argument('--scores', default=str(store.data_dir()/'llmstats.json'), help='LLM Stats scores file (<data>/llmstats.json; the older name|score|reasoning|coding|agents|math|search|writing|vision|tools|longctx|finance|legal|health text is read too)')
     rf.add_argument('--catalog-file', help='already downloaded catalog JSON (else GET; key in NOUS_API_KEY / OPENROUTER_API_KEY); requires one provider')
-    rf.add_argument('--out', help='output file (default: data/data-<provider>.json); requires one provider')
+    rf.add_argument('--out', help='output file (default: <data>/data-<provider>.json); requires one provider')
     rs = sub.add_parser('refresh-scores', help='rewrite the LLM Stats scores file from the LLM Stats API (key LLMSTATS_API_KEY, e.g. in .env), then run `refresh`')
     rs.add_argument('--scores', default=str(store.data_dir()/'llmstats.json'), help='scores file to rewrite (the previous one is kept as .bak)')
     rs.add_argument('--max-age', type=int, default=3, metavar='DAYS', help='read a model again only when it was read more than DAYS ago (default: 3), which keeps the run inside the plan quota; a model never read is always read, so a new one is picked up on the next run')
@@ -660,14 +689,14 @@ def main(argv=None):
     rs.add_argument('--fetch', dest='fetch', action='store_true', help='read the last generation published by a refresh workflow before calling the API (an installation that uploads its scores as run artifacts; off by default, this repository runs no workflow)')
     sv = sub.add_parser('serve', help='serve the web page and its compute API locally')
     sv.add_argument('--port', type=int, default=8765)
-    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: .roster/roster-weights.json in the Hermes root, else data/roster-weights.json)')
+    sv.add_argument('--weights', help='weights file read at startup and updated by the page (default: <data>/roster-weights.json)')
     sv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     sv.add_argument('--background', action='store_true', help='run detached (log in data/serve.log) instead of blocking; stop it with `stop`')
     sv.add_argument('--host', default='127.0.0.1', help='interface to bind (default: 127.0.0.1)')
     sv.add_argument('--lan', action='store_true', help='listen on all interfaces (unauthenticated: the bind is the exposure control)')
     sub.add_parser('stop', help='stop the server started with `serve --background`')
     au = sub.add_parser('autopilot', help='run the autopilot (rebuild the data and write the saved plan on a period), with or without `serve`')
-    au.add_argument('--weights', help='weights file whose plan is written (default: .roster/roster-weights.json in the Hermes root)')
+    au.add_argument('--weights', help='weights file whose plan is written (default: <data>/roster-weights.json)')
     au.add_argument('--hermes-home', help='Hermes root (default: detected)')
     au.add_argument('--every', type=int, default=5, help='seconds between two checks of the period (default: 5)')
     au.add_argument('--minutes', type=int, help='period between two passes, in minutes (15 to 1440; default: the saved period)')
@@ -679,7 +708,7 @@ def main(argv=None):
     au.add_argument('--install', action='store_true', help='install and start a systemd user unit, so the autopilot survives a reboot without `serve`')
     au.add_argument('--uninstall', action='store_true', help='remove that unit')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profile/--slot is given)')
-    rv.add_argument('--weights', help='weights file (default: .roster/roster-weights.json in the Hermes root)')
+    rv.add_argument('--weights', help='weights file (default: <data>/roster-weights.json)')
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
     rv.add_argument('--profile', action='append', help='profile to revert (repeatable)')
     rv.add_argument('--slot', action='append', help='auxiliary slot to revert (repeatable)')
@@ -690,12 +719,25 @@ def main(argv=None):
     rm.add_argument('--profile', action='append')
     rm.add_argument('--all', action='store_true')
     rm.add_argument('--hermes-home')
+    rm.add_argument('--backup-keep', type=int, metavar='N', help='backups kept per config file (0 = unlimited; default: 10 or ROSTER_BACKUP_KEEP)')
+    rm.add_argument('--backup-max-age', type=float, metavar='DAYS', help='delete backups older than DAYS days (0 = no age limit; default: 0 or ROSTER_BACKUP_MAX_AGE)')
+    br = sub.add_parser('backups', help='list the config.yaml backups (in the data folder)')
+    br.add_argument('--profile')
+    br.add_argument('--hermes-home')
+    rs = sub.add_parser('restore', help='restore a config.yaml from a backup')
+    rs.add_argument('profile', nargs='?', default='default')
+    rs.add_argument('--backup', required=True, help='index from `roster backups`, a backup filename, or a full path')
+    rs.add_argument('--hermes-home')
+    rs.add_argument('--backup-keep', type=int, metavar='N', help='backups kept per config file (0 = unlimited; default: 10 or ROSTER_BACKUP_KEEP)')
+    rs.add_argument('--backup-max-age', type=float, metavar='DAYS', help='delete backups older than DAYS days (0 = no age limit; default: 0 or ROSTER_BACKUP_MAX_AGE)')
+    rs.add_argument('--dry-run', action='store_true', help='print what would be restored without writing')
     pr = sub.add_parser('profiles'); pr.add_argument('--hermes-home'); pr.add_argument('--out', help='write this JSON file (to import into the page)')
     a = ap.parse_args(argv)
+    store.ensure_layout(hermes_root=hermes.hermes_root(getattr(a, 'hermes_home', None)))
     store.load_env(store.env_file())
     if a.cmd == 'update': a.profile = a.profile or ['default']
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'autopilot': cmd_autopilot, 'revert': cmd_revert}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'serve': cmd_serve, 'stop': cmd_stop, 'autopilot': cmd_autopilot, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

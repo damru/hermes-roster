@@ -14,7 +14,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 2. **Let the user weight the axes** (reasoning, preference, coding, agents & tools, vision, long context, domains) and slide quality against price with a single *Economy* weight. A weight change is visible immediately, and the same weights and data always produce the same selection.
 3. **Let an alias be a rule, not a level**: a quality floor, optional own weights, a quality cap and price bounds. The default set is a ladder of bands; an alias with floor 0 ranks the whole catalog.
 4. **Show the price the user pays** — input and output, per million tokens — not only the blended cost the formula uses.
-5. **Write into Hermes safely**: a preview listing every changed setting, a timestamped backup of each `config.yaml`, only the settings that differ, a read-back verification, and nothing written when the selection did not change.
+5. **Write into Hermes safely**: a preview listing every changed setting, a timestamped backup of each `config.yaml` under `<data>/backups/` with a configurable retention, only the settings that differ, a read-back verification, and nothing written when the selection did not change.
 6. **Be operable from two front ends over one engine**: a command line for scripting and a local page for exploring; both read and write the same files, and neither computes anything the other cannot.
 7. **Keep the data fresh without a scheduler of its own**: a daemon rebuilds the data and rewrites the plan at a period the user sets, and the quality scores refresh on their own slower clock. No cron entry, no systemd timer, no agent-scheduled task.
 8. **Work offline after the data is fetched**, except for the downloads themselves.

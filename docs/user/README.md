@@ -28,7 +28,7 @@ uv run roster serve --port 8766 --hermes-home /tmp/roster-demo/hermes --weights 
 python3 tests/screenshots.py --url http://127.0.0.1:8766/ --width 1600 --height 1050
 
 # the onboarding banner: a second server whose .env holds no key
-ROSTER_ENV=/tmp/roster-demo/empty.env uv run roster serve --port 8767 --hermes-home /tmp/roster-demo/hermes --weights /tmp/roster-demo/roster-weights.json
+XDG_DATA_HOME=/tmp/roster-demo/empty uv run roster serve --port 8767 --hermes-home /tmp/roster-demo/hermes --weights /tmp/roster-demo/roster-weights.json
 python3 tests/screenshots.py --url http://127.0.0.1:8767/ --only onboarding
 ```
 
