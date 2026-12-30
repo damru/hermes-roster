@@ -127,6 +127,9 @@ ap = autopilot.pass_once(sp, tmp/'w6.json', lambda names: pulled.append(list(nam
 assert pulled and wrote == [(['default'], False)] and ap['last_result'].startswith(time.strftime('%Y-%m-%d')), (pulled, wrote, ap['last_result'])
 ap2 = autopilot.pass_once(sp, tmp/'w6.json', lambda names: None, sel, lambda res, profs: wrote.append((profs, False)))
 assert len(wrote) == 1 and 'unchanged' in ap2['last_result'], (wrote, ap2['last_result'])
+staffed = lambda key: lambda cfg, names: {'aliases': [], 'profiles': {}, 'auxiliary': {}, 'staff': {key: {'id': 'm'}}}
+for key in ('delegation', 'cron'): autopilot.pass_once(sp, tmp/'w6.json', lambda names: None, staffed(key), lambda res, profs: wrote.append(key))
+assert wrote[1:] == ['delegation', 'cron'], 'a change of the staff keys alone must be written'
 assert autopilot.tick(sp, tmp/'w6.json', lambda n: None, sel, lambda r, p: None) is None, 'a tick before the period must not run'
 assert autopilot.read(sp)['next_run'] > time.time()
 # the scores refresh rides on its own interval, not on every pass

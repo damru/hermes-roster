@@ -79,7 +79,7 @@ def pass_once(path, weights_path, refresh, select, apply, log=print, refresh_sco
         age = scores_age()
         if age is not None: out.append(f'scores file {age} day(s) old')
         res = select(cfg, names)
-        key = json.dumps([res['aliases'], res['profiles'], res['auxiliary']], sort_keys=True)
+        key = json.dumps([res['aliases'], res['profiles'], res['auxiliary'], res['staff']], sort_keys=True)
         if key == st.get('last_selection'):
             out.append('selection unchanged: nothing written')
         else:
