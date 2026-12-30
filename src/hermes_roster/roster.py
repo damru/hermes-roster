@@ -22,6 +22,7 @@ from . import hermes
 from . import llmstats
 from . import autopilot
 from . import store
+from .providers import new_refresh
 from .engine import Engine, check_staff_key
 
 
@@ -393,6 +394,7 @@ def web_refresh(a, names):
     if not scores.is_file(): raise RuntimeError(f'scores file not found: {scores} (LLM Stats scores, see docs/user/cli.md)')
     ns = argparse.Namespace(scores=str(scores), catalog_file=None, out=None)
     buf = io.StringIO()
+    new_refresh()
     with contextlib.redirect_stdout(buf):
         for k in names:
             try: refresh_provider(ns, k)
@@ -560,6 +562,7 @@ def cmd_refresh(a):
     if not Path(a.scores).is_file():
         print(f'scores file not found: {a.scores} (run refresh-scores, or give the file with --scores; see docs/user/cli.md)', file=sys.stderr); return 3
     failed = []
+    new_refresh()
     for provider in (wanted or hermes_providers(a) or list(catalog.PROVIDERS)):
         try: refresh_provider(a, provider)
         except Exception as e: failed.append(provider); print(f'{provider}: refresh failed: {e}', file=sys.stderr)

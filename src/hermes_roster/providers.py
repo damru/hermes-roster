@@ -70,6 +70,11 @@ class OpenRouter(OpenAIStyle):
 _dump = {}
 
 
+def new_refresh():
+    """Forgets the shared models.dev download: called at the start of each refresh, so a long-running process never rebuilds from an old catalog."""
+    _dump.clear()
+
+
 class ModelsDev(Provider):
     """A provider read from the models.dev catalog (https://models.dev/api.json, no key): list prices in $ per million tokens, native model ids.
     `source_id` is the provider key in that file; `publisher` the lab of its models when `canonical_model_id` does not name it (None: the provider itself)."""
@@ -79,7 +84,7 @@ class ModelsDev(Provider):
     source = 'models.dev community catalog: list prices in $ per million tokens, native model ids.'
 
     def fetch(self, key=None, timeout=60):
-        """The provider's entry of models.dev; the 7 MB file is downloaded once per process and shared by every provider reading it."""
+        """The provider's entry of models.dev; the 7 MB file is downloaded once per refresh (see `new_refresh`) and shared by every provider reading it."""
         if self.url not in _dump: _dump[self.url] = super().fetch(key, timeout)
         return _dump[self.url][self.source_id]
 

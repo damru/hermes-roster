@@ -265,6 +265,12 @@ ents = {e['id']: e for e in providers.PROVIDERS['anthropic'].entries(raw_md)}
 assert {k: v['skip'] for k, v in ents.items()} == {'m-1': None, 'm-2': 'deprecated', 'm-3-free': None, 'm-4': 'unpriced', 'm-5': 'not a text model'}, ents
 assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-free']['name'] == first and ents['m-1']['prov'] == 'anthropic' and ents['m-1']['vision']
 assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
+downloads, real_http = [], providers.http_json
+providers.http_json = lambda url, key=None, timeout=60: downloads.append(url) or {'google': {'v': len(downloads)}, 'mistral': {'v': len(downloads)}}
+real_provider, h.refresh_provider = h.refresh_provider, lambda ns, k: print(providers.PROVIDERS[k].fetch()['v'])
+try: assert [h.web_refresh(argparse.Namespace(scores=SCORES), ['google', 'mistral']).split() for _ in range(2)] == [['1', '1'], ['2', '2']], downloads
+finally: providers.http_json, h.refresh_provider = real_http, real_provider
+providers.new_refresh()
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
 fetched, old_data_dir, old_fetch = [], store.data_dir, catalog.fetch
