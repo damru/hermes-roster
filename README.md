@@ -13,20 +13,20 @@ Hermes lets you name models (`model_aliases`) and give each background task its 
 - **Real prices on screen**: input and output per million tokens, never a blended figure.
 - **Staff keys, elected positions**: a mother key (up to 5 dot-separated segments) written at the root of `config.yaml` as `<key>.model` and `.provider`, the model elected for its weights like an auxiliary slot (the `default` preset by default); the key `model` sets `model.default`, the default model of every new session; the key `cron` sets `cron.model` and `cron.model_provider`, the model of the scheduled jobs.
 - **Writes into Hermes safely**: a preview setting by setting, a backup of each `config.yaml`, only the differences written.
-- **Keeps itself current**: a background pass recomputes the plan and updates Hermes at the period you pick. No cron entry.
-- **Two front ends, one engine**: a local page to explore, a command line to script.
+- **Keeps itself current**: the Hermes gateway recomputes the plan and updates the config at the period you pick. No cron entry.
+- **Inside Hermes, two front ends, one engine**: a Roster tab in the Webapp and the Desktop app to explore, `hermes roster` to script.
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/), the `hermes` CLI, and a free [LLM Stats](https://llm-stats.com/developer) API key — the scores are never shipped, so this part is yours to fetch.
+Roster is a [Hermes Agent](https://hermesagent.com) plugin. You need a Hermes with the plugin SDK (checked with 1.1.2) and a free [LLM Stats](https://llm-stats.com/developer) API key — the scores are never shipped, so this part is yours to fetch.
 
 ```bash
-git clone https://github.com/damru/hermes-roster && cd hermes-roster
-uv sync
-uv run roster serve
+hermes plugins install damru/hermes-roster --enable
+hermes gateway restart
+hermes webapp
 ```
 
-Open <http://127.0.0.1:8765>. A fresh install greets you with the one field that matters: paste the key, and the page takes care of the rest.
+In **Hermes Market → Installed**, turn **Roster** on, then open **Roster** in the sidebar. A fresh install greets you with the one field that matters: paste the key, and the page takes care of the rest. Coming from the standalone version? [Stop its autopilot first](docs/user/cli.md#coming-from-the-standalone-version).
 
 ![The page: every alias with its elected model, the chart of the catalog, the weights panel](docs/user/img/dashboard.png)
 
@@ -41,11 +41,11 @@ Then:
 Prefer a terminal? The same steps, in commands:
 
 ```bash
-uv run roster refresh-scores                 # fetch the scores (needs LLMSTATS_API_KEY)
-uv run roster refresh                        # rebuild the model data
-uv run roster select --format hermes         # the plan it would write
-uv run roster update --apply --dry-run       # the changes, setting by setting
-uv run roster update --apply                 # write them, backups first
+hermes roster refresh-scores                 # fetch the scores (needs LLMSTATS_API_KEY)
+hermes roster refresh                        # rebuild the model data
+hermes roster select --format hermes         # the plan it would write
+hermes roster update --apply --dry-run       # the changes, setting by setting
+hermes roster update --apply                 # write them, backups first
 ```
 
 ## Documentation

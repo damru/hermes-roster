@@ -3,7 +3,7 @@ import argparse, os, importlib.util, io, json, re, sys, tempfile, contextlib
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'src'))
-from hermes_roster import roster as h, hermes as H, store
+from hermes_roster import app, autopilot, roster as h, hermes as H, store
 import support
 support.use_fixture_data()
 SCORES = str(support.FIXTURES/'llmstats.txt')
@@ -61,9 +61,9 @@ assert [p['description'] for p in found] == ['Default agent.', 'Dev and infra', 
 code, out = run(['profiles', '--out', str(tmp/'p.json')] + Hh); assert code == 0 and json.loads((tmp/'p.json').read_text(encoding='utf-8'))['hermes_profiles'][1]['name'] == 'ada', out
 calls.clear(); code, out = run(['update', '--live-file', live] + Hh); assert code == 0 and not calls and Path(live).exists(), (code, out, calls)
 d = json.loads(Path(live).read_text(encoding='utf-8')); assert d['selection']['profiles']['ada']['free']['name'] and d['selection']['auxiliary']['mcp']
-calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'ada']); assert code == 0 and not calls and 'model_aliases.deep.model' in out and 'web_extract' not in out, out
+calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profiles', 'ada']); assert code == 0 and not calls and 'model_aliases.deep.model' in out and 'web_extract' not in out, out
 H.yaml_rt = no_ruamel
-calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada']); assert code == 0, out
+calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'ada']); assert code == 0, out
 import hermes_roster.engine as _engine
 sets = [c for c in calls if 'set' in c]; assert calls[0][-1] == 'path' and '-p' in calls[0] and len(sets) == 2*(len(_engine.DEFAULT_ALIASES)+1)+3*18, (len(sets), calls[:3])
 assert backups(), 'backup missing'
@@ -76,7 +76,7 @@ calls.clear(); H.apply_to_hermes('X.exe', steps, paths, fake, None, lambda d, t:
 assert sorted(ticks) == [(i, 8) for i in range(1, 9)], ticks
 order = [c[-2] for c in calls if 'set' in c and '-p' not in c]; assert order == ['a.%d' % i for i in range(4)], order
 def failing(cmd, **kw): return R(str(cfgp)) if cmd[-1] == 'path' else R('', 1)
-code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=failing); assert code == 5, out
+code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'ada'], runner=failing); assert code == 5, out
 H.yaml_rt = real_yaml_rt
 # backups: data folder, per-profile mirror, retention keep/age, policy env, migration from .roster
 (root_cfg := tmp/'cfg'/'config.yaml').parent.mkdir(parents=True)
@@ -148,16 +148,16 @@ if HAVE_RUAMEL:
     import ruamel.yaml
     cfgp.write_text(CFG0)
     for b in backups(): b.unlink()
-    calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0, out
+    calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'default', '--hermes-home', str(tmp)]); assert code == 0, out
     assert not calls, calls
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))
     assert doc['model'] == {'default': 'x'} and doc['model_aliases']['deep']['model'] and isinstance(doc['auxiliary']['vision']['fallback_chain'], list), doc
     assert len(backups()) == 1 and '0 change(s)' not in out
     for b in backups(): b.unlink()
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '0 change(s)' in out and not backups(), out
+    code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '0 change(s)' in out and not backups(), out
     doc['model_aliases']['deep']['model'] = 'tampered'
     with cfgp.open('w', encoding='utf-8') as f: H.yaml_rt().dump(doc, f)
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '1 change(s)' in out and 'tampered ->' in out, out
+    code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'default', '--hermes-home', str(tmp)]); assert code == 0 and '1 change(s)' in out and 'tampered ->' in out, out
     why = H.apply_direct(cfgp, [('default', 'model.default.deeper', 'v')]); assert why and 'non-mapping' in why, why
     dp = tmp/'cd.yaml'; dp.write_text('x: 1\n'); ticks = []
     H.apply_to_hermes('X.exe', steps[:4], {'default': dp}, fake, None, lambda d, t: ticks.append((d, t)))
@@ -197,10 +197,10 @@ if HAVE_RUAMEL:
     (rmroot3/'config.yaml').write_text('cron:\n  script_timeout: 600\n')
     assert H.remove_entries(rmroot3, 'staff', 'cron', ['default'])[0] == 0, 'no cron model pair, nothing removed'
     assert h.main(['remove', 'staff', 'cron', '--hermes-home', str(rmroot3)]) == 1
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note']); assert code == 0, out
+    code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note']); assert code == 0, out
     doc = ruamel.yaml.YAML(typ='safe').load(cfgp.read_text(encoding='utf-8'))
     assert all(set(doc[k]) == {'model', 'provider'} and isinstance(doc[k]['model'], str) and doc[k]['model'] for k in ('delegation', 'note')), {k: doc.get(k) for k in ('delegation', 'note')}
-    code, out = run(['update', '--live-file', live, '--apply', '--profile', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note'])
+    code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'default', '--hermes-home', str(tmp), '--set', 'delegation', '--set', 'note'])
     assert code == 0 and 'delegation.model: ' in out and '(unchanged)' in out, out
     cfgp.write_text(CFG0)
 else: print('skipped: direct write tests (pip install ruamel.yaml)')
@@ -228,7 +228,7 @@ _, res = h.load(argparse.Namespace(weights=None, data=None, delta=None, provider
 store.default_weights().unlink(missing_ok=True)
 
 calls.clear(); code, out = run(['update', '--live-file', live, '--apply'], exe=None); assert code == 3 and not calls
-code, out = run(['update', '--live-file', live, '--apply', '--profile', 'ada'], runner=lambda cmd, **kw: R('', 1)); assert code == 4, out
+code, out = run(['update', '--live-file', live, '--apply', '--profiles', 'ada'], runner=lambda cmd, **kw: R('', 1)); assert code == 4, out
 assert H.same('a', 'a') and not H.same('a', 'b') and not H.same(None, 'a') and H.same([{'p': 'x'}], '[{"p": "x"}]') and not H.same([{'p': 'x'}], '[{"p": "y"}]') and not H.same([1], 'not json')
 assert H.plan({'profiles': {'default': {}}, 'aliases': [], 'auxiliary': {}}, ['default']) == []
 pr = H.hermes_provider
@@ -262,8 +262,8 @@ del providers.PROVIDERS['flat']
 (tmp/'hh'/'profiles'/'ada').mkdir(parents=True); (tmp/'hh'/'config.yaml').write_text("model:\n  provider: nous\nauxiliary:\n  vision:\n    provider: auto\n    model: x\nmodel_aliases:\n  deep:\n    provider: anthropic\n")
 (tmp/'hh'/'profiles'/'ada'/'config.yaml').write_text("fallback_providers:\n  - provider: openrouter\n  - provider: custom\n")
 assert H.configured_providers(tmp/'hh') == ['nous', 'anthropic', 'openrouter'], H.configured_providers(tmp/'hh')
-assert h.hermes_providers(argparse.Namespace(hermes_home=str(tmp/'hh'))) == ['nous', 'openrouter', 'anthropic']
-assert h.hermes_providers(argparse.Namespace(hermes_home=None)) == []
+assert app.hermes_providers(str(tmp/'hh')) == ['nous', 'openrouter', 'anthropic']
+assert app.hermes_providers() == []
 md = lambda name, cost, **k: dict(name=name, cost=cost, tool_call=True, modalities={'input': ['text', 'image'], 'output': ['text']}, limit={'context': 5000}, **k)
 raw_md = {'models': {'m-1': md(first + ' (latest)', {'input': 3, 'output': 15}), 'm-2': md(first, {'input': 1, 'output': 2}, status='deprecated'),
                     'm-3-free': md(first + ' Free', {'input': 0, 'output': 0}), 'm-4': md(first, {'input': 0, 'output': 0}), 'm-5': md(first, {'input': 1, 'output': 2}, type='speech')}}
@@ -273,9 +273,10 @@ assert ents['m-1']['name'] == first and ents['m-3-free']['free'] and ents['m-3-f
 assert providers.PROVIDERS['opencode'].entries({'models': {'x': md(first, {'input': 1, 'output': 1}, canonical_model_id='deepseek/x')}})[0]['prov'] == 'deepseek'
 downloads, real_http = [], providers.http_json
 providers.http_json = lambda url, key=None, timeout=60: downloads.append(url) or {'google': {'v': len(downloads)}, 'mistral': {'v': len(downloads)}}
-real_provider, h.refresh_provider = h.refresh_provider, lambda ns, k: print(providers.PROVIDERS[k].fetch()['v'])
-try: assert [h.web_refresh(argparse.Namespace(scores=SCORES), ['google', 'mistral']).split() for _ in range(2)] == [['1', '1'], ['2', '2']], downloads
-finally: providers.http_json, h.refresh_provider = real_http, real_provider
+real_provider, app.refresh_provider = app.refresh_provider, lambda k, scores: str(providers.PROVIDERS[k].fetch()['v'])
+real_scores, app.scores_path = app.scores_path, lambda: Path(SCORES)
+try: assert [app.refresh(['google', 'mistral']).split() for _ in range(2)] == [['1', '1'], ['2', '2']], downloads
+finally: providers.http_json, app.refresh_provider = real_http, real_provider
 providers.new_refresh()
 real = {k: json.loads((support.FIXTURES/f'{k}.json').read_text(encoding='utf-8')) for k in support.PROVIDERS}
 sandbox = Path(tempfile.mkdtemp())
@@ -289,80 +290,37 @@ try:
     assert h.main(['refresh', '--scores', scores]) == 0 and sorted(fetched) == sorted(h.catalog.PROVIDERS), fetched
     fetched.clear(); assert h.main(['refresh', '--scores', scores, '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['nous', 'openrouter', 'anthropic'], fetched
     fetched.clear(); assert h.main(['refresh', '--scores', scores, '--providers', 'google,mistral', '--hermes-home', str(tmp/'hh')]) == 0 and fetched == ['google', 'mistral'], fetched
-    assert 'data-google.json' in h.web_refresh(argparse.Namespace(scores=scores), ['google']) and (sandbox/'data-google.json').is_file()
-    try: h.web_refresh(argparse.Namespace(scores=str(sandbox/'missing.txt')), ['google']); raise SystemExit('missing scores accepted')
+    assert 'data-google.json' in app.refresh(['google']) and (sandbox/'data-google.json').is_file()
+    app.scores_path = lambda: sandbox/'missing.txt'
+    try: app.refresh(['google']); raise SystemExit('missing scores accepted')
     except RuntimeError: pass
     assert (sandbox/'data-nous.json').stat().st_size > 0 and json.loads((sandbox/'data-openrouter.json').read_text(encoding='utf-8'))['provider'] == 'openrouter'
     assert re.fullmatch(r'\d{4}-\d\d-\d\d', json.loads((sandbox/'data-nous.json').read_text(encoding='utf-8'))['fetched_at'])
 finally:
     store.data_dir = old_data_dir
     catalog.fetch = old_fetch
+    app.scores_path = real_scores
 print('ok refresh all')
-
-old_data_dir = store.data_dir
-store.data_dir = lambda: tmp
-class _PF:  # the pid/log files now live in the data folder
-    pass
-hpf = tmp/'serve.json'
-class P:
-    pid = 4242
-    def poll(s): return None
-    def terminate(s): pass
-spawned, killed = [], []
-args = argparse.Namespace(port=9911, weights=None, hermes_home=None, lan=False, host='127.0.0.1')
-assert h.start_background(args, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and spawned[0][-3:] == ['serve', '--port', '9911'] and json.loads(hpf.read_text()) == {'pid': 4242, 'port': 9911}
-assert h.start_background(args, popen=lambda *a, **k: 1/0, up=lambda port: True) == 0 and len(spawned) == 1
-lan = argparse.Namespace(port=9913, weights=None, hermes_home=None, lan=True, host='10.0.0.2')
-hpf.unlink(); assert h.start_background(lan, popen=lambda cmd, **kw: spawned.append(cmd) or P(), up=lambda port: True) == 0 and '--lan' in spawned[-1] and spawned[-1][spawned[-1].index('--host')+1] == '10.0.0.2'
-class Dead(P):
-    def poll(s): return 1
-hpf.unlink()
-assert h.start_background(argparse.Namespace(port=9912, weights=None, hermes_home=None, lan=False, host='127.0.0.1'), popen=lambda cmd, **kw: Dead(), up=lambda port: False, wait=.3) == 1 and not hpf.exists()
-hpf.write_text(json.dumps({'pid': 4242, 'port': 9911}))
-assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: False) == 0 and not killed and not hpf.exists()
-hpf.write_text(json.dumps({'pid': 4242, 'port': 9911}))
-assert h.cmd_stop(None, kill=lambda pid, sig: killed.append(pid), up=lambda port: True) == 0 and killed == [4242] and not hpf.exists()
-assert h.cmd_stop(None) == 0
-store.data_dir = old_data_dir
-print('ok background')
 
 seen = {}
 real_run, H.subprocess.run = H.subprocess.run, lambda cmd, **kw: seen.update(kw) or R()
 try: H.run_quiet(['x'], capture_output=True)
 finally: H.subprocess.run = real_run
-assert ('creationflags' in seen) == (h.os.name == 'nt') and seen.get('capture_output'), seen
+assert ('creationflags' in seen) == (os.name == 'nt') and seen.get('capture_output'), seen
 print('ok quiet run')
 
-# autopilot: headless, its state lives next to the weights, --status and --stop work without `serve`
-apw = tmp/'ap-weights.json'; apw.write_text(json.dumps({'version': 2, 'delta': 3.5, 'aliases': {'small': {'floor': 25}}}), encoding='utf-8')
-def apstatus(*args):
+# autopilot: the command only edits the settings that the gateway reads
+real_weights, store.default_weights = store.default_weights, lambda: tmp/'ap-weights.json'
+def ap(*args):
     buf = io.StringIO()
-    with contextlib.redirect_stdout(buf): rc = h.main(['autopilot', *args, '--weights', str(apw)])
-    return rc, buf.getvalue()
-(tmp/'autopilot.json').write_text(json.dumps({'enabled': False, 'minutes': 60, 'profiles': ['default']}), encoding='utf-8')
-rc, out = apstatus('--status')
-assert rc == 0 and 'autopilot: off' in out and 'daemon not running' in out, out
-apst = json.loads((tmp/'autopilot.json').read_text(encoding='utf-8'))
-apst.update({'enabled': True, 'minutes': 30, 'profiles': ['default']}); (tmp/'autopilot.json').write_text(json.dumps(apst), encoding='utf-8')
-rc, out = apstatus('--status')
-assert rc == 0 and 'autopilot: on' in out and 'every 30 min' in out and 'next pass:' in out, out
-rc, out = apstatus('--stop')
-assert rc == 0 and 'no autopilot daemon' in out, out
-real_install, h.install_unit = h.install_unit, lambda a: 0
-try: rc, out = apstatus('--install', '--minutes', '45', '--profiles', 'ada', '--scores-every', '12')
-finally: h.install_unit = real_install
-apst = json.loads((tmp/'autopilot.json').read_text(encoding='utf-8'))
-assert rc == 0 and (apst['minutes'], apst['profiles'], apst['scores_every']) == (45, ['ada'], 43200), apst
-spawned = []
-real_alive, h.autopilot.alive = h.autopilot.alive, lambda pid: pid == 4242
-try:
-    with contextlib.redirect_stdout(io.StringIO()): assert h.start_autopilot(argparse.Namespace(weights=str(apw), hermes_home=None, every=30), popen=lambda cmd, **kw: spawned.append(cmd) or P()) == 0
-finally: h.autopilot.alive = real_alive
-assert spawned[0][-2:] == ['--every', '30'], spawned
-real_start, h.start_autopilot = h.start_autopilot, lambda a, quiet=False: 1
-try: ok, msg = h.autopilot_daemon('start', argparse.Namespace(weights=str(apw), hermes_home=None))
-finally: h.start_autopilot = real_start
-assert not ok and 'autopilot.log' in msg, msg
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): rc = h.main(['autopilot', *args])
+    return rc, buf.getvalue(), autopilot.read(tmp/'autopilot.json')
+rc, out, st = ap('--status'); assert rc == 0 and 'autopilot: off' in out and 'no gateway runs it' in out and not (tmp/'autopilot.json').exists(), out
+rc, out, st = ap('--minutes', '45', '--profiles', 'ada,default', '--scores-every', '12')
+assert rc == 0 and 'autopilot: on, every 45 min' in out and 'due now' in out and (st['enabled'], st['minutes'], st['profiles'], st['scores_every']) == (True, 45, ['ada', 'default'], 43200), (out, st)
+assert ap('--minutes', '5')[0] == 1 and ap('--scores-every', '200')[0] == 1 and ap('--status')[2]['minutes'] == 45
+rc, out, st = ap('--stop'); assert rc == 0 and 'autopilot: off' in out and not st['enabled'] and st['minutes'] == 45, out
+store.default_weights = real_weights
 print('ok autopilot')
 # --axis: one weight for a run, no file, the rest of the profile untouched
 assert h.axis_overrides(['coding=0.5']) == {2: 0.5}
@@ -397,16 +355,16 @@ buf = io.StringIO()
 with contextlib.redirect_stdout(buf): rc = h.main(['select', '--weights', str(wax), '--format', 'hermes', '--set', 'delegation', '--set', 'team.x'])
 frag = buf.getvalue()
 assert rc == 0 and 'delegation:' in frag and '  model: ' in frag and '  provider: ' in frag and 'team:' in frag and '  x:' in frag, frag
-calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profile', 'default', '--set', 'delegation'] + Hh)
+calls.clear(); code, out = run(['update', '--live-file', live, '--apply', '--dry-run', '--profiles', 'default', '--set', 'delegation'] + Hh)
 assert code == 0 and 'delegation.model: (missing) -> ' in out, out
 print('ok set')
 
 wf = tmp/'revert-weights.json'; snap = tmp/'revert-weights.saved.json'
 wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))
 rv = lambda *x: h.main(['revert', '--weights', str(wf), *x])
-assert rv('--profile', 'ada') == 3 and rv() == 3
+assert rv('--profiles', 'ada') == 3 and rv() == 3
 snap.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}}, 'aux': {}}))
-assert rv('--profile', 'ada', '--profile', 'bob', '--slot', 'vision') == 0
+assert rv('--profiles', 'ada,bob', '--slot', 'vision') == 0
 cur = json.loads(wf.read_text())
 assert cur['profiles'] == {'ada': {'weights': [0, 0, 1, 0, 0, 0, 0, 0]}} and cur['aux'] == {}, cur
 wf.write_text(json.dumps({'version': 2, 'profiles': {'ada': {'weights': [1, 0, 0, 0, 0, 0, 0, 0]}, 'bob': {'weights': [0, 1, 0, 0, 0, 0, 0, 0]}}, 'aux': {'vision': {'weights': [0, 0, 0, 0, 1, 0, 0, 0], 'sat': 40}}}))

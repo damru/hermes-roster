@@ -15,14 +15,14 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 3. **Let an alias be a rule, not a level**: a quality floor, optional own weights, a quality cap and price bounds. The default set is a ladder of bands; an alias with floor 0 ranks the whole catalog.
 4. **Show the price the user pays** — input and output, per million tokens — not only the blended cost the formula uses.
 5. **Write into Hermes safely**: a preview listing every changed setting, a timestamped backup of each `config.yaml` under `<data>/backups/` with a configurable retention, only the settings that differ, a read-back verification, and nothing written when the selection did not change.
-6. **Be operable from two front ends over one engine**: a command line for scripting and a local page for exploring; both read and write the same files, and neither computes anything the other cannot.
-7. **Keep the data fresh without a scheduler of its own**: a daemon rebuilds the data and rewrites the plan at a period the user sets, and the quality scores refresh on their own slower clock. No cron entry, no systemd timer, no agent-scheduled task.
+6. **Be operable from two front ends over one engine**: the `hermes roster` command for scripting and a tab of the Hermes Webapp and Desktop app for exploring; both read and write the same files, and neither computes anything the other cannot.
+7. **Keep the data fresh without a scheduler of its own**: the Hermes gateway rebuilds the data and rewrites the plan at a period the user sets, and the quality scores refresh on their own slower clock. No cron entry, no systemd timer, no agent-scheduled task.
 8. **Work offline after the data is fetched**, except for the downloads themselves.
 9. **Carry staff keys as elected positions**: a key the user wants Hermes to hold (up to 5 dot-separated segments) is a mother key written at the root of `config.yaml` — Hermes receives `<key>.model` and `.provider`, the model elected for that key's weights like an auxiliary slot (`model` and `cron` have their own target keys, see [cli.md](../user/cli.md#update)).
 
 ## What it refuses to do
 
-- **Distribute the scores.** The LLM Stats Community plan forbids redistribution: no scores file ships in the repository, the package or an artifact. The user brings a key, or a file in the same format.
+- **Distribute the scores.** The LLM Stats Community plan forbids redistribution: no scores file ships in the repository or an artifact. The user brings a key, or a file in the same format.
 - **Write to Hermes without a paper trail.** No silent edit, no write without a backup, no destructive default.
 - **Decide from anything but the scores and the prices.** No favourites, no hand-picked exceptions per model, no "latest wins".
 - **Refuse a model on quality.** A cap or a weight changes the trade-off; only an explicit cost bound removes a candidate.
@@ -30,7 +30,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 
 ## Non-goals
 
-- A hosted service or a multi-user server: the local API is unauthenticated by design, and the bind is the only exposure control.
+- A service of its own: no port, no process, no authentication. Hermes hosts the tab, the commands and the autopilot, and its sign-in protects them.
 - A general model router at request time: the output is configuration, not a proxy.
 - Judging models on the user's own tasks: no harness, no evaluation runs.
 - Managing anything else in `config.yaml` than `model_aliases`, `auxiliary` and the elected staff keys.
@@ -38,7 +38,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 
 ## Constraints
 
-- Python 3.10 or more, one dependency (`ruamel.yaml`) for the fast, line-preserving write into `config.yaml`; without it the tool still works and falls back to one `hermes config set` per setting.
+- The Hermes plugin SDK and no Python package to install: `ruamel.yaml`, for the fast, line-preserving write into `config.yaml`, comes with Hermes; without it the tool still works and falls back to one `hermes config set` per setting.
 - The page is a single HTML file, no build step, no framework; its only external asset is the Google Fonts stylesheet, with local fallbacks.
 - The upstream score provider may change its API and caps the call rate; the data pipeline has to stay within a daily quota and resume across days.
 - The interface rules are in [design.md](design.md); the module boundaries in [architecture.md](architecture.md).

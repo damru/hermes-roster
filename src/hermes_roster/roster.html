@@ -498,8 +498,8 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
         <p><b>Getting a token.</b></p>
         <ol>
           <li>Create a free account on <a href="https://llm-stats.com/developer" target="_blank" rel="noopener">llm-stats.com/developer</a> and copy its API key.</li>
-          <li>Paste it in the field at the top of this page — it is written to roster's <span class="mono">.env</span> file (at the root of a clone, in the data folder when installed), which is not versioned and stays readable by you alone. The same file can be edited by hand instead: <span class="mono">LLMSTATS_API_KEY=...</span>; a variable already set in the environment wins over it.</li>
-          <li>Run <span class="mono">uv run roster refresh-scores</span>, or click <b>Refresh scores</b> at the bottom of this page. The command prints how many models it read, how many are left for a later run and the quota left today.</li>
+          <li>Paste it in the field at the top of this page — it is written to roster's <span class="mono">.env</span> file (in its data folder), which stays readable by you alone. The same file can be edited by hand instead: <span class="mono">LLMSTATS_API_KEY=...</span>; a variable already set in the environment wins over it.</li>
+          <li>Run <span class="mono">hermes roster refresh-scores</span>, or click <b>Refresh scores</b> at the bottom of this page. The command prints how many models it read and how many are left for a later run.</li>
           <li>Repeat the next day until the log reports no model left. The autopilot then keeps the file up to date on its own (every 24 hours by default).</li>
         </ol>
         <p class="muted">Attribution required by the plan is in the footer of this page. The file stays on this machine.</p>
@@ -618,7 +618,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     </div>
   </dialog>
   <dialog id="apdlg" class="lite" aria-labelledby="apdlgt">
-    <div class="ahd"><h2 id="apdlgt">Autopilot <span class="help" tabindex="0" data-tip="At every pass the model data is refreshed, the best model is recomputed for every profile and every auxiliary slot, and Hermes is updated: only what changed, only for the ticked profiles. It keeps running when the page is closed; the next pass comes one period after the switch is turned on.">?</span></h2><div class="ahr"><label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
+    <div class="ahd"><h2 id="apdlgt">Autopilot <span class="help" tabindex="0" data-tip="At every pass the model data is refreshed, the best model is recomputed for every profile and every auxiliary slot, and Hermes is updated: only what changed, only for the ticked profiles. It keeps running when the page is closed, as long as the Hermes gateway runs. A first pass runs as soon as the switch is applied, the next one a period later.">?</span></h2><div class="ahr"><label class="sw" title="Autopilot on or off"><input type="checkbox" id="apen" role="switch" aria-label="Autopilot enabled"><span class="tr" aria-hidden="true"></span></label><button class="btn x" id="apx" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
     <div class="abody">
       <label for="apmin">Every</label>
       <div class="f"><select id="appre" aria-label="Period presets"></select><span class="eq" aria-hidden="true">=</span><input id="apmin" type="number" min="15" max="1440" step="15" aria-label="Period in minutes"><span class="dim">min</span><span class="help" tabindex="0" data-tip="At each period: rebuild the provider data from the local LLM Stats file, then write the saved plan to the profiles below. Nothing is written when the selection did not change. It never calls the LLM Stats API, which keeps its own schedule.">?</span></div>
@@ -657,9 +657,25 @@ const PROVN = new Proxy({}, {get: (_, k) => (PINFO[k] || {}).label || k});
 const provLabel = () => PROVS.map(k => (PROVN[k] || k) + (FREEONLY.includes(k) ? ' (free)' : '')).join(' + ');
 const provSrc = k => { const i = PINFO[k] || {}; return esc(i.source || '') + ' (<a href="' + esc(i.url || '#') + '" target="_blank" rel="noopener">' + esc(i.url || '') + '</a>)'; };
 const TIERS = ORDER;
-const api = async (method, path, body) => {
-  const r = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
-  const j = await r.json(); if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j;
+const calls = new Map();
+const tell = (type, data) => window.parent.postMessage({type, ...data}, '*');
+const ask = (type, data) => new Promise((ok, no) => { const id = String(Math.random()); calls.set(id, [ok, no]); tell(type, {id, ...data}); });
+window.addEventListener('message', e => {
+  const m = e.data || {}, c = m.type === 'roster:reply' && e.source === window.parent && calls.get(m.id); if(!c) return;
+  calls.delete(m.id);
+  if(m.status < 400) c[0](m.body); else c[1](new Error((m.body || {}).error || ('HTTP ' + m.status)));
+});
+document.addEventListener('click', e => { const a = e.target.closest('a[target="_blank"]'); if(a){ e.preventDefault(); tell('roster:open', {url: a.href}); } });
+const api = (method, path, body) => ask('roster:call', {method, path, body});
+const apiJob = async (path, body, progress = () => {}) => {
+  const id = (await api('POST', path, body)).job;
+  for(;;){
+    await new Promise(ok => setTimeout(ok, 700));
+    const job = await api('GET', '/api/job/' + id);
+    if(job.status === 'failed') throw new Error(job.error);
+    if(job.status === 'done') return job.result;
+    progress(job);
+  }
 };
 const lab = t => t[0].toUpperCase() + t.slice(1);
 const fbText = t => esc([...(t.twins || []).map(m => 'same model at ' + (PROVN[m.src] || m.src)), t.fb].filter(Boolean).join(' → '));
@@ -772,7 +788,7 @@ function renderProviders(){
       const v = e.target.value, on = e.target.checked;
       if(on && v !== '*' && (PINFO[v] || {}).ready === false){
         toast('Downloading ' + esc(PROVN[v]) + '…');
-        try{ PINFO = (await api('POST', '/api/refresh', {providers:[v]})).provider_info; }catch(err){ toast(esc(err.message), true); renderProviders(); return; }
+        try{ PINFO = (await apiJob('/api/refresh', {providers:[v]})).provider_info; }catch(err){ toast(esc(err.message), true); renderProviders(); return; }
       }
       const next = v === '*' ? (on ? all.filter(k => (PINFO[k] || {}).ready !== false) : PROVS.slice(0, 1)) : (on ? PROVS.concat(v) : PROVS.filter(k => k !== v));
       setProviders(next.length ? next : PROVS); renderAll();
@@ -1265,17 +1281,17 @@ async function importText(t){
     const n = await applyConfig(o); renderAll(); cfgMsg('Applied: '+n+' custom entity(ies), minimum gap '+SEPV+'.'); }
   catch(e){ cfgMsg('Refused: '+e.message, true); }
 }
-$('#wcopy').onclick = () => navigator.clipboard.writeText(cfgText()).then(() => cfgMsg('Copied.'), () => cfgMsg('Copy refused by the browser.', true));
+$('#wcopy').onclick = () => ask('roster:copy', {text: cfgText()}).then(() => cfgMsg('Copied.'), () => cfgMsg('Copy refused by the browser.', true));
 $('#mexp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cfgText()], {type:'application/json'})); a.download = 'roster-weights.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-const applyReq = dry => api('POST', '/api/apply', {config: SNAP.config, profiles: TGT, dry_run: dry});
+const applyDoc = dry => ({config: SNAP.config, profiles: TGT, dry_run: dry});
 $('#screfresh').onclick = async e => {
   const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Refreshing the LLM Stats scores (about 2 minutes)…');
-  try{ PINFO = (await api('POST', '/api/refresh-scores', {})).provider_info; toast('Scores refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
+  try{ PINFO = (await apiJob('/api/refresh-scores', {})).provider_info; toast('Scores refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
   b.disabled = false; t.textContent = label;
 };
 $('#catrefresh').onclick = async e => {
   const b = e.currentTarget, t = b.querySelector('.bt'), label = t.textContent; b.disabled = true; t.textContent = 'Refreshing…'; toast('Downloading the catalogs of the selected providers…');
-  try{ PINFO = (await api('POST', '/api/refresh', {providers: PROVS})).provider_info; if(SNAP) delete SNAP.models_key; toast('Catalog refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
+  try{ PINFO = (await apiJob('/api/refresh', {providers: PROVS})).provider_info; if(SNAP) delete SNAP.models_key; toast('Catalog refreshed.'); await renderAll(); }catch(err){ toast(esc(err.message), true); }
   b.disabled = false; t.textContent = label;
 };
 const toast = (html, bad) => {
@@ -1302,7 +1318,7 @@ function diffHtml(rows){
 const showPreview = async () => {
   const go = $('#appgo'), st = $('#dlgst'); go.disabled = true; st.style.color = ''; st.textContent = 'Computing changes…';
   try{
-    const r = await applyReq(true);
+    const r = await api('POST', '/api/apply', applyDoc(true));
     $('#appcmd').innerHTML = diffHtml(r.rows.filter(x => x.changed));
     st.textContent = r.changed ? r.changed + ' change(s) out of ' + r.rows.length + '. Each config.yaml is backed up before writing.' : 'Hermes already matches. Writing only marks these weights as saved.'; go.disabled = false;
   }catch(e){ $('#appcmd').innerHTML = ''; cfgMsg('Preview refused: ' + e.message, true); }
@@ -1316,14 +1332,7 @@ $('#appgo').onclick = async () => {
   const btn = $('#appgo');
   try{
     btn.disabled = true; cfgMsg('Writing to Hermes…');
-    const id = (await applyReq(false)).job; let job, r;
-    for(;;){
-      await new Promise(ok => setTimeout(ok, 700));
-      job = await api('GET', '/api/job/' + id);
-      if(job.status === 'running'){ cfgMsg('Writing to Hermes…' + (job.total ? ' ' + job.done + '/' + job.total : '')); continue; }
-      if(job.status === 'failed') throw new Error(job.error);
-      r = job.result; break;
-    }
+    const r = await apiJob('/api/apply', applyDoc(false), job => cfgMsg('Writing to Hermes…' + (job.total ? ' ' + job.done + '/' + job.total : '')));
     const done = r.files.filter(f => f.changes);
     cfgMsg('Written to Hermes: ' + r.changed + ' change(s) in ' + done.length + ' file(s).');
     done.forEach(f => toast('<b>' + esc(f.profile) + '</b>: ' + f.changes + ' change(s) written<small>' + esc(f.path) + '</small>'));
@@ -1514,7 +1523,7 @@ $('#onbgo').onclick = () => {
     try{ await loadSaved(st.applied); }catch(e){ SAVED = null; }
     AP = st.autopilot || AP; apShow();
     renderAll();
-  }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Run <code>uv run roster serve</code>.</p>'); }
+  }catch(e){ document.body.insertAdjacentHTML('afterbegin', '<p style="padding:16px;color:#fff">API unreachable: '+esc(e.message)+'. Check that the gateway runs with the roster plugin enabled: <code>hermes plugins enable roster</code>.</p>'); }
 })();
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawScatter, 120); });
 </script>

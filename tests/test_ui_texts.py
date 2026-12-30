@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEAD_PATH = re.compile(r'src/(roster|server|hermes|engine|store|providers|llmstats|catalog|autopilot)\.(py|html)\b')
+DEAD_PATH = re.compile(r'src/(roster|server|hermes|engine|store|providers|llmstats|catalog|autopilot)\.(py|html)\b|hermes_roster/server\.py|test_packaging')
 SCAN = ['src/hermes_roster/roster.html', 'AGENTS.md', 'CLAUDE.md', 'README.md']
 SCAN += [str(p.relative_to(ROOT)) for p in (ROOT / 'docs').rglob('*.md')]
 SCAN += [str(p.relative_to(ROOT)) for p in (ROOT / '.agents').rglob('*.md')]
@@ -17,7 +17,7 @@ for rel in SCAN:
     for n, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
         if DEAD_PATH.search(line):
             stale.append(f'{rel}:{n}: {line.strip()[:90]}')
-assert not stale, 'dead pre-packaging paths (backend moved to src/hermes_roster/):\n' + '\n'.join(stale)
+assert not stale, 'dead paths:\n' + '\n'.join(stale)
 
 page = (ROOT / 'src/hermes_roster/roster.html').read_text(encoding='utf-8')
 assert 'outils' not in page, 'non-English UI text: the page is English (see .agents/rules/page.md)'

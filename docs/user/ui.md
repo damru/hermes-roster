@@ -1,18 +1,20 @@
 # The page
 
-`uv run roster serve`, then open <http://127.0.0.1:8765>. Everything the command line does, with the candidates in front of you: the incumbents per alias, the chart of every model, and the weights you move while the plan follows.
+The **Roster** entry of the Hermes sidebar, in the Webapp and the Desktop app. Everything the command line does, with the candidates in front of you: the incumbents per alias, the chart of every model, and the weights you move while the plan follows.
 
 ## Onboarding, from the page
 
-1. **Install and serve.** You need [uv](https://docs.astral.sh/uv/), the `hermes` CLI, and a clone:
+1. **Install the plugin**, for a Hermes that has the plugin SDK (checked with 1.1.2):
 
    ```bash
-   git clone https://github.com/damru/hermes-roster && cd hermes-roster
-   uv sync
-   uv run roster serve
+   hermes plugins install damru/hermes-roster --enable
+   hermes gateway restart
+   hermes webapp
    ```
 
-2. **Open the page** at <http://127.0.0.1:8765>. A fresh installation has no scores yet, so the header asks for them:
+   Hermes shows no plugin page until you allow it: in **Hermes Market → Installed**, turn **Roster** on.
+
+2. **Open Roster** in the sidebar. A fresh installation has no scores yet, so the header asks for them:
 
    ![The onboarding banner: paste the LLM Stats key, or follow the link to get one](img/onboarding.png)
 
@@ -85,17 +87,17 @@ Two steps, deliberately.
 
 ![The save dialog: target profiles, the changes one by one](img/apply.png)
 
-Each `config.yaml` is backed up under `<data>/backups/` before being touched (`config.yaml.roster.bak-<UTC ts>` for the root profile, `profiles/<profile>/…` otherwise), only the settings that differ are written, the write is verified by reading the file back, and the retention (`--backup-keep`, `--backup-max-age`, defaults 10 and no age limit) applies. Restore a previous version with `roster backups` / `roster restore`. *Cancel* or Escape leaves the configs untouched.
+Each `config.yaml` is backed up under `<data>/backups/` before being touched (`config.yaml.roster.bak-<UTC ts>` for the root profile, `profiles/<profile>/…` otherwise), only the settings that differ are written, the write is verified by reading the file back, and the retention (`--backup-keep`, `--backup-max-age`, defaults 10 and no age limit) applies. Restore a previous version with `hermes roster backups` / `hermes roster restore`. *Cancel* or Escape leaves the configs untouched.
 
 ## Autopilot
 
-**Auto** turns on a background pass: the model data is rebuilt, the plan is recomputed for every profile and slot, and Hermes is updated with what changed for the ticked profiles — with the page closed.
+**Auto** turns on a background pass: the model data is rebuilt, the plan is recomputed for every profile and slot, and Hermes is updated with what changed for the ticked profiles — with the page closed, as long as the Hermes gateway runs.
 
 ![The autopilot dialog: the switch in the header, the period, the profiles written at each pass](img/autopilot.png)
 
-The switch sits in the dialog header. Pick a period between 15 minutes and 1 day (presets, or any number of minutes), tick the profiles a pass may write, **Apply**. The status line reads `running` or `stopped`, the next pass and the last result. The scores keep their own daily clock, so a short period never burns the LLM Stats quota.
+The switch sits in the dialog header. Pick a period between 15 minutes and 1 day (presets, or any number of minutes), tick the profiles a pass may write, **Apply**. The status line reads `running` when a gateway is there to run the passes, `stopped` otherwise, then the next pass and the last result. The scores keep their own daily clock, so a short period never burns the LLM Stats quota.
 
-A machine without the page gets the same daemon: `uv run roster autopilot --install` registers it as a systemd user unit and it survives a reboot ([Command line](cli.md#autopilot)).
+The same switch in a terminal: `hermes roster autopilot` ([Command line](cli.md#autopilot)).
 
 ## Reading the tables
 
@@ -117,6 +119,7 @@ A machine without the page gets the same daemon: `uv run roster autopilot --inst
 
 | Symptom | Cause |
 |---|---|
+| *Roster is unreachable* | the backend half is off: `hermes plugins enable roster`, then `hermes gateway restart`. |
 | Every table is empty | no scores: the header banner asks for the key, then *Refresh scores*. |
 | A model shows `no score` | LLM Stats does not rate it; it can never be an incumbent. |
 | A cell is `–` or "no model inside the bounds" | the alias binds `min_cost` / `max_cost` too tightly for the catalog. |
