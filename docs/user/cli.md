@@ -48,6 +48,28 @@
 
    At each period the Hermes gateway rebuilds the data from the local scores file and writes the saved plan; it refreshes the scores on their own daily clock. Prefer clicks? [The page](ui.md) does the same.
 
+## Install and configure
+
+| To | Do |
+|---|---|
+| install | `hermes plugins install damru/hermes-roster --enable`, then `hermes gateway restart` |
+| show the tab | **Hermes Market → Installed**, turn **Roster** on (the commands and the autopilot do not need it) |
+| update | `hermes plugins update roster`, then `hermes gateway restart`; Hermes also updates plugins by itself unless `hermes plugins auto-update off` |
+| switch off | `hermes plugins disable roster`, then `hermes gateway restart`: no command, no tab, no autopilot |
+| remove | `hermes plugins remove roster`, then `hermes gateway restart`. The data folder and the models already written to `config.yaml` stay: delete the folder by hand, put an earlier config back with `hermes roster restore` *before* removing |
+
+Roster has no setting in Hermes' `config.yaml`: it only writes the elected models there. Its own settings are in its data folder ([where the files live](#where-the-files-live)), shared by every Hermes profile:
+
+| Setting | Where |
+|---|---|
+| LLM Stats key | the banner of the page, or `LLMSTATS_API_KEY` in `<data>/.env` |
+| provider keys, to read a catalog with your account | `NOUS_API_KEY`, `OPENROUTER_API_KEY` in `<data>/.env`; without them the public catalog is read |
+| backups kept | `ROSTER_BACKUP_KEEP` (10), `ROSTER_BACKUP_MAX_AGE` in days (no limit) in `<data>/.env` |
+| weights, aliases, slots, staff keys, providers | the page, or [the weights file](#weights-file) |
+| autopilot: period, profiles, scores interval | the **Auto** button, or [`hermes roster autopilot`](#autopilot) |
+| page on its own port | the options of [`hermes roster serve`](#serve) |
+| data folder | `XDG_DATA_HOME` in the environment, the same for the gateway and your terminal |
+
 ## Commands at a glance
 
 | Command | What it does | Writes |

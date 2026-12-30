@@ -12,7 +12,7 @@ The **Roster** entry of the Hermes sidebar, in the Webapp and the Desktop app; [
    hermes webapp
    ```
 
-   Hermes shows no plugin page until you allow it: in **Hermes Market → Installed**, turn **Roster** on.
+   Hermes shows no plugin page until you allow it: in **Hermes Market → Installed**, turn **Roster** on. Updating, removing and every setting: [Install and configure](cli.md#install-and-configure).
 
 2. **Open Roster** in the sidebar. A fresh installation has no scores yet, so the header asks for them:
 

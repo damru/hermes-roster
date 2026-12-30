@@ -493,7 +493,7 @@ dialog.lite .aft{display:flex;gap:6px;justify-content:flex-end;padding:9px 12px;
     <details id="scoredoc">
       <summary>The scores are yours to fetch: token, quota, time</summary>
       <div class="body">
-        <p><b>No scores are shipped with the tool.</b> The LLM Stats Community plan forbids redistributing its data, so neither the repository nor the package carries a scores file: every installation fetches its own, with its own token. Without a token nothing is scored, and since only scored models can be an incumbent, the tables stay empty.</p>
+        <p><b>No scores are shipped with the tool.</b> The LLM Stats Community plan forbids redistributing its data, so the repository carries no scores file: every installation fetches its own, with its own token. Without a token nothing is scored, and since only scored models can be an incumbent, the tables stay empty.</p>
         <p><b>What it costs in time.</b> One extract costs one call per model LLM Stats lists, plus a few fixed calls for its ranking and model list, against a daily quota of a few hundred calls and at most a few dozen a minute. A catalog of several hundred models is more than one day of quota: the first run reads as many as the day allows and the rest waits for the next, so <b>a complete file takes a few days, not a few minutes</b>. Every later run resumes with the models never read, then the oldest, so a fresh installation fills itself over a couple of runs instead of forever refreshing the same top.</p>
         <p><b>Getting a token.</b></p>
         <ol>

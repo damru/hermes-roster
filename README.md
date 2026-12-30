@@ -48,13 +48,15 @@ hermes roster update --apply --dry-run       # the changes, setting by setting
 hermes roster update --apply                 # write them, backups first
 ```
 
+No Webapp at hand? `hermes roster serve` opens the page on a port of its own. Settings, updates and removal: [Install and configure](docs/user/cli.md#install-and-configure).
+
 ## Documentation
 
 | Document | What it covers |
 |---|---|
 | [User documentation](docs/user/README.md) | the reading order, and what each document answers |
 | [The page](docs/user/ui.md) | onboarding in clicks, the weights panel, the tables, writing to Hermes — with screenshots |
-| [Command line](docs/user/cli.md) | onboarding in commands, every command and option, the weights file |
+| [Command line](docs/user/cli.md) | install and configure, onboarding in commands, every command and option, the weights file |
 | [Method](docs/user/method.md) | how a model is chosen, and what the scores cannot tell you |
 
 Your scores stay on your machine: [LLM Stats](https://llm-stats.com) publishes them, its Community plan forbids redistribution, and the page credits it.
