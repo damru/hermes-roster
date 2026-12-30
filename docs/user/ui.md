@@ -68,7 +68,7 @@ An alias is a named rule that picks one model — a `model_aliases.<name>` key i
 
 An auxiliary slot is a background task of Hermes (`auxiliary.<name>`) with its own weights and its *sufficient quality*: beyond that level a better model gains nothing and the cheaper one wins. Each slot also gets a fallback chain, so a quota or a credit limit on one provider does not leave the slot without a model.
 
-![The auxiliary slots: one row per slot, with its incumbent, its fallback and its weights](img/aux.png)
+![The auxiliary slots: one row per slot, with its incumbent, its fallback and its weights](img/auxiliary.png)
 
 Rows are added and removed in place; a removal asks whether the key should also be deleted from the Hermes config: **Remove from config too** deletes it from both, **Keep in config** removes it from the plan only. A key that is not in the configs is removed from the plan only and the page says so; a real config failure keeps it in the plan.
 

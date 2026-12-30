@@ -2,18 +2,10 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      bump:
-        description: "Version bump [major | minor | patch]"
-        default: "minor"
-        type: string
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}-release"
   cancel-in-progress: true
-
-env:
-  SEMVER: ${{ inputs.bump }}
 
 jobs:
   github:
@@ -24,22 +16,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Get Next Version
-        id: semver
-        uses: ietf-tools/semver-action@v1
-        with:
-          token: ${{ github.token }}
-          branch: main
-          patchAll: true
-          fallbackTag: v0.0.0
-          skipInvalidTags: true
-      - name: Cut the release
+      - name: Cut the release named by plugin.yaml
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.semver.outputs.next }}
         run: |
+          VERSION="v$(sed -n 's/^version: //p' plugin.yaml)"
           if git rev-parse "refs/tags/${VERSION}" >/dev/null 2>&1; then
-            echo "::error::tag ${VERSION} already exists — refusing to cut it again (semver-action picked the wrong previous tag?)"
+            echo "::error::tag ${VERSION} already exists: bump the version in plugin.yaml first"
             exit 1
           fi
           gh release create --generate-notes --title "${VERSION/v/}" "${VERSION}" --target "$(git rev-parse HEAD)"

@@ -24,6 +24,8 @@ assert re.search(r'^name: roster$', manifest, re.M) and re.search(r'^version: \d
 assert json.loads((ROOT/'dashboard/manifest.json').read_text(encoding='utf-8')) == {'name': 'roster', 'api': 'plugin_api.py'}
 assert "id: 'roster'" in (ROOT/'desktop/plugin.js').read_text(encoding='utf-8')
 assert not (ROOT/'pyproject.toml').exists(), 'a pyproject.toml with dependencies makes Hermes rebuild its environment when the plugin is enabled'
+reserved = [p for d in ('docs', 'src', 'tests', 'dashboard', 'desktop', 'data') for p in (ROOT/d).rglob('*') if re.fullmatch(r'(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?', p.name)]
+assert not reserved, f'Windows refuses these names, so Hermes cannot clone the plugin there: {reserved}'
 print('ok manifests')
 
 

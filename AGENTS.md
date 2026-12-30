@@ -23,7 +23,7 @@
 - `src/hermes_roster/roster.html`: the whole page, one file, no build step
 - `docs/`: `README.md` is the entry point; `user/` explains the tool to whoever runs it (`cli.md`, `ui.md`, `method.md`, screenshots in `user/img/`), `project/` constrains the code (`prd.md`, `design.md` for tokens and interface rules, `architecture.md` for modules, pipeline, write path, Hermes contract and page API); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from; `tests/screenshots.py` renders the page screenshots
 - `data/` in a checkout only ships `weights.example.json`; runtime files (catalogs, scores, weights, live) live in `<data>` (`$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`), backups in `<data>/backups/` (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
-- CI lives in `.github/workflows/`: `ci.yaml` runs the tests on every PR, `release.yaml` cuts the tag and the GitHub release (Hermes installs the plugin from git); the scores refresh itself lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`)
+- CI lives in `.github/workflows/`: `ci.yaml` runs the tests on every PR, `release.yaml` cuts the tag and the GitHub release of the version in `plugin.yaml`, to bump in the PR that deserves one (Hermes installs the plugin from git); the scores refresh itself lives in the autopilot (`.agents/skills/refresh-data/SKILL.md`)
 
 ## Setup and run
 

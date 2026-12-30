@@ -251,7 +251,7 @@ def capture(b, out, only=None):
         ('weights', box('#p-weights'), None),
         ('scatter', CHART, None),
         ('alias', box('#p-alias'), None),
-        ('aux', box('#p-aux'), None),
+        ('auxiliary', box('#p-aux'), None),
         ('apply', box('#appdlg'),
          lambda: b.js("document.querySelector('#save').click(); return true"),
          "return document.querySelector('#dlgst').textContent.indexOf('Computing') < 0"),

@@ -1,5 +1,5 @@
 name: roster
-version: 0.2.0
+version: 0.5.0
 description: Picks the best model per Hermes profile, alias and auxiliary slot, quality against price.
 author: Damien Rubio
 homepage: https://github.com/damru/hermes-roster
