@@ -8,7 +8,10 @@ const mk=k=>{ if(els.has(k)) return els.get(k); const st={value:'',textContent:'
 const doc={querySelector:s=>mk(s),querySelectorAll:()=>[],createElement:()=>mk('x'+Math.random()),createElementNS:()=>mk('y'),addEventListener(){},activeElement:null,documentElement:{},body:{insertAdjacentHTML(p,h){console.log('BODY:',h.slice(0,200))}}};
 fs.rmSync(require('path').join(require('os').tmpdir(),'roster-test-weights.json'),{force:true});
 let calls=0;
-const fetchStub=async(path,o)=>{ calls++; const r=JSON.parse(cp.execFileSync('python',['-X','utf8',__dirname+'/api_stdio.py'],{input:JSON.stringify({method:o.method,path,body:o.body?JSON.parse(o.body):null}),encoding:'utf8'}));
+const api=cp.spawn('python',['-X','utf8',__dirname+'/api_stdio.py'],{stdio:['pipe','pipe','inherit']}), waiting=[];
+require('readline').createInterface({input:api.stdout}).on('line',l=>waiting.shift()(JSON.parse(l)));
+api.on('exit',code=>{ if(waiting.length){ console.error('api_stdio.py exited with '+code); process.exit(1); } });
+const fetchStub=async(path,o)=>{ calls++; const r=await new Promise(done=>{ waiting.push(done); api.stdin.write(JSON.stringify({method:o.method,path,body:o.body?JSON.parse(o.body):null})+'\n'); });
   return {ok:r.status<400,status:r.status,json:async()=>JSON.parse(r.body)}; };
 const ctx={document:doc,window:{},fetch:fetchStub,getComputedStyle:()=>({getPropertyValue:()=>''}),matchMedia:()=>({matches:false}),setTimeout,clearTimeout,navigator:{},URL,Blob,console,addEventListener(){},Intl};
 ctx.window=ctx; vm.createContext(ctx);
@@ -57,5 +60,5 @@ const T=ctx.T;
   assert.match(T.addPer('a..b'),/Invalid key/); assert.match(T.addPer('team'),/conflicts/);
   assert.match(T.addPer('model'),/Default model/); await T.idle();
   assert.deepStrictEqual([...T.st().PERSL],['team.review','model']);
-  console.log('ok page ('+calls+' api calls)');
+  console.log('ok page ('+calls+' api calls)'); api.stdin.end();
 })().catch(e=>{console.error(e);process.exit(1)});
