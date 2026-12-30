@@ -23,6 +23,9 @@ real_root = H.hermes_root
 os.environ['HOME'] = os.environ['USERPROFILE'] = str(tmp)
 (tmp/'hh').mkdir(); (tmp/'hh'/'config.yaml').write_text(CFG0)
 assert real_root('~/hh') == tmp/'hh', real_root('~/hh')
+os.environ['HERMES_HOME'] = str(tmp/'hh'/'profiles'/'ada')
+assert real_root() == tmp/'hh', 'under a profile, the root is still the Hermes root'
+del os.environ['HERMES_HOME']
 H.hermes_root = lambda explicit=None: Path(explicit) if explicit else None
 assert h.weights_file(argparse.Namespace(weights=None, hermes_home=str(tmp/'hh'))) == store.default_weights()
 assert h.weights_file(argparse.Namespace(weights='x.json', hermes_home=str(tmp/'hh'))) == Path('x.json')

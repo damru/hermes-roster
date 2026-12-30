@@ -38,6 +38,7 @@ def run_quiet(cmd, **kw):
 
 def find_hermes(explicit=None):
     cands = [explicit, os.environ.get('HERMES_BIN'), shutil.which('hermes')]
+    cands += [Path(sys.executable).parent/n for n in ('hermes.exe', 'hermes')]
     homes = [os.environ.get('HERMES_HOME'), os.environ.get('LOCALAPPDATA') and Path(os.environ['LOCALAPPDATA'])/'hermes', Path.home()/'.hermes']
     for h in filter(None, homes):
         for n in ('hermes.exe', 'hermes'): cands.append(Path(h)/'bin'/n)
@@ -47,8 +48,10 @@ def find_hermes(explicit=None):
 
 
 def hermes_root(explicit=None):
-    """Hermes root: --hermes-home, HERMES_HOME, %LOCALAPPDATA%/hermes, ~/.hermes (the one with a config.yaml first)."""
-    homes = [Path(h).expanduser() for h in (explicit, os.environ.get('HERMES_HOME'),
+    """Hermes root: --hermes-home, HERMES_HOME, %LOCALAPPDATA%/hermes, ~/.hermes (the one with a config.yaml first). HERMES_HOME names a profile's folder while Hermes runs under that profile: its root is two levels up."""
+    env = os.environ.get('HERMES_HOME')
+    if env and Path(env).parent.name == 'profiles': env = Path(env).parent.parent
+    homes = [Path(h).expanduser() for h in (explicit, env,
              os.environ.get('LOCALAPPDATA') and Path(os.environ['LOCALAPPDATA'])/'hermes', Path.home()/'.hermes') if h]
     return next((h for h in homes if (h/'config.yaml').is_file()), next((h for h in homes if h.is_dir()), None))
 
