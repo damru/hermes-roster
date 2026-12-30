@@ -1,6 +1,6 @@
 """LLM Stats API (https://api.llm-stats.com/stats/v1, Bearer key) -> the scores file `<data>/llmstats.json`.
 The value used is `conservative_rating`, the score the site shows (e.g. 59.9); the `score` of a ranking row and `top_scores` are raw values, not comparable.
-Coverage: the top `TOP` of every category ranking (one call per category) first, then `/models/{id}/history?kind=ranking` (every category in one call) for the models a provider serves that no ranking covers, the ones read longest ago first, inside the calls the plan has left.
+Coverage: the top `TOP` of the general ranking first, then `/models/{id}/history?kind=ranking` (every category in one call) for every model the API lists, never-read ones first, then the ones read longest ago, inside the calls the plan has left.
 The file keeps every category the API gives; `catalog.json_scores` picks the columns when it reads."""
 import json, time
 import urllib.error, urllib.parse

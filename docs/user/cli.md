@@ -13,10 +13,11 @@
 
    `uv` installs Python and the one dependency (`ruamel.yaml`) on the first run; every command below is then `uv run roster <command>`. With the wheel installed as a tool (`uv build && uv tool install dist/hermes_roster-*.whl`) it is `roster <command>`. Plain Python works too: install `ruamel.yaml`, then `PYTHONPATH=src python -m hermes_roster.roster <command>`.
 
-2. **Get a key.** Create a free account on [llm-stats.com/developer](https://llm-stats.com/developer), copy the API key, and write it in roster's `.env` file at the root of the clone:
+2. **Get a key.** Create a free account on [llm-stats.com/developer](https://llm-stats.com/developer), copy the API key, and write it in roster's `.env` file, in the data folder ([where the files live](#where-the-files-live)):
 
    ```bash
-   echo 'LLMSTATS_API_KEY=your-key' >> .env
+   mkdir -p ~/.local/share/hermes-roster
+   echo 'LLMSTATS_API_KEY=your-key' >> ~/.local/share/hermes-roster/.env
    ```
 
    Nothing ships with the code, so without a key nothing is rated and every table stays empty. An exported variable wins over the file.
@@ -51,10 +52,12 @@
 
 | Command | What it does | Writes |
 |---|---|---|
-| `select` | computes the selection and prints it (JSON or Hermes format) | nothing |
+| `select` | computes the selection and prints it (JSON or Hermes format) | no plan |
 | `update` | computes it and writes `live.json`; with `--apply`, also writes into Hermes | a file, or `config.yaml` |
 | `revert` | puts the weights back to those of the last write to Hermes | the weights file |
 | `remove` | deletes an alias, an auxiliary slot or a staff key from the Hermes configs | `config.yaml` |
+| `backups` | lists the `config.yaml` backups | — |
+| `restore` | puts a `config.yaml` back from a backup | `config.yaml` |
 | `profiles` | lists the detected Hermes profiles and their description | the file given with `--out` |
 | `refresh-scores` | rewrites the scores file from the LLM Stats API | `<data>/llmstats.json` |
 | `refresh` | rebuilds the model data from the catalogs and the scores | `<data>/data-<provider>.json` |
@@ -62,7 +65,7 @@
 | `stop` | stops the background server | — |
 | `autopilot` | one daemon that rebuilds the data and writes the saved plan at each period | the state file, and Hermes |
 
-Every file option has a default, so the short forms work.
+Every file option has a default, so the short forms work. Commands that read or write a Hermes config (`update`, `revert`, `remove`, `backups`, `restore`, `profiles`, `refresh`, `serve`, `autopilot`) take `--hermes-home DIR`; `revert` also takes `--weights FILE`. Every command first copies the files of an older layout into the data folder, when there are some.
 
 ## Where the files live
 
@@ -128,7 +131,7 @@ Without `--apply` it only writes `live.json` (weights and selection) and never t
 | `--hermes PATH` | The `hermes` executable. Otherwise `HERMES_BIN`, `PATH`, then `<HERMES_HOME>/bin`. |
 | `--hermes-home DIR` | Hermes root. Otherwise `HERMES_HOME`, `%LOCALAPPDATA%\hermes`, `~/.hermes`. |
 
-Also accepts `--weights`, `--data`, `--providers`, `--delta` as in `select`.
+Also accepts `--weights`, `--data`, `--providers`, `--free-only`, `--delta` as in `select`.
 
 How it is written: the current values are read from each `config.yaml`, and only the settings that differ are written; a profile with no difference is neither backed up nor touched. With `ruamel.yaml` installed, each `config.yaml` is edited in place (comments and order kept), atomically, and checked by reading it back; profiles are written in parallel. Without it, or when a setting cannot be written that way, Roster falls back to one `hermes config set` per setting (about a second each) and every setting counts as changed, since the current values cannot be read.
 
@@ -198,7 +201,7 @@ uv run roster refresh-scores [--scores <data>/llmstats.json] [--max-age DAYS | -
 ## refresh
 
 ```bash
-uv run roster refresh                      # every provider
+uv run roster refresh                      # the providers of the Hermes config, else every one
 uv run roster refresh --providers openrouter
 ```
 
@@ -262,7 +265,7 @@ The mode is a separate process, not a thread in `serve`: it runs headless, with 
 |---|---|
 | `--background` | Detached daemon, returns at once. |
 | `--minutes N` | Period between passes, 15 to 1440 (default 360). |
-| `--every SECONDS` | The same period in seconds. |
+| `--every SECONDS` | How often the daemon checks whether a pass is due (default 5). The period itself is `--minutes`. |
 | `--profiles a,b` | The profiles a pass writes. |
 | `--scores-every HOURS` | Scores refresh interval, `0` disables it. |
 | `--install` | Writes `~/.config/systemd/user/roster-autopilot.service` (`Restart=always`, `WantedBy=default.target`), enables and starts it, and enables linger so it comes back at boot without a login. The answer for a headless machine. |
@@ -287,7 +290,7 @@ The mode is a separate process, not a thread in `serve`: it runs headless, with 
 
 ```bash
 uv run roster select --axis coding=1 --axis economy=0        # the best coder, whatever the price
-uv run roster select --axis economy=1 --axis reasoning=0     # the cheapest, on every alias
+uv run roster select --axis economy=0.95 --axis reasoning=0  # the cheapest, on every alias
 uv run roster update --apply --profile work --axis longctx=0.8
 uv run roster update --apply --set delegation                  # one staff key for this run
 ```
@@ -320,3 +323,4 @@ Enabled providers compete together. The same model offered by two providers: the
 | 4 | A profile's `config.yaml` was not found during `--apply`; nothing was written |
 | 5 | A `hermes config set` call failed during `--apply` (fallback path) |
 | 6 | `remove` needs `ruamel.yaml` |
+| 7 | `restore`: no such backup, or it does not read as YAML |

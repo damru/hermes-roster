@@ -33,7 +33,7 @@ Open <http://127.0.0.1:8765>. A fresh install greets you with the one field that
 Then:
 
 1. **Paste your LLM Stats key** in the header banner and click **Save key**.
-2. **Click *Refresh scores*** at the bottom. It takes a minute or two and cannot fetch the whole catalog in one day: run it again tomorrow, until the model count in the header stops moving.
+2. **Click *Refresh scores*** at the bottom. It makes one call per model, at most 45 a minute, so a full daily quota takes over five minutes; it cannot fetch the whole catalog in one day: run it again tomorrow, until the model count in the header stops moving.
 3. **Pick a profile**, move a weight, and watch the incumbents follow.
 4. **Save**, then **Write to Hermes** in the dialog: each `config.yaml` is backed up first, and only what changed is written.
 5. **Auto** turns on the background pass, so the plan stays current with the page closed.
