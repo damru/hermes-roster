@@ -169,7 +169,7 @@ def yaml_set(data, key, value):
     return True
 
 
-BACKUP_RE = re.compile(r'\.roster\.bak-(\d{8}T\d{12}Z)$')
+BACKUP_RE = re.compile(r'\.roster\.bak-(\d{8}T\d{12}Z)(?:-\d+)?$')
 
 
 def prune_backups(directory, keep, max_age_days, protect=None):

@@ -91,6 +91,9 @@ for f in backups(): f.unlink()
 old = tmp/'backups'/'config.yaml.roster.bak-20200101T000000000000Z'; old.write_text('old')
 H.backup(root_cfg, None, keep=0, max_age_days=1)
 assert not old.exists() and len(list((tmp/'backups').glob('config.yaml.roster.bak-*'))) == 1
+same_ts = tmp/'same'; same_ts.mkdir()
+for suffix in ('', '-1', '-2'): (same_ts/f'config.yaml.roster.bak-20260101T000000000000Z{suffix}').write_text('x')
+assert len(H.prune_backups(same_ts, 1, 0, protect=same_ts/'config.yaml.roster.bak-20260101T000000000000Z-2')) == 2, 'backups of the same instant are pruned too'
 os.environ['ROSTER_BACKUP_KEEP'] = '3'; os.environ['ROSTER_BACKUP_MAX_AGE'] = '2'
 assert store.backup_policy() == (3, 2.0)
 os.environ.pop('ROSTER_BACKUP_KEEP'); os.environ.pop('ROSTER_BACKUP_MAX_AGE')

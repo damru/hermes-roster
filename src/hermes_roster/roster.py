@@ -6,7 +6,7 @@ Two save levels:
   permanent   `update --apply` also writes to Hermes (see hermes.py), only if the hermes CLI is detected:
               auxiliary.<slot>.{provider,model,fallback_chain} and model_aliases.<alias>.{provider,model}.
 
-  select    computes and prints (json | hermes), writes nothing.
+  select    computes and prints (json | hermes), saves no plan.
   refresh   rebuilds data-<provider>.json (Nous or OpenRouter catalog + LLM-Stats scores)
   profiles  lists the detected Hermes profiles + their description (profile.yaml, else SOUL.md).
             A profile missing from the Hermes list gets the weights of the default profile.
@@ -333,8 +333,6 @@ def autopilot_daemon(action, a):
 
 def cmd_autopilot(a):
     """Runs the autopilot: `--status` prints its state, `--stop` stops the daemon, `--background` starts it detached, otherwise it runs the loop in the foreground. It needs neither `serve` nor the page."""
-    store.ensure_layout(hermes_root=hermes.hermes_root(a.hermes_home))
-    store.load_env(store.env_file())
     st_path = autopilot.state_path(weights_file(a))
     if a.status:
         st = autopilot.read(st_path)
@@ -431,8 +429,6 @@ def web_refresh_scores(a):
 
 def cmd_serve(a):
     """Serves the page and its compute API on 127.0.0.1; weights are read from and saved to the --weights file."""
-    store.ensure_layout(hermes_root=hermes.hermes_root(a.hermes_home))
-    store.load_env(store.env_file())
     if a.background: return start_background(a)
     from . import server
     from importlib import resources as _resources
