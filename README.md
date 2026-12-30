@@ -50,6 +50,17 @@ hermes roster update --apply                 # write them, backups first
 
 No Webapp at hand? `hermes roster serve` opens the page on a port of its own. Settings, updates and removal: [Install and configure](docs/user/cli.md#install-and-configure).
 
+## Plugin options
+
+The standalone page reads two plugin settings, editable with `hermes plugins config roster` (or the Plugins hub):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `serve.port` | 8765 | Port `hermes roster serve` listens on. |
+| `serve.lan` | false | Bind `0.0.0.0` instead of `127.0.0.1`; there is no sign-in, so anyone who reaches the port can change the Hermes config. |
+
+`hermes roster serve` uses them as its defaults; `--port` and `--lan` override them for one run. The command is foreground — the plugin has no background mode — so run it under your own supervisor if it must stay up; restart the supervisor after changing a setting. The full options and safety notes: [Command line — serve](docs/user/cli.md#serve).
+
 ## Documentation
 
 | Document | What it covers |

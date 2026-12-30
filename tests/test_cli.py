@@ -435,5 +435,12 @@ assert [store.env('LLMSTATS_TEST_' + k, 'none') for k in 'ABCD'] == ['kept', 'tw
 assert 'LLMSTATS_TEST_B' not in os.environ, 'the file must not leak into the environment'
 store.env_file = real_env_file
 print('ok llmstats')
+# serve settings: the parser defaults come from the plugin settings
+p = h.parser({'serve': {'port': 9000, 'lan': True}})
+a = p.parse_args(['serve']); assert (a.port, a.lan) == (9000, True)
+a = p.parse_args(['serve', '--port', '9100']); assert (a.port, a.lan) == (9100, True)
+a = p.parse_args(['serve', '--lan']); assert (a.port, a.lan) == (9000, True)
+p = h.parser(); a = p.parse_args(['serve']); assert (a.port, a.lan) == (8765, False)
+print('ok serve settings')
 store.backup_dir = _real_backup_dir
 store.ensure_layout = _real_ensure_layout

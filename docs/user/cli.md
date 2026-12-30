@@ -58,7 +58,7 @@
 | switch off | `hermes plugins disable roster`, then `hermes gateway restart`: no command, no tab, no autopilot |
 | remove | `hermes plugins remove roster`, then `hermes gateway restart`. The data folder and the models already written to `config.yaml` stay: delete the folder by hand, put an earlier config back with `hermes roster restore` *before* removing |
 
-Roster has no setting in Hermes' `config.yaml`: it only writes the elected models there. Its own settings are in its data folder ([where the files live](#where-the-files-live)), shared by every Hermes profile:
+Roster does not keep its plan in Hermes' `config.yaml`; it only writes the elected models there. Its plugin settings (the standalone page) live under `plugins.entries.roster.settings` in Hermes' `config.yaml`, editable with `hermes plugins config roster`; its other settings (weights, autopilot) are in its data folder ([where the files live](#where-the-files-live)), shared by every Hermes profile:
 
 | Setting | Where |
 |---|---|
@@ -67,7 +67,7 @@ Roster has no setting in Hermes' `config.yaml`: it only writes the elected model
 | backups kept | `ROSTER_BACKUP_KEEP` (10), `ROSTER_BACKUP_MAX_AGE` in days (no limit) in `<data>/.env` |
 | weights, aliases, slots, staff keys, providers | the page, or [the weights file](#weights-file) |
 | autopilot: period, profiles, scores interval | the **Auto** button, or [`hermes roster autopilot`](#autopilot) |
-| page on its own port | the options of [`hermes roster serve`](#serve) |
+| page on its own port | the plugin settings `serve.port` (8765) and `serve.lan` (false), or the options of [`hermes roster serve`](#serve) |
 | data folder | `XDG_DATA_HOME` in the environment, the same for the gateway and your terminal |
 
 ## Commands at a glance
@@ -273,6 +273,8 @@ hermes roster serve --lan          # 0.0.0.0, reachable from other machines
 
 The same page as the Roster tab, on its own port: same weights, same data, same actions, neither the gateway nor the Webapp needed. By default it answers this machine only.
 
+The page uses the plugin settings `serve.port` (default 8765) and `serve.lan` (default false): edit them with `hermes plugins config roster` (or the Plugins hub), then run `hermes roster serve`; `--port`/`--lan` override them for one run. The command is foreground; the plugin has no `--background`, `--stop`, `--install`, `--uninstall`, `--every` or `--host` option. For a persistent service, run it under your own supervisor and restart it after changing a setting.
+
 **`--lan` opens it to every machine that reaches the port, and there is no sign-in**: they can change the weights, write to the Hermes config and replace the LLM Stats key (never read it), over plain HTTP. Use it on a network you trust or behind a VPN; to publish it on the Internet, put a reverse proxy with authentication and HTTPS in front, one that passes the `Host` header on. Your firewall may have to allow the port. Over plain HTTP the browser refuses **Copy** from another machine: use **Export**.
 
 The autopilot still runs in the gateway only.
@@ -281,7 +283,7 @@ The autopilot still runs in the gateway only.
 
 - Before enabling the plugin, stop what the old version left running, with the old version: `uv run roster autopilot --stop`, `uv run roster autopilot --uninstall` when it was installed as a systemd unit, and `uv run roster stop`. Otherwise two autopilots write to Hermes.
 - The data folder is the same: weights, scores and backups are found as they are. `--stop` switched the autopilot off: switch it on again.
-- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with `--port` and `--lan`; `stop` and the `--background`, `--install`, `--uninstall`, `--every` and `--host` options are gone.
+- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with `--port` and `--lan`; it reads the plugin settings `serve.port`/`serve.lan` as defaults, and `stop` and the `--background`, `--install`, `--uninstall`, `--every` and `--host` options are gone.
 - `--profile NAME`, repeated, is now `--profiles A,B`.
 
 ## Weights file

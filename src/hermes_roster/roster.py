@@ -279,8 +279,10 @@ def cmd_revert(a):
     return 0
 
 
-def parser():
-    """The parser of every command; `__init__.py` at the root of the plugin declares its options to Hermes, which reads `--profile` itself: hence `--profiles` everywhere."""
+def parser(settings=None):
+    """The parser of every command; `__init__.py` at the root of the plugin declares its options to Hermes, which reads `--profile` itself: hence `--profiles` everywhere.
+
+    `settings` is the plugin's serve settings (`{'serve': {'port': ..., 'lan': ...}}`), used as the defaults of `serve`."""
     ap = argparse.ArgumentParser(prog='hermes roster', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name, text in (('select', 'compute and print the selection (json | hermes), save nothing'), ('update', 'compute the selection into live.json; with --apply, write it into Hermes')):
@@ -320,8 +322,11 @@ def parser():
     au.add_argument('--status', action='store_true', help='print the state of the autopilot and change nothing')
     au.add_argument('--stop', action='store_true', help='switch the autopilot off')
     sv = sub.add_parser('serve', help='serve the page on a local port, in addition to the Hermes tab')
-    sv.add_argument('--port', type=int, default=8765, help='port to listen on (default: 8765)')
-    sv.add_argument('--lan', action='store_true', help='listen on all interfaces (0.0.0.0) instead of 127.0.0.1; there is no sign-in, so whoever reaches the port has full access')
+    serve_settings = (settings or {}).get('serve') or {}
+    port = serve_settings.get('port')
+    lan = serve_settings.get('lan')
+    sv.add_argument('--port', type=int, default=8765 if port is None else int(port), help=f'port to listen on (default: {8765 if port is None else port})')
+    sv.add_argument('--lan', action='store_true', default=bool(lan) if lan is not None else False, help='listen on all interfaces (0.0.0.0) instead of 127.0.0.1; there is no sign-in, so whoever reaches the port has full access (default: the plugin setting serve.lan, false)')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profiles, --slot or --key is given)')
     rv.add_argument('--weights', help='weights file (default: <data>/roster-weights.json)')
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
@@ -350,8 +355,9 @@ def parser():
     return ap
 
 
-def main(argv=None):
-    a = parser().parse_args(argv)
+def main(argv=None, settings=None):
+    """CLI entry; `settings` is the plugin's serve settings, used as the defaults of `serve`."""
+    a = parser(settings).parse_args(argv)
     store.ensure_layout(hermes_root=hermes.hermes_root(getattr(a, 'hermes_home', None)))
     try:
         return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'autopilot': cmd_autopilot, 'serve': cmd_serve, 'revert': cmd_revert}[a.cmd](a)
