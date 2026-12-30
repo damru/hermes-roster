@@ -289,9 +289,9 @@ class Engine:
         return [x/m for x in w[:NQ]] + list(w[NQ:]) if m > 0 else list(w)
 
     def def_w(self, k, id):
-        """Default weights of a profile ('p'), an auxiliary slot ('a') or a staff key ('e': the `default` preset)."""
+        """Default weights of a profile ('p': its own calibration, else the `default` preset), an auxiliary slot ('a') or a staff key ('e': the `default` preset)."""
         if k == 'p':
-            if id == 'default': return list(PRESETS['default']['weights'])
+            if id == 'default' or id not in PROFILE_SPECS: return list(PRESETS['default']['weights'])
             s, p, a, al = self.PW[id]; q = s+p+a
             return self._rescale(legacy_w([s/q, p/q, a/q, 1-al], False))
         if k == 'e': return list(PRESETS['default']['weights']) + [GENERIC_AUX[6]]

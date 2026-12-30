@@ -56,6 +56,8 @@ for name, p in E.PRESETS.items():
     w = p['weights']
     assert len(w) == 8 and all(0 <= x <= 1 for x in w) and sum(w[:E.NQ]) > 0 and w[E.ECO] <= 0.95 and p['desc'], (name, p)
 assert e4.def_w('p', 'default') == E.PRESETS['default']['weights']
+e4.add_profiles(['uncalibrated'])
+assert e4.def_w('p', 'uncalibrated') == e4.def_w('p', 'default'), 'an uncalibrated profile takes the weights of the default one'
 for pid, spec in E.PROFILE_SPECS.items():
     if pid == 'default': continue
     dw = e4.def_w('p', pid)
