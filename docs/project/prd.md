@@ -6,7 +6,7 @@ Hermes lets a user name models (`model_aliases`) and give each background task i
 
 ## Who it is for
 
-A Hermes user who runs several profiles, uses more than one provider, and wants the model choice to be a decision they control rather than a hand-maintained list. They are comfortable in a terminal, keep their Hermes config in git or at least care about it, and do not want a service: the tool runs on their machine, over their own configuration.
+A Hermes user who runs several profiles, uses more than one provider, and wants the model choice to be a decision they control rather than a hand-maintained list. They are comfortable in a terminal, keep their Hermes config in git or at least care about it, and choose explicitly whether the standalone page runs in the foreground or as a user service.
 
 ## What it must do
 
@@ -19,6 +19,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 7. **Keep the data fresh without a scheduler of its own**: the Hermes gateway rebuilds the data and rewrites the plan at a period the user sets, and the quality scores refresh on their own slower clock. No cron entry, no systemd timer, no agent-scheduled task.
 8. **Work offline after the data is fetched**, except for the downloads themselves.
 9. **Carry staff keys as elected positions**: a key the user wants Hermes to hold (up to 5 dot-separated segments) is a mother key written at the root of `config.yaml` — Hermes receives `<key>.model` and `.provider`, the model elected for that key's weights like an auxiliary slot (`model` and `cron` have their own target keys, see [cli.md](../user/cli.md#update)).
+10. **Keep the standalone page persistent only by explicit choice**: nested `serve.enabled`, `serve.port` and `serve.lan` settings reconcile a restart-proof systemd user unit, with no new command-line options. Disabling the setting removes the unit.
 
 ## What it refuses to do
 
@@ -30,7 +31,7 @@ A Hermes user who runs several profiles, uses more than one provider, and wants 
 
 ## Non-goals
 
-- A service of its own: Hermes hosts the tab, the commands and the autopilot, and its sign-in protects them. `serve` is a foreground command without a sign-in: this machine only, unless the user passes `--lan`.
+- An unmanaged or implicitly enabled page service: Hermes hosts the tab, the commands and the autopilot, and its sign-in protects them. The standalone page has no sign-in and its systemd user unit exists only while `serve.enabled` is true; it is local only unless `serve.lan` or `--lan` is enabled.
 - A general model router at request time: the output is configuration, not a proxy.
 - Judging models on the user's own tasks: no harness, no evaluation runs.
 - Managing anything else in `config.yaml` than `model_aliases`, `auxiliary` and the elected staff keys.

@@ -1,16 +1,21 @@
 name: roster
-version: 0.5.1
+version: 0.6.0
 description: Picks the best model per Hermes profile, alias and auxiliary slot, quality against price.
 author: Damien Rubio
 homepage: https://github.com/damru/hermes-roster
 license: MIT
 
 config_schema:
+  serve.enabled:
+    type: boolean
+    default: false
+    label: "Serve as a systemd user service"
+    description: "Create and start roster-serve.service when true; stop, disable and remove it when false. Requires Linux with systemd."
   serve.port:
     type: integer
     default: 8765
     label: "Serve port"
-    description: "Port the standalone Roster page listens on (default: 8765)."
+    description: "Port the standalone Roster page listens on, in the service or the foreground command (default: 8765)."
   serve.lan:
     type: boolean
     default: false

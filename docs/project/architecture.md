@@ -6,7 +6,7 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 
 | Module | Job | Never does |
 |---|---|---|
-| `plugin.yaml`, `__init__.py` | the Hermes plugin: declares the `hermes roster` commands from the argparse parser, starts the autopilot thread in the gateway | hold logic |
+| `plugin.yaml`, `__init__.py` | the Hermes plugin: declares the `hermes roster` commands from the argparse parser, starts the autopilot and serve-settings threads in the gateway | hold logic |
 | `dashboard/plugin_api.py` | the tab's routes in Hermes: `GET /page`, `POST /call` | know a route of the API |
 | `desktop/plugin.js` | the tab: the page in a sandboxed frame, and the messages it may send | display anything else |
 | `src/hermes_roster/engine.py` | the selection maths: bands, the minimum gap, open rules, auxiliary slots, `λ`, the presets, the staff-key validation — no I/O | read a file |
@@ -19,6 +19,7 @@ How the app is put together: modules and their boundaries, the data pipeline, th
 | `src/hermes_roster/roster.py` | the CLI | be imported by the others in `src/` |
 | `src/hermes_roster/autopilot.py` | the settings, one pass, the thread and its lock, with the work injected (`app`) | import the CLI |
 | `src/hermes_roster/web.py` | the page on a local port (`serve`): stands in for the tab, answers the same messages | listen beyond this machine without `--lan`, know a route of the API |
+| `src/hermes_roster/service.py` | the optional systemd user unit, its reconciliation and its settings watcher | run the autopilot, add CLI options |
 | `src/hermes_roster/api.py` | the page's API, without a transport | import `roster.py`, hold engine logic |
 | `src/hermes_roster/roster.html` | the whole page, one file, no build step | compute a selection |
 
@@ -65,11 +66,21 @@ The autopilot is a thread of the Hermes gateway (process roles `gateway` and `se
 - Hermes loads plugins once per profile and may run several gateways, so the thread runs passes only while it holds `autopilot.lock`, an operating-system file lock freed when its process dies. "Running", in the page and in `--status`, means that lock is held.
 - Enabling the plugin never enables the mode.
 
+## The standalone page service
+
+`service.py` owns the optional `roster-serve.service` systemd user unit. Its only inputs are the nested `plugins.entries.roster.settings.serve` values `enabled`, `port` and `lan`; `serve` keeps its existing `--port` and `--lan` options. The gateway reads the settings on startup and every five seconds because Hermes does not emit one settings-changed event on every write path.
+
+- `enabled: true` selects a Hermes binary by probing `hermes roster --help` for `serve-service`, writes the unit atomically, reloads systemd, enables lingering, enables the unit and starts it. A changed unit is restarted; an unchanged one is only started.
+- The unit runs `hermes roster serve --port <port>` and adds `--lan` only when configured. It preserves `HERMES_HOME` and `XDG_DATA_HOME`, restarts on failure and is wanted by `default.target`.
+- `enabled: false` stops, disables and removes the unit, then reloads systemd. Stopping the settings watcher during gateway cleanup does not remove an enabled unit.
+- A failed reconciliation is logged and retried. `hermes roster serve-service` invokes the same reconciliation manually, without options.
+
 ## Inside Hermes
 
 - **No Python dependency declared.** A `pyproject.toml` that installs something makes Hermes rebuild its whole environment when the plugin is enabled. `ruamel.yaml` is part of Hermes.
 - **Plugin host.** Hermes runs plugin code in a separate process, without its provider keys, and cuts a request after 60 seconds: hence the jobs below, and keys read by `store.env` from the environment or roster's `.env`, never exported.
 - **Commands.** `roster.parser()` is the only declaration of the options; `__init__.py` converts each action to a `CliArgument` and rebuilds the argument list for `roster.main`. Hermes strips `--profile` from any command line, so no option may carry that name.
+- **Serve settings.** `plugin.yaml` declares dotted keys `serve.enabled`, `serve.port` and `serve.lan`, which Hermes stores nested under `plugins.entries.roster.settings.serve`. The plugin reader and the service consumer use that nested shape only.
 - **The frame.** The page has an opaque origin: no storage, no network to Hermes, no popup, no clipboard. It posts `roster:call` (method, path, body), `roster:open` (an http or https link) and `roster:copy` to its parent; `plugin.js` answers those three only, to its own frame, with `roster:reply`.
 
 ## The page's API

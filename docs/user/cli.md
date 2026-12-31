@@ -55,8 +55,8 @@
 | install | `hermes plugins install damru/hermes-roster --enable`, then `hermes gateway restart` |
 | show the tab | **Hermes Market → Installed**, turn **Roster** on (the commands and the autopilot do not need it) |
 | update | `hermes plugins update roster`, then `hermes gateway restart`; Hermes also updates plugins by itself unless `hermes plugins auto-update off` |
-| switch off | `hermes plugins disable roster`, then `hermes gateway restart`: no command, no tab, no autopilot |
-| remove | `hermes plugins remove roster`, then `hermes gateway restart`. The data folder and the models already written to `config.yaml` stay: delete the folder by hand, put an earlier config back with `hermes roster restore` *before* removing |
+| switch off | set `serve.enabled` to false and wait for the unit to be removed, then `hermes plugins disable roster` and `hermes gateway restart`: no command, no tab, no autopilot |
+| remove | set `serve.enabled` to false and wait for the unit to be removed, then `hermes plugins remove roster` and `hermes gateway restart`. The data folder and the models already written to `config.yaml` stay: delete the folder by hand, put an earlier config back with `hermes roster restore` *before* removing |
 
 Roster does not keep its plan in Hermes' `config.yaml`; it only writes the elected models there. Its plugin settings (the standalone page) live under `plugins.entries.roster.settings` in Hermes' `config.yaml`, editable with `hermes plugins config roster`; its other settings (weights, autopilot) are in its data folder ([where the files live](#where-the-files-live)), shared by every Hermes profile:
 
@@ -67,7 +67,7 @@ Roster does not keep its plan in Hermes' `config.yaml`; it only writes the elect
 | backups kept | `ROSTER_BACKUP_KEEP` (10), `ROSTER_BACKUP_MAX_AGE` in days (no limit) in `<data>/.env` |
 | weights, aliases, slots, staff keys, providers | the page, or [the weights file](#weights-file) |
 | autopilot: period, profiles, scores interval | the **Auto** button, or [`hermes roster autopilot`](#autopilot) |
-| page on its own port | the plugin settings `serve.port` (8765) and `serve.lan` (false), or the options of [`hermes roster serve`](#serve) |
+| page on its own port | the nested plugin settings `serve.enabled` (false), `serve.port` (8765) and `serve.lan` (false), or the existing options of [`hermes roster serve`](#serve) |
 | data folder | `XDG_DATA_HOME` in the environment, the same for the gateway and your terminal |
 
 ## Commands at a glance
@@ -84,6 +84,7 @@ Roster does not keep its plan in Hermes' `config.yaml`; it only writes the elect
 | `refresh-scores` | rewrites the scores file from the LLM Stats API | `<data>/llmstats.json` |
 | `refresh` | rebuilds the model data from the catalogs and the scores | `<data>/data-<provider>.json` |
 | `serve` | serves the page on a local port, in addition to the Hermes tab | — |
+| `serve-service` | reconciles the optional systemd user service with the nested plugin settings | the user unit |
 | `autopilot` | switches on the pass that rebuilds the data and writes the saved plan at each period, run by the Hermes gateway | the state file |
 
 Every file option has a default, so the short forms work. Commands that read or write a Hermes config (`update`, `revert`, `remove`, `backups`, `restore`, `profiles`, `refresh`) take `--hermes-home DIR`; `revert` also takes `--weights FILE`. Every command first copies the files of an older layout into the data folder, when there are some.
@@ -273,17 +274,21 @@ hermes roster serve --lan          # 0.0.0.0, reachable from other machines
 
 The same page as the Roster tab, on its own port: same weights, same data, same actions, neither the gateway nor the Webapp needed. By default it answers this machine only.
 
-The page uses the plugin settings `serve.port` (default 8765) and `serve.lan` (default false): edit them with `hermes plugins config roster` (or the Plugins hub), then run `hermes roster serve`; `--port`/`--lan` override them for one run. The command is foreground; the plugin has no `--background`, `--stop`, `--install`, `--uninstall`, `--every` or `--host` option. For a persistent service, run it under your own supervisor and restart it after changing a setting.
+The nested settings live at `plugins.entries.roster.settings.serve` in Hermes' `config.yaml`: `enabled` (false), `port` (8765) and `lan` (false). Edit them with `hermes plugins config roster` or the Plugins hub. The foreground command uses `port` and `lan` as its defaults; the existing `--port` and `--lan` options override them for one run. It refuses to start through Hermes while `enabled` is false. No option was added.
 
-**`--lan` opens it to every machine that reaches the port, and there is no sign-in**: they can change the weights, write to the Hermes config and replace the LLM Stats key (never read it), over plain HTTP. Use it on a network you trust or behind a VPN; to publish it on the Internet, put a reverse proxy with authentication and HTTPS in front, one that passes the `Host` header on. Your firewall may have to allow the port. Over plain HTTP the browser refuses **Copy** from another machine: use **Export**.
+For a persistent page on Linux with systemd, set `serve.enabled` to true. The Hermes gateway checks the settings on startup and every five seconds, then creates `~/.config/systemd/user/roster-serve.service` (or `$XDG_CONFIG_HOME/systemd/user/...`), enables user lingering, and starts the unit. `Restart=always` restarts a failed page and `WantedBy=default.target` brings it back at boot. Changing `port` or `lan` restarts the unit. Setting `enabled` back to false stops, disables and deletes it. The gateway must be running for the automatic reconciliation; `hermes roster serve-service` applies the current settings immediately, without any option.
 
-The autopilot still runs in the gateway only.
+Set `enabled` to false and wait for the removal before disabling or removing the plugin. The service selects the Hermes executable that actually declares the updated `roster serve-service` command, rather than assuming the first binary on `PATH` has the plugin.
+
+**`--lan` and `serve.lan` open the page to every machine that reaches the port, and there is no sign-in**: they can change the weights, write to the Hermes config and replace the LLM Stats key (never read it), over plain HTTP. Use them on a network you trust or behind a VPN; to publish it on the Internet, put a reverse proxy with authentication and HTTPS in front, one that passes the `Host` header on. Your firewall may have to allow the port. Over plain HTTP the browser refuses **Copy** from another machine: use **Export**.
+
+The autopilot still runs in the gateway only; this unit serves only the page and is not an autopilot scheduler.
 
 ## Coming from the standalone version
 
 - Before enabling the plugin, stop what the old version left running, with the old version: `uv run roster autopilot --stop`, `uv run roster autopilot --uninstall` when it was installed as a systemd unit, and `uv run roster stop`. Otherwise two autopilots write to Hermes.
 - The data folder is the same: weights, scores and backups are found as they are. `--stop` switched the autopilot off: switch it on again.
-- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with `--port` and `--lan`; it reads the plugin settings `serve.port`/`serve.lan` as defaults, and `stop` and the `--background`, `--install`, `--uninstall`, `--every` and `--host` options are gone.
+- The page is now the **Roster** entry in the Hermes sidebar ([The page](ui.md)). `serve` still exists, in the foreground, with the same `--port` and `--lan` options; it reads the nested plugin settings `serve.port`/`serve.lan` as defaults. The old `stop`, `--background`, `--install`, `--uninstall`, `--every` and `--host` options are gone. The new persistent service is controlled only by `serve.enabled`, `serve.port` and `serve.lan`.
 - `--profile NAME`, repeated, is now `--profiles A,B`.
 
 ## Weights file
@@ -329,7 +334,7 @@ Enabled providers compete together. The same model offered by two providers: the
 | Code | Meaning |
 |---|---|
 | 0 | OK |
-| 1 | An invalid value; `refresh`: at least one provider failed; `remove`: nothing was found; `refresh-scores`: missing key or API error |
+| 1 | An invalid value; `refresh`: at least one provider failed; `remove`: nothing was found; `refresh-scores`: missing key or API error; `serve` disabled or `serve-service` failed |
 | 2 | Invalid option combination |
 | 3 | Hermes CLI or profiles not found; missing scores file; `revert` with nothing ever written |
 | 4 | A profile's `config.yaml` was not found during `--apply`; nothing was written |

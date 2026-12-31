@@ -1,9 +1,9 @@
-"""Hermes Roster as a Hermes plugin: the `hermes roster` commands and, in the gateway, the autopilot. The tab is the other half (`desktop/plugin.js`, `dashboard/plugin_api.py`)."""
+"""Hermes Roster as a Hermes plugin: the `hermes roster` commands and, in the gateway, the autopilot and serve-service watcher. The tab is the other half (`desktop/plugin.js`, `dashboard/plugin_api.py`)."""
 import argparse
 
 from hermes_sdk import CliArgument, CliResult, Plugin
 
-from .src.hermes_roster import app, autopilot, roster, store
+from .src.hermes_roster import app, autopilot, roster, service, store
 
 plugin = Plugin()
 
@@ -34,7 +34,7 @@ def _serve_settings():
     cfg = load_config_readonly() or {}
     entry = ((cfg.get('plugins') or {}).get('entries') or {}).get('roster') or {}
     serve = (entry.get('settings') or {}).get('serve') or {}
-    return {'serve': {'port': serve.get('port'), 'lan': serve.get('lan')}}
+    return {'serve': {'enabled': serve.get('enabled', False), 'port': serve.get('port'), 'lan': serve.get('lan')}}
 
 
 def _declare(name, description, command):
@@ -42,7 +42,7 @@ def _declare(name, description, command):
 
     @plugin.cli_command(f'roster {name}', description, arguments=tuple(map(_argument, actions)))
     def run(ctx, args):
-        settings = _serve_settings() if name == 'serve' else None
+        settings = _serve_settings() if name in ('serve', 'serve-service') else None
         try: return CliResult('', roster.main([name, *_argv(actions, args)], settings=settings))
         except SystemExit as e: return CliResult('', e.code or 0)
 
@@ -53,7 +53,9 @@ for _help in _commands._choices_actions: _declare(_help.dest, _help.help, _comma
 
 @plugin.setup
 def setup(ctx):
-    """In the gateway, starts the thread that runs the autopilot passes; it does nothing until the user switches the autopilot on."""
+    """Starts the gateway threads for autopilot passes and serve-settings reconciliation."""
     if ctx.services.process_role in ('gateway', 'serve'):
         weights = store.default_weights()
         ctx.on_cleanup(autopilot.start(autopilot.state_path(weights), weights, app))
+    if ctx.services.process_role == 'gateway':
+        ctx.on_cleanup(service.watch(_serve_settings))

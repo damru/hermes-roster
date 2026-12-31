@@ -2,6 +2,8 @@
 
 The **Roster** entry of the Hermes sidebar, in the Webapp and the Desktop app; [`hermes roster serve`](cli.md#serve) opens the same page on a port of its own. Everything the command line does, with the candidates in front of you: the incumbents per alias, the chart of every model, and the weights you move while the plan follows.
 
+The same standalone page can stay up as `roster-serve.service` when the nested Hermes setting `serve.enabled` is true. `serve.port` and `serve.lan` configure its listener; turning `enabled` false removes the service. This changes no control on the page: [Command line — serve](cli.md#serve) has the setup and the network warning.
+
 ## Onboarding, from the page
 
 1. **Install the plugin**, for a Hermes that has the plugin SDK (checked with 1.1.2):
