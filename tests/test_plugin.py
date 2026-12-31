@@ -21,6 +21,7 @@ print('ok data folder')
 
 manifest = (ROOT/'plugin.yaml').read_text(encoding='utf-8')
 assert re.search(r'^name: roster$', manifest, re.M) and re.search(r'^version: \d+\.\d+\.\d+$', manifest, re.M), manifest
+assert re.findall(r'^  (serve\.[a-z]+):$', manifest, re.M) == ['serve.enabled', 'serve.port', 'serve.lan'], manifest
 assert json.loads((ROOT/'dashboard/manifest.json').read_text(encoding='utf-8')) == {'name': 'roster', 'api': 'plugin_api.py'}
 assert "id: 'roster'" in (ROOT/'desktop/plugin.js').read_text(encoding='utf-8')
 assert not (ROOT/'pyproject.toml').exists(), 'a pyproject.toml with dependencies makes Hermes rebuild its environment when the plugin is enabled'
@@ -44,7 +45,16 @@ sys.modules['hermes_sdk'] = sdk
 spec = importlib.util.spec_from_file_location('roster_plugin', ROOT/'__init__.py', submodule_search_locations=[str(ROOT)])
 mod = importlib.util.module_from_spec(spec); sys.modules['roster_plugin'] = mod; spec.loader.exec_module(mod)
 
-assert set(mod.plugin.commands) == {'roster ' + n for n in ('select', 'update', 'refresh', 'refresh-scores', 'autopilot', 'serve', 'revert', 'remove', 'backups', 'restore', 'profiles')}
+hermes_cli = types.ModuleType('hermes_cli')
+hermes_config = types.ModuleType('hermes_cli.config')
+hermes_config.load_config_readonly = lambda: {'plugins': {'entries': {'roster': {'serve': {'enabled': False, 'port': 1, 'lan': False}, 'settings': {'serve': {'enabled': True, 'port': 9123, 'lan': True}}}}}}
+hermes_cli.config = hermes_config
+sys.modules['hermes_cli'] = hermes_cli
+sys.modules['hermes_cli.config'] = hermes_config
+assert mod._serve_settings() == {'serve': {'enabled': True, 'port': 9123, 'lan': True}}
+del sys.modules['hermes_cli'], sys.modules['hermes_cli.config']
+
+assert set(mod.plugin.commands) == {'roster ' + n for n in ('select', 'update', 'refresh', 'refresh-scores', 'autopilot', 'serve', 'serve-service', 'revert', 'remove', 'backups', 'restore', 'profiles')}
 assert all(d for _, d, _ in mod.plugin.commands.values()), 'every command needs a help text'
 names = {a.name for _, _, args in mod.plugin.commands.values() for a in args}
 assert not names & {'--profile', '--continue', '--resume', '-p'}, 'Hermes reads these options itself'
@@ -68,24 +78,43 @@ assert fn(None, {**{a.name.lstrip('-').replace('-', '_'): None for a in args}, '
 fn, _, args = mod.plugin.commands['roster serve']
 seen = []
 real, mod.roster.main = mod.roster.main, lambda argv, settings=None: seen.append((argv, settings)) or 0
-real_settings, mod._serve_settings = mod._serve_settings, lambda: {'serve': {'port': 9123, 'lan': True}}
+real_settings, mod._serve_settings = mod._serve_settings, lambda: {'serve': {'enabled': True, 'port': 9123, 'lan': True}}
 try:
     rc = fn(None, {a.name.lstrip('-').replace('-', '_'): False if a.flag else None for a in args})[1]
 finally:
     mod.roster.main = real
     mod._serve_settings = real_settings
 assert rc == 0
-assert seen == [(['serve'], {'serve': {'port': 9123, 'lan': True}})]
+assert seen == [(['serve'], {'serve': {'enabled': True, 'port': 9123, 'lan': True}})]
+fn, _, args = mod.plugin.commands['roster serve-service']
+assert not args
+seen = []
+real, mod.roster.main = mod.roster.main, lambda argv, settings=None: seen.append((argv, settings)) or 0
+real_settings, mod._serve_settings = mod._serve_settings, lambda: {'serve': {'enabled': False, 'port': None, 'lan': None}}
+try: rc = fn(None, {})[1]
+finally:
+    mod.roster.main = real
+    mod._serve_settings = real_settings
+assert rc == 0 and seen == [(['serve-service'], {'serve': {'enabled': False, 'port': None, 'lan': None}})]
 print('ok commands')
 
-started = []
+started, watched = [], []
 real, mod.autopilot.start = mod.autopilot.start, lambda *a: started.append(a) or 'stop'
-for role in ('cli', 'tui', 'worker', 'gateway'):
-    cleanups = []
-    mod.plugin.start(types.SimpleNamespace(services=types.SimpleNamespace(process_role=role), on_cleanup=cleanups.append))
-    assert (len(started), cleanups) == ((1, ['stop']) if role == 'gateway' else (0, [])), (role, started)
-mod.autopilot.start = real
-print('ok autopilot thread')
+real_watch, mod.service.watch = mod.service.watch, lambda reader: watched.append(reader) or 'stop-service'
+try:
+    for role in ('cli', 'tui', 'worker', 'serve', 'gateway'):
+        before = len(started)
+        cleanups = []
+        mod.plugin.start(types.SimpleNamespace(services=types.SimpleNamespace(process_role=role), on_cleanup=cleanups.append))
+        autopilot_started = role in ('gateway', 'serve')
+        assert len(started) == before + autopilot_started, (role, started)
+        expected = (['stop'] if autopilot_started else []) + (['stop-service'] if role == 'gateway' else [])
+        assert cleanups == expected, (role, cleanups)
+    assert watched == [mod._serve_settings]
+finally:
+    mod.autopilot.start = real
+    mod.service.watch = real_watch
+print('ok gateway threads')
 
 label, url = api.version_info()
 assert re.fullmatch('[0-9a-f]{7}', label) and url.startswith('https://github.com/damru/hermes-roster/commit/' + label), (label, url)

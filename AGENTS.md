@@ -7,7 +7,7 @@
 
 ## Layout
 
-- `plugin.yaml`, `__init__.py`: the plugin's identity, its commands (built from `roster.parser()`), the autopilot thread
+- `plugin.yaml`, `__init__.py`: the plugin's identity, its commands (built from `roster.parser()`), the autopilot thread and the serve-settings watcher
 - `dashboard/`: the tab's two routes in Hermes; `desktop/plugin.js`: the tab, a sandboxed frame around the page (contract: `docs/project/architecture.md`, Inside Hermes)
 - `src/hermes_roster/engine.py`: selection maths, no I/O
 - `src/hermes_roster/providers.py`: one adapter per model provider, common interface (see `docs/project/architecture.md`, Adding a provider)
@@ -21,6 +21,7 @@
 - `src/hermes_roster/autopilot.py`: the autopilot settings, pass, thread and lock; no engine and no HTTP (the work is injected)
 - `src/hermes_roster/api.py`: the page's API, no transport, never imports the CLI
 - `src/hermes_roster/web.py`: the page on a local port, `hermes roster serve`
+- `src/hermes_roster/service.py`: the optional `roster-serve.service` systemd user unit and its five-second settings reconciliation; `serve.enabled`, `serve.port` and `serve.lan` stay nested under `plugins.entries.roster.settings.serve`, with no new CLI options
 - `src/hermes_roster/roster.html`: the whole page, one file, no build step
 - `docs/`: `README.md` is the entry point; `user/` explains the tool to whoever runs it (`cli.md`, `ui.md`, `method.md`, screenshots in `user/img/`), `project/` constrains the code (`prd.md`, `design.md` for tokens and interface rules, `architecture.md` for modules, pipeline, write path, Hermes contract and page API); `tests/`: see Verify; `tests/fixtures/`: small catalogs and scores the tests build their data from; `tests/screenshots.py` renders the page screenshots
 - `data/` in a checkout only ships `weights.example.json`; runtime files (catalogs, scores, weights, live) live in `<data>` (`$XDG_DATA_HOME/hermes-roster`, else `~/.local/share/hermes-roster`), backups in `<data>/backups/` (`llmstats.json` is local and never shipped, see `.agents/rules/code.md`)
@@ -46,6 +47,7 @@
 - Prices and catalogs (`<data>/data-<provider>.json`, not versioned) are rebuilt on the machine by `hermes roster refresh`
 - After installing the repo, suggest once to enable the autopilot in the page (Auto button: period 15 minutes to 24 hours), do not enable it unasked
 - **Scheduling is the app's job**: an installation enables the autopilot — the page's Auto button, or `hermes roster autopilot --minutes 60 --profiles default` — which rebuilds the data and rewrites the plan at each pass. It runs in the Hermes gateway (settings and last result in `<data>/autopilot.json`), with or without a page open: do not create a cron job, a systemd timer or a scheduled task of the agent tool for the roster, offer the autopilot instead
+- The optional `roster-serve.service` unit serves only the standalone page, never the autopilot. Do not enable `serve.enabled`, run `serve-service`, or start, stop, restart or remove the user's real unit unless explicitly asked; tests use fake system commands and a temporary `XDG_CONFIG_HOME`
 - The autopilot refreshes the scores at most once per `scores_every` (24 h by default), never at the period of its passes: the pass reports the file's age and the refresh result
 - Editing the autopilot state by hand to silence a test disables the user's schedule: test with a temporary `XDG_DATA_HOME` instead
 - `cron` is not needed: the autopilot is the scheduler. A cron job only makes sense to force a full `refresh-scores --all` on a machine that never runs the gateway
@@ -58,6 +60,7 @@
 uv run --with ruamel.yaml tests/test_cli.py
 uv run tests/test_api.py
 uv run tests/test_engine.py
+uv run tests/test_service.py
 uv run tests/test_plugin.py
 uv run tests/test_ui_texts.py
 node tests/uitest13.js

@@ -52,14 +52,15 @@ No Webapp at hand? `hermes roster serve` opens the page on a port of its own. Se
 
 ## Plugin options
 
-The standalone page reads two plugin settings, editable with `hermes plugins config roster` (or the Plugins hub):
+The standalone page reads three nested plugin settings under `plugins.entries.roster.settings.serve`, editable with `hermes plugins config roster` (or the Plugins hub):
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `serve.port` | 8765 | Port `hermes roster serve` listens on. |
+| `serve.enabled` | false | Create and start the `roster-serve.service` systemd user service when true; stop, disable and remove it when false. |
+| `serve.port` | 8765 | Port the service or `hermes roster serve` listens on. |
 | `serve.lan` | false | Bind `0.0.0.0` instead of `127.0.0.1`; there is no sign-in, so anyone who reaches the port can change the Hermes config. |
 
-`hermes roster serve` uses them as its defaults; `--port` and `--lan` override them for one run. The command is foreground — the plugin has no background mode — so run it under your own supervisor if it must stay up; restart the supervisor after changing a setting. The full options and safety notes: [Command line — serve](docs/user/cli.md#serve).
+The Hermes gateway checks the settings every five seconds and reconciles the unit after a change. The service restarts on failure and at boot, with user lingering enabled. `hermes roster serve-service` applies the current settings immediately. The foreground `hermes roster serve` keeps its existing `--port` and `--lan` options and refuses to run while `serve.enabled` is false. Full options and safety notes: [Command line — serve](docs/user/cli.md#serve).
 
 ## Documentation
 

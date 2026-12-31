@@ -8,7 +8,7 @@ Two save levels:
 import argparse, json, sys, time
 from pathlib import Path
 
-from . import app, autopilot, catalog, hermes, store, web
+from . import app, autopilot, catalog, hermes, service, store, web
 from .api import Api
 from .engine import Engine, check_staff_key
 from .providers import new_refresh
@@ -158,11 +158,29 @@ def cmd_autopilot(a):
 
 
 def cmd_serve(a):
-    """Serves the page on a local port until Ctrl+C."""
+    """Serves the page on a local port until Ctrl+C, unless the plugin settings disable it."""
+    settings = getattr(a, 'settings', None)
+    if settings is not None and (settings.get('serve') or {}).get('enabled', False) is not True:
+        print('error: serve.enabled is false; enable it in the Hermes plugin settings', file=sys.stderr)
+        return 1
     with web.server(Api(store.default_weights()), a.port, a.lan) as httpd:
         print(f'Hermes Roster: http://127.0.0.1:{httpd.server_address[1]}/  (Ctrl+C to stop)' + ('\nOpen to the network without a sign-in: whoever reaches this port can change the Hermes config' if a.lan else ''), flush=True)
         try: httpd.serve_forever()
         except KeyboardInterrupt: pass
+    return 0
+
+
+def cmd_serve_service(a):
+    """Reconciles the optional systemd user service with the Hermes plugin settings."""
+    settings = getattr(a, 'settings', None)
+    if settings is None:
+        print('error: serve-service reads the Hermes plugin settings; run `hermes roster serve-service`', file=sys.stderr)
+        return 1
+    try: message = service.sync(settings)
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f'error: {e}', file=sys.stderr)
+        return 1
+    print(message)
     return 0
 
 
@@ -282,7 +300,7 @@ def cmd_revert(a):
 def parser(settings=None):
     """The parser of every command; `__init__.py` at the root of the plugin declares its options to Hermes, which reads `--profile` itself: hence `--profiles` everywhere.
 
-    `settings` is the plugin's serve settings (`{'serve': {'port': ..., 'lan': ...}}`), used as the defaults of `serve`."""
+    `settings` is the plugin's nested serve settings (`enabled`, `port`, `lan`), used by `serve` and `serve-service`."""
     ap = argparse.ArgumentParser(prog='hermes roster', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     for name, text in (('select', 'compute and print the selection (json | hermes), save nothing'), ('update', 'compute the selection into live.json; with --apply, write it into Hermes')):
@@ -327,6 +345,7 @@ def parser(settings=None):
     lan = serve_settings.get('lan')
     sv.add_argument('--port', type=int, default=8765 if port is None else int(port), help=f'port to listen on (default: {8765 if port is None else port})')
     sv.add_argument('--lan', action='store_true', default=bool(lan) if lan is not None else False, help='listen on all interfaces (0.0.0.0) instead of 127.0.0.1; there is no sign-in, so whoever reaches the port has full access (default: the plugin setting serve.lan, false)')
+    sub.add_parser('serve-service', help='create, update or remove the systemd user service from the plugin serve settings')
     rv = sub.add_parser('revert', help='put weights back to those of the last write to Hermes (all profiles and slots unless --profiles, --slot or --key is given)')
     rv.add_argument('--weights', help='weights file (default: <data>/roster-weights.json)')
     rv.add_argument('--hermes-home', help='Hermes root (default: detected)')
@@ -356,11 +375,12 @@ def parser(settings=None):
 
 
 def main(argv=None, settings=None):
-    """CLI entry; `settings` is the plugin's serve settings, used as the defaults of `serve`."""
+    """CLI entry; `settings` carries the nested plugin serve settings when Hermes invokes the command."""
     a = parser(settings).parse_args(argv)
+    a.settings = settings
     store.ensure_layout(hermes_root=hermes.hermes_root(getattr(a, 'hermes_home', None)))
     try:
-        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'autopilot': cmd_autopilot, 'serve': cmd_serve, 'revert': cmd_revert}[a.cmd](a)
+        return {'select': cmd_select, 'update': cmd_update, 'profiles': cmd_profiles, 'remove': cmd_remove, 'backups': cmd_backups, 'restore': cmd_restore, 'refresh': cmd_refresh, 'refresh-scores': cmd_refresh_scores, 'autopilot': cmd_autopilot, 'serve': cmd_serve, 'serve-service': cmd_serve_service, 'revert': cmd_revert}[a.cmd](a)
     except (ValueError, OSError, json.JSONDecodeError) as e:
         print(f'error: {e}', file=sys.stderr); return 1
 

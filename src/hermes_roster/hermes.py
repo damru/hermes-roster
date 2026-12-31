@@ -36,14 +36,19 @@ def run_quiet(cmd, **kw):
     return subprocess.run(cmd, **kw)
 
 
-def find_hermes(explicit=None):
+def hermes_candidates(explicit=None):
+    """Every known Hermes executable path, in detection order, without requiring it to exist."""
     cands = [explicit, os.environ.get('HERMES_BIN'), shutil.which('hermes')]
     cands += [Path(sys.executable).parent/n for n in ('hermes.exe', 'hermes')]
     homes = [os.environ.get('HERMES_HOME'), os.environ.get('LOCALAPPDATA') and Path(os.environ['LOCALAPPDATA'])/'hermes', Path.home()/'.hermes']
     for h in filter(None, homes):
         for n in ('hermes.exe', 'hermes'): cands.append(Path(h)/'bin'/n)
-    for c in filter(None, cands):
-        if Path(c).is_file(): return str(c)
+    return list(dict.fromkeys(str(c) for c in cands if c))
+
+
+def find_hermes(explicit=None):
+    for candidate in hermes_candidates(explicit):
+        if Path(candidate).is_file(): return candidate
     return None
 
 

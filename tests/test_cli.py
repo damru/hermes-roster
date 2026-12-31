@@ -435,12 +435,30 @@ assert [store.env('LLMSTATS_TEST_' + k, 'none') for k in 'ABCD'] == ['kept', 'tw
 assert 'LLMSTATS_TEST_B' not in os.environ, 'the file must not leak into the environment'
 store.env_file = real_env_file
 print('ok llmstats')
-# serve settings: the parser defaults come from the plugin settings
-p = h.parser({'serve': {'port': 9000, 'lan': True}})
+# serve settings: the parser defaults come from the nested plugin settings, with no new options
+p = h.parser({'serve': {'enabled': True, 'port': 9000, 'lan': True}})
 a = p.parse_args(['serve']); assert (a.port, a.lan) == (9000, True)
 a = p.parse_args(['serve', '--port', '9100']); assert (a.port, a.lan) == (9100, True)
 a = p.parse_args(['serve', '--lan']); assert (a.port, a.lan) == (9000, True)
+commands = next(action for action in p._actions if isinstance(action, argparse._SubParsersAction))
+assert {option for action in commands.choices['serve']._actions if not isinstance(action, argparse._HelpAction) for option in action.option_strings} == {'--port', '--lan'}
+assert not commands.choices['serve-service']._actions[1:]
+for option in ('--serve-port', '--serve-lan', '--hermes'):
+    try:
+        with contextlib.redirect_stderr(io.StringIO()): p.parse_args(['serve', option, '1'])
+        raise AssertionError(option + ' accepted')
+    except SystemExit as e: assert e.code == 2
 p = h.parser(); a = p.parse_args(['serve']); assert (a.port, a.lan) == (8765, False)
+buf = io.StringIO()
+with contextlib.redirect_stderr(buf): rc = h.main(['serve'], settings={'serve': {'enabled': False}})
+assert rc == 1 and 'serve.enabled is false' in buf.getvalue()
+seen = []
+real_sync, h.service.sync = h.service.sync, lambda settings: seen.append(settings) or 'unit reconciled'
+try:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf): rc = h.main(['serve-service'], settings={'serve': {'enabled': True, 'port': 9000, 'lan': False}})
+finally: h.service.sync = real_sync
+assert rc == 0 and seen == [{'serve': {'enabled': True, 'port': 9000, 'lan': False}}] and 'unit reconciled' in buf.getvalue()
 print('ok serve settings')
 store.backup_dir = _real_backup_dir
 store.ensure_layout = _real_ensure_layout

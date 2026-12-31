@@ -18,6 +18,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv run tests/test_plugin.py
       - run: uv run tests/test_engine.py
+      - run: uv run tests/test_service.py
       - run: uv run tests/test_api.py
       - run: uv run --with ruamel.yaml tests/test_cli.py
       - run: uv run tests/test_ui_texts.py
